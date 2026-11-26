@@ -470,6 +470,27 @@ test('CmdSkillSet sets the label the rotation starts from, the way BotData carri
     assert.deepStrictEqual(session.asked('useSkill').length, 1, 'the rotation does reach a skill');
 });
 
+test('a death during the kill rotation stops it instead of running to the round cap', async () => {
+    // CmdKill.cs checks `if (!Player.IsAlive) return;` inside its rotation, so a death ends the
+    // pass at once and the next tick's death block takes over, however healthy the target is.
+    const session = fakeSession({});
+    session.useSkill = function (index) {
+        session.calls.push({ name: 'useSkill', args: [index] });
+        session.snapshot.alive = false;
+        return Promise.resolve();
+    };
+    const made = engine({ session: session });
+    await made.start({
+        Commands: [command('CmdKill', { Monster: '*' }), command('CmdStop', {})],
+        Skills: [{ $type: 'Grimoire.Game.Data.Skill, Grimoire', Text: '1: First', Index: '1' }]
+    });
+    await made.tick();
+    assert.strictEqual(session.asked('useSkill').length, 1, 'the rotation stopped after the death');
+    assert.ok(!made.records.some(function (line) { return /survived/.test(line); }),
+        'the command returned instead of reaching the round cap: ' + made.records.join(' | '));
+    assert.strictEqual(made.index(), 1, 'and the list moved on');
+});
+
 test('CmdUseSkill attacks its monster when it has no target, the way FindTarget does', async () => {
     // CmdUseSkill.cs: string target = Monster ("*" by default); FindTarget runs before the
     // Force/HasTarget test, and FindTarget attacks when there is no target yet.

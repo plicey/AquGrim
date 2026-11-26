@@ -1562,6 +1562,8 @@ function createEngine(deps) {
             if (list.length && rounds > 0) {
                 for (; round < (untilDead ? KILL_ROUND_CAP : rounds); round++) {
                     if (!running) break;
+                    const me = await read('alive');
+                    if (!(me.ok && me.value === true)) break;
                     if (opts.antiCounter && await counterIsActive()) {
                         // The reference's handler: cancel the swing and the target as soon as the
                         // counter is announced, and leave them cancelled until the aura fades.
