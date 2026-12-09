@@ -429,19 +429,19 @@ function createChrome(deps) {
     }
 
     /**
-     * A single If predicate, or every predicate of an `&&` group, all of which must hold. One false
-     * closes the gate without more reads; one unreadable holds the reason and pauses the block.
+     * A single If predicate, or every predicate of an `&&` group. One false closes the gate without
+     * more reads; a refused read is reported and pauses the block, even ahead of a later false.
      */
     async function safeAllows(skill, version) {
         const conditions = skill.all || [skill];
         let unknown = false;
         for (let i = 0; i < conditions.length; i++) {
             const answer = await oneAllows(conditions[i], skill, version);
-            if (answer === false) {
+            if (answer === null) unknown = true;
+            else if (answer === false && !unknown) {
                 rowErrors.delete(skill);
                 return false;
             }
-            if (answer === null) unknown = true;
         }
         if (unknown) return null;
         rowErrors.delete(skill);

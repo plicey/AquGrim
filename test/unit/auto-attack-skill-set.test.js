@@ -626,6 +626,8 @@ test('an If can join conditions with && and every one must hold', () => {
   });
   assert.throws(function () { presets.parsePreset('if aura "A"=0 && SH>101 { 1 }'); },
     /Percent must be from 0 to 100/);
+  assert.throws(function () { presets.parsePreset('if aura "A && B"=1 { 1 }'); },
+    /Aura names cannot contain/, 'a quoted name cannot hide the conjunction');
 });
 
 test('condition comparisons share one strict/inclusive rule', () => {

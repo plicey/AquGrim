@@ -569,6 +569,19 @@ test('an aura conjunction casts only while every clause holds', async () => {
     'a readable clause after an unreadable one does not cast');
   assert.match((await unreadable.chrome.state()).values.autoAttackError, /Bad.*no tap/);
   unreadable.chrome.stop();
+
+  const brokenBeforeFalse = await rotationHarness('if aura "Bad"=1 && SH<10 { 2 };1', {
+    health: 20,
+    selfAura: function (name) {
+      if (name === 'Bad') throw new Error('no tap');
+      return 1;
+    }
+  });
+  await brokenBeforeFalse.chrome.tick();
+  assert.deepStrictEqual(casts(brokenBeforeFalse), [['useSkill', '1']],
+    'an unreadable clause keeps its pause ahead of a false one');
+  assert.match((await brokenBeforeFalse.chrome.state()).values.autoAttackError, /Bad.*no tap/);
+  brokenBeforeFalse.chrome.stop();
 });
 
 test('an unreadable aura read is reported while the rest of the rotation casts', async () => {

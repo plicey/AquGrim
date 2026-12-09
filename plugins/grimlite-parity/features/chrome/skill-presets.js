@@ -50,7 +50,26 @@ const READY_STEP = new RegExp('^ready\\s+' + SLOT_CAPTURE + '$', 'i');
 const AWAIT_STEP = new RegExp('^await\\s+' + SLOT_CAPTURE + '$', 'i');
 const TIMED_SPAM = new RegExp('^spam\\s+' + SLOT_CAPTURE + '\\s+(\\d+)ms$', 'i');
 const COOLDOWN_SLOT = new RegExp('^' + SLOT_PATTERN + '$');
-const CONJUNCTION = /\s*&&\s*/;
+
+/** Split an If predicate on `&&` outside double quotes; a quoted name's `&&` stays in its clause. */
+function splitConjunction(text) {
+    const parts = [];
+    let current = '';
+    let quoted = false;
+    for (let i = 0; i < text.length; i++) {
+        const character = text.charAt(i);
+        if (character === '"') quoted = !quoted;
+        if (!quoted && character === '&' && text.charAt(i + 1) === '&') {
+            parts.push(current);
+            current = '';
+            i++;
+            continue;
+        }
+        current += character;
+    }
+    parts.push(current);
+    return parts.map(function (part) { return part.trim(); });
+}
 
 /**
  * One If predicate: an HP/MP percentage or an aura stack count, in the shape `safeAllows` reads.
@@ -64,7 +83,8 @@ function conditionOf(text) {
     const auraCondition = PREDICATE_AURA.exec(text);
     if (!auraCondition) return null;
     const name = String(auraCondition[2] !== undefined ? auraCondition[2] : auraCondition[3]).trim();
-    if (!name || /[{};,"]/.test(name)) throw new Error('Invalid aura name.');
+    const nameError = operators.auraNameError(name);
+    if (nameError) throw new Error(nameError);
     const row = { aura: name, op: auraCondition[4], value: Number(auraCondition[5]) };
     if (auraCondition[1]) row.target = true;
     return row;
@@ -139,7 +159,7 @@ function parsePreset(value) {
             if (block || parts[++i] !== '{') throw new Error('Blocks need braces and cannot be nested.');
             let row = null;
             if (isIf) {
-                const conditions = token.replace(/^if\s+/i, '').split(CONJUNCTION).map(conditionOf);
+                const conditions = splitConjunction(token.replace(/^if\s+/i, '')).map(conditionOf);
                 if (conditions.some(function (one) { return one === null; })) {
                     throw new Error('Invalid block syntax.');
                 }

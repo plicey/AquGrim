@@ -28,6 +28,18 @@
         '5': 'Skill 5 (potion)'
     };
 
+    // An aura name the If grammar can carry: no separators, quotes, line breaks or the `&&`
+    // conjunction. Shared so the parser and the editor refuse the same names with one message.
+    var AURA_NAME_INVALID = /[{};,"\r\n]|&&/;
+    function auraNameError(name) {
+        var clean = String(name === null || name === undefined ? '' : name).trim();
+        if (!clean) return 'Enter an aura name.';
+        if (AURA_NAME_INVALID.test(clean)) {
+            return 'Aura names cannot contain { } ; , " && or line breaks.';
+        }
+        return null;
+    }
+
     function compare(operator, actual, expected, strict) {
         var check = OPERATORS[operator];
         return check ? check(actual, expected, strict === true) : null;
@@ -38,6 +50,7 @@
         LIST: LIST,
         INCLUSIVE: INCLUSIVE,
         LABELS: LABELS,
+        auraNameError: auraNameError,
         PATTERN: '(?:' + LIST.join('|') + ')',
         CAPTURE: '(' + LIST.join('|') + ')',
         SLOTS: SLOTS,
