@@ -539,6 +539,38 @@ test('aura If blocks read self and target stacks and skip when their condition i
   absent.chrome.stop();
 });
 
+test('an aura conjunction casts only while every clause holds', async () => {
+  const auras = { world: 0, fool: 0 };
+  const h = await rotationHarness(
+    'if aura "XXI - The World"=0 && aura "0 - The Fool"=0 { 1 };2;3',
+    { selfAura: function (name) { return name === 'XXI - The World' ? auras.world : auras.fool; } });
+  await h.chrome.tick();
+  assert.deepStrictEqual(casts(h), [['useSkill', '1']], 'both absent starts the cycle');
+  auras.world = 1;
+  await h.chrome.tick();
+  assert.deepStrictEqual(casts(h).slice(-1), [['useSkill', '2']], 'The World active closes the gate');
+  auras.world = 0;
+  auras.fool = 1;
+  await h.chrome.tick();
+  assert.deepStrictEqual(casts(h).slice(-1), [['useSkill', '3']], 'The Fool active closes it too');
+  auras.fool = 0;
+  await h.chrome.tick();
+  assert.deepStrictEqual(casts(h).slice(-1), [['useSkill', '1']], 'both absent opens it again');
+  h.chrome.stop();
+
+  const unreadable = await rotationHarness('if aura "Bad"=1 && aura "Good"=1 { 2 };1', {
+    selfAura: function (name) {
+      if (name === 'Bad') throw new Error('no tap');
+      return 1;
+    }
+  });
+  await unreadable.chrome.tick();
+  assert.deepStrictEqual(casts(unreadable), [['useSkill', '1']],
+    'a readable clause after an unreadable one does not cast');
+  assert.match((await unreadable.chrome.state()).values.autoAttackError, /Bad.*no tap/);
+  unreadable.chrome.stop();
+});
+
 test('an unreadable aura read is reported while the rest of the rotation casts', async () => {
   const h = await rotationHarness('if aura "Arcane Flux">=1 { 3 };1', {
     selfAura: function () { throw new Error('no tap'); }

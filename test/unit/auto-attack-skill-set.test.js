@@ -581,7 +581,7 @@ test('aura blocks parse for self and target and the builder generates them', () 
   ['', '   '].forEach(function (name) {
     assert.throws(function () { step.aura('AURA', name, '>=', '1', '1'); }, /aura name/);
   });
-  ['a;b', 'a,b', 'a{b', 'a"b', 'a\nb'].forEach(function (name) {
+  ['a;b', 'a,b', 'a{b', 'a"b', 'a\nb', 'a&&b'].forEach(function (name) {
     assert.throws(function () { step.aura('AURA', name, '>=', '1', '1'); }, /Aura names/);
   });
   ['-1', '1.5', '', 'NaN', '1e2'].forEach(function (stacks) {
@@ -596,6 +596,36 @@ test('aura blocks parse for self and target and the builder generates them', () 
   ['if aura >=1 { 1 }', 'if aura "X">=1', 'if aura "X">=-1 { 1 }'].forEach(function (text) {
     assert.throws(function () { presets.parsePreset(text); }, Error, text);
   });
+});
+
+test('an If can join conditions with && and every one must hold', () => {
+  assert.deepStrictEqual(
+    presets.parsePreset('if aura "XXI - The World"=0 && aura "0 - The Fool"=0 { 1 }; 2;3'), [
+      { type: 'if', all: [
+        { aura: 'XXI - The World', op: '=', value: 0 },
+        { aura: '0 - The Fool', op: '=', value: 0 }
+      ], skip: 2, priority: true },
+      { index: '1', safe: false, wait: false },
+      { index: '2', safe: false, wait: false },
+      { index: '3', safe: false, wait: false }
+    ]);
+  // HP, MP and aura clauses mix; a two-skill body stays in rotation order.
+  assert.deepStrictEqual(presets.parsePreset('if aura "A">=1 && SH<50 && target aura "B"=0 { 2;3 }'), [
+    { type: 'if', all: [
+      { aura: 'A', op: '>=', value: 1 },
+      { isMp: false, op: '<', value: 50 },
+      { aura: 'B', target: true, op: '=', value: 0 }
+    ], skip: 3 },
+    { index: '2', safe: false, wait: false },
+    { index: '3', safe: false, wait: false }
+  ]);
+  assert.strictEqual(presets.parsePreset('if SH<50 && SM>20 { 1 }')[0].priority, true,
+    'one skill after any number of clauses is still a priority check');
+  ['if aura "A"=0 && { 1 }', 'if aura "A"=0 && nope { 1 }'].forEach(function (text) {
+    assert.throws(function () { presets.parsePreset(text); }, /Invalid block syntax/, text);
+  });
+  assert.throws(function () { presets.parsePreset('if aura "A"=0 && SH>101 { 1 }'); },
+    /Percent must be from 0 to 100/);
 });
 
 test('condition comparisons share one strict/inclusive rule', () => {

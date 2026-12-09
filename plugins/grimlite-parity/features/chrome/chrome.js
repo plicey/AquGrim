@@ -391,26 +391,25 @@ function createChrome(deps) {
         return !used.error && (!confirm || used.value === true);
     }
 
-    /** Null means unreadable: conditional spam must pause rather than cast on an unknown value. */
-    async function safeAllows(skill, version) {
+    /** One If predicate. Null means unreadable: a conditional block must pause, not cast on a guess. */
+    async function oneAllows(condition, row, version) {
         // An aura block reads the tapped cache (bot/auras.js): absent or no target is 0 stacks.
-        if (skill.aura) {
-            const answer = await auraRead(skill.aura, skill.target === true);
+        if (condition.aura) {
+            const answer = await auraRead(condition.aura, condition.target === true);
             ensureCurrent(version);
             const stacks = Number(answer.value);
             if (answer.error || answer.value === null || answer.value === undefined || !isFinite(stacks)) {
-                const message = (skill.target ? 'target aura "' : 'aura "') + skill.aura + '": ' +
+                const message = (condition.target ? 'target aura "' : 'aura "') + condition.aura + '": ' +
                     (answer.error || 'the game reports no stacks for that aura');
-                rowErrors.set(skill, message);
+                rowErrors.set(row, message);
                 log(message);
                 return null;
             }
-            rowErrors.delete(skill);
-            const result = skillPresets.compare(skill.op, stacks, skill.value, true);
+            const result = skillPresets.compare(condition.op, stacks, condition.value, true);
             return result === null ? null : result;
         }
-        const currentName = skill.isMp ? 'mana' : 'health';
-        const maxName = skill.isMp ? 'manaMax' : 'healthMax';
+        const currentName = condition.isMp ? 'mana' : 'health';
+        const maxName = condition.isMp ? 'manaMax' : 'healthMax';
         const answers = await Promise.all([read(currentName), read(maxName)]);
         ensureCurrent(version);
         const now = Number(answers[0].value);
@@ -418,16 +417,35 @@ function createChrome(deps) {
         if (answers[0].error || answers[1].error ||
             answers.some(function (answer) { return answer.value === null || answer.value === undefined; }) ||
             !isFinite(now) || !isFinite(max) || max <= 0) {
-            const message = (skill.type === 'if' ? 'condition' : 'skill ' + skill.index) + ': ' +
+            const message = (row.type === 'if' ? 'condition' : 'skill ' + row.index) + ': ' +
                 (answers[0].error || answers[1].error || 'the game reports no health or mana percentage');
-            rowErrors.set(skill, message);
+            rowErrors.set(row, message);
             log(message);
             return null;
         }
-        rowErrors.delete(skill);
         const percent = now / max * 100;
-        const result = skillPresets.compare(skill.op, percent, skill.value, skill.type !== undefined);
+        const result = skillPresets.compare(condition.op, percent, condition.value, row.type !== undefined);
         return result === null ? null : result;
+    }
+
+    /**
+     * A single If predicate, or every predicate of an `&&` group, all of which must hold. One false
+     * closes the gate without more reads; one unreadable holds the reason and pauses the block.
+     */
+    async function safeAllows(skill, version) {
+        const conditions = skill.all || [skill];
+        let unknown = false;
+        for (let i = 0; i < conditions.length; i++) {
+            const answer = await oneAllows(conditions[i], skill, version);
+            if (answer === false) {
+                rowErrors.delete(skill);
+                return false;
+            }
+            if (answer === null) unknown = true;
+        }
+        if (unknown) return null;
+        rowErrors.delete(skill);
+        return true;
     }
 
     /** The unsaved draft loaded for this character's class, read when Auto Attack starts. */

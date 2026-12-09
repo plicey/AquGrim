@@ -1263,6 +1263,8 @@ What needs a real client: everything below.
       block (`if aura "Name">=2 { 3 }` / `if target aura "Name"=0 { 1 }`): it casts only while the
       stacks meet the comparison (at least 1 means active), an absent aura or no target reads 0,
       and a refused aura read is shown on the strip while the rest of the rotation keeps casting
+- [ ] An If predicate may join conditions with `&&` (`if aura "XXI - The World"=0 && aura
+      "0 - The Fool"=0 { 1 }`): it casts only while every clause holds
 - [ ] The stack count an aura If compares is the number on the aura icon (`stk` on the wire), not
       the effect value beside it; a single-skill If fires ahead of the rotation (including spam and
       wait holds) as soon as its skill is ready, while a two-skill If and a basic-attack (slot 0)
