@@ -421,7 +421,9 @@ const SURFACE = {
         compute: function (ctx, p) { return ctx.raw('AttackMonster', p[1] === false ? [String(p[0]), false] : [String(p[0])]); }
     },
     AttackMonsterByMonMapId: {
-        compute: function (ctx, p) { return ctx.raw('AttackMonsterByMonMapId', [String(p[0])]); }
+        compute: function (ctx, p) {
+            return ctx.raw('AttackMonsterByMonMapId', p[1] === false ? [String(p[0]), false] : [String(p[0])]);
+        }
     },
     SetSkillCooldown: { set: function (p) { return 'world.actions.active.' + index(p[0]) + '.cd'; } },
     SetSkillRange: { set: function (p) { return 'world.actions.active.' + index(p[0]) + '.range'; } },

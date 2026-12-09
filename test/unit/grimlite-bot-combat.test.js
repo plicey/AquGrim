@@ -213,7 +213,10 @@ function fakeSession(overrides) {
             note('attackMonster', basicAttack === undefined ? [name] : [name, basicAttack]);
             return Promise.resolve();
         },
-        attackMonsterByMonMapId: function (id) { note('attackMonsterByMonMapId', [id]); return Promise.resolve(); },
+        attackMonsterByMonMapId: function (id, basicAttack) {
+            note('attackMonsterByMonMapId', basicAttack === undefined ? [id] : [id, basicAttack]);
+            return Promise.resolve();
+        },
         useSkill: function (index, basicAttack) {
             note('useSkill', basicAttack === undefined ? [index] : [index, basicAttack]);
             return Promise.resolve();
@@ -283,6 +286,29 @@ test('DisableAutoBasicAttack turns the game basic attack off for CmdAttack', asy
     assert.deepStrictEqual(session.asked('attackMonster')[0].args, ['Gravelyn', false]);
     assert.strictEqual(session.asked('cancelAutoAttack').length, 1,
         'starting cancels whatever auto attack was running before the first command');
+});
+
+test('DisableAutoBasicAttack passes the flag off on an id-targeted CmdAttack', async () => {
+    // The "id..." spelling goes to the by-id helper instead of the name one; the bridge takes the
+    // same basic-attack flag there, so the run walks in without a swing rather than cancelling one
+    // after it has already gone out.
+    const session = fakeSession({ hasTarget: false });
+    const made = engine({ session: session });
+    await made.start({
+        Commands: [command('CmdAttack', { Monster: "id'49" })],
+        DisableAutoBasicAttack: true
+    });
+    await made.tick();
+    assert.deepStrictEqual(session.asked('attackMonsterByMonMapId')[0].args, ['49', false]);
+    assert.strictEqual(session.asked('cancelAutoAttack').length, 1,
+        'only the Start cancel; the bridge walks without a swing');
+
+    const allowed = fakeSession({ hasTarget: false });
+    const plain = engine({ session: allowed });
+    await plain.start({ Commands: [command('CmdAttack', { Monster: "id'50" })] });
+    await plain.tick();
+    assert.deepStrictEqual(allowed.asked('attackMonsterByMonMapId')[0].args, ['50'],
+        'with the tick off the flag stays off the wire, as the reference calls it');
 });
 
 test('CmdAttack on "*" leaves an existing target alone', async () => {

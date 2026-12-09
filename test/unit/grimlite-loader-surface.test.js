@@ -619,3 +619,17 @@ test('usable-cast requests reach the native callbacks and preserve refused resul
     assert.strictEqual(await game.call('ForceUseSkill', ['0', true]), false);
     assert.deepStrictEqual(calls, [['UseSkill', ['0', false, true]], ['ForceUseSkill', ['0', true]]]);
 });
+
+test('attack requests carry the basic-attack flag off for both the name and the id', async () => {
+    const calls = [];
+    const game = surface.createLoaderSurface(async function (name, args) {
+        calls.push([name, args]);
+        return 'ok';
+    });
+    assert.strictEqual(await game.call('AttackMonster', ['Gravelyn', false]), 'ok');
+    assert.strictEqual(await game.call('AttackMonsterByMonMapId', ['17', false]), 'ok');
+    assert.deepStrictEqual(calls, [
+        ['AttackMonster', ['Gravelyn', false]],
+        ['AttackMonsterByMonMapId', ['17', false]]
+    ]);
+});

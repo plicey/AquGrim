@@ -1205,14 +1205,11 @@ function createEngine(deps) {
     async function attackMonster(name) {
         const text = String(name === undefined || name === null ? '' : name);
         const byId = /^id['.:-](.*)$/i.exec(text);
-        if (byId) {
-            // AttackMonsterByMonMapId has no basic-attack flag in the bridge, so stop the auto
-            // attack the attack may have started as soon as the call answers.
-            const answer = await read1('attackMonsterByMonMapId', byId[1]);
-            if (answer.ok) await stopAutoAttack();
-            return answer;
-        }
-        return readN('attackMonster', basicAttackAllowed() ? [text] : [text, false]);
+        // Both helpers take the same basic-attack flag, so a run with the tick on walks in
+        // without starting a swing before its first skill.
+        const method = byId ? 'attackMonsterByMonMapId' : 'attackMonster';
+        const wanted = byId ? byId[1] : text;
+        return readN(method, basicAttackAllowed() ? [wanted] : [wanted, false]);
     }
 
     /** One skill cast, with the Bot Manager's basic-attack policy applied to it. */

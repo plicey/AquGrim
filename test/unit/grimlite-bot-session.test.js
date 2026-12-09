@@ -187,6 +187,14 @@ test('every loader body the session relies on is recorded with its source', () =
     });
   assert.ok(/isConnected/.test(bodies.IsLoggedIn.body));
   assert.ok(/setSpawnPoint/.test(bodies.SetSpawnPoint.body));
+  // The bridge's no-basic path adds the lock guard, so the table has to record it: the outcome
+  // is the packet (locked afterwards), not merely that the readiness checks passed.
+  assert.ok(/action\.lock/.test(bodies.ForceUseSkill.body),
+    'ForceUseSkill records the already-in-flight guard');
+  assert.ok(/locked afterwards/.test(bodies.ForceUseSkill.body),
+    'ForceUseSkill records that the packet is the answer');
+  assert.ok(/castSkill/.test(bodies.UseSkill.body),
+    'UseSkill names the no-basic helper');
   // And the two the surface refuses are recorded as this module's own reads, with their reasons.
   assert.ok(/ticket #41/.test(bodies.MapLoadComplete.body));
   assert.ok(/ticket #35/.test(bodies.GetUsername.body));
@@ -248,6 +256,16 @@ test('a window that is gone is a refusal that says so, not a transient pause', a
   await assert.rejects(function () { return session.signedIn(); }, function (error) {
     return error.windowGone === true;
   });
+});
+
+test('id-targeted attacks forward the basic-attack flag like the name path', async () => {
+  const bridge = fakeBridge({ AttackMonsterByMonMapId: 'ok' });
+  const session = sessionModel.createSession({ bridge: bridge });
+  await session.attackMonsterByMonMapId('7', false);
+  await session.attackMonsterByMonMapId('8');
+  assert.deepStrictEqual(bridge.calls.filter(call => call.name === 'loaderCall').map(call => call.args), [
+    ['AttackMonsterByMonMapId', '7', false], ['AttackMonsterByMonMapId', '8']
+  ]);
 });
 
 test('spam can request a usable-cast result without changing legacy skill calls', async () => {

@@ -239,19 +239,25 @@ const LOADER_BODIES = {
     },
     AttackMonster: {
         helper: 'AttackMonster',
-        body: 'world.setTarget(GetMonsterByName(name)) + world.approachTarget()'
+        body: 'world.setTarget(GetMonsterByName(name)) + world.approachTarget() (with no basic ' +
+            'attack, a walk-only approach that sends no swing)'
     },
     AttackMonsterByMonMapId: {
         helper: 'AttackMonsterByMonMapId',
-        body: 'world.setTarget(GetMonsterByMonMapId(id)) + world.approachTarget()'
+        body: 'world.setTarget(GetMonsterByMonMapId(id)) + world.approachTarget() (with no ' +
+            'basic attack, the name path walk-only approach)'
     },
     UseSkill: {
         helper: 'UseSkill',
-        body: 'world.approachTarget() then ForceUseSkill(index)'
+        body: 'world.approachTarget() then ForceUseSkill(index); with no basic attack, ' +
+            'castSkill(index) leads and the walk follows only when it answers refused ' +
+            '(the game left the action unlocked)'
     },
     ForceUseSkill: {
         helper: 'ForceUseSkill',
-        body: 'IsSkillReady(action) == 0 && action.isOK && !action.skillLock -> world.testAction(action)'
+        body: 'if (action.lock) false (already in flight); else IsSkillReady(action) == 0 && ' +
+            'action.isOK && !action.skillLock -> world.testAction(action); true only when the ' +
+            'action is locked afterwards (the packet went out)'
     },
     CancelTargetSelf: {
         helper: 'CancelTargetSelf',
@@ -810,7 +816,10 @@ function createSession(deps) {
          * movie resolves the live Avatar it names and hands it to world.setTarget (ticket #49).
          */
         attackMonster: function (name, basicAttack) { return loaderCall('AttackMonster', basicAttack === false ? [String(name), false] : [String(name)]); },
-        attackMonsterByMonMapId: function (id) { return loaderCall('AttackMonsterByMonMapId', [String(id)]); },
+        attackMonsterByMonMapId: function (id, basicAttack) {
+            return loaderCall('AttackMonsterByMonMapId',
+                basicAttack === false ? [String(id), false] : [String(id)]);
+        },
         useSkill: function (index, basicAttack, confirm) {
             return loaderCall('UseSkill', confirm === true ? [String(index), basicAttack !== false, true] :
                 (basicAttack === false ? [String(index), false] : [String(index)]));
