@@ -46,10 +46,8 @@
   function aura(condition, name, comparator, stacks, text) {
     if (condition !== 'AURA' && condition !== 'TAURA') throw new Error('Choose my aura or the target aura.');
     var clean = String(name === null || name === undefined ? '' : name).trim();
-    if (!clean) throw new Error('Enter an aura name.');
-    if (/[{};,"\r\n]/.test(clean)) {
-      throw new Error('Aura names cannot contain { } ; , " or line breaks.');
-    }
+    var nameError = shared.auraNameError(clean);
+    if (nameError) throw new Error(nameError);
     if (COMPARATORS.indexOf(comparator) === -1) throw new Error('Choose a comparison.');
     if (!/^\d+$/.test(String(stacks))) throw new Error('Enter whole stacks of 0 or more.');
     var body = String(text === null || text === undefined ? '' : text).trim() || '1;2';

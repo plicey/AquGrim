@@ -9,10 +9,11 @@
 // Skills are separated by ';' (the reference's form) or ',' (common in hand-written configs).
 // One safe condition may follow a skill: `3:SH>60` or `2:SM<30`. `wait` makes every normal skill
 // wait out its own cooldown. Blocks: `if SH<50 { 2;3 }`, aura stacks:
-// `if aura "Arcane Flux">=2 { 3;4 }` and `if target aura "Chi"=0 { 1 }`, optional casts:
+// `if aura "Arcane Flux">=2 { 3;4 }`, `if target aura "Chi"=0 { 1 }`, and conjunctions:
+// `if aura "A"=0 && aura "B"=0 { 1 }` (every condition must hold), optional casts:
 // `cooldown { 4 }`. Aura names are matched case-insensitively by the game's own aura cache;
-// a name cannot contain braces, quotes, semicolons, commas or line breaks (the tokenizer's
-// separators). A block is tested when the rotation reaches it and its steps then run in order,
+// a name cannot contain braces, quotes, semicolons, commas, `&&` or line breaks (the
+// tokenizer's separators). A block is tested when the rotation reaches it and its steps then run in order,
 // except that a block holding one skill is a priority check: it casts as soon as its skill is
 // ready, ahead of the rest of the rotation (and of any spam or wait hold), and the rotation
 // skips over it. Slot 0 keeps its rotation place.
@@ -39,8 +40,8 @@ const SLOT_PATTERN = operators.SLOT_PATTERN;
 const SLOT_CAPTURE = operators.SLOT_CAPTURE;
 const SLOT_RANGE = operators.SLOT_RANGE;
 const SAFE_CONDITION = new RegExp('^([^:]+):\\s*(SH|SM)\\s*' + OPERATOR_CAPTURE + '\\s*(\\d+)$', 'i');
-const IF_CONDITION = new RegExp('^if\\s+(SH|SM)\\s*' + OPERATOR_CAPTURE + '\\s*(\\d+)$', 'i');
-const AURA_CONDITION = new RegExp('^if\\s+(target\\s+)?aura\\s+(?:"([^"]+)"\\s*|(.+?)\\s+)' +
+const PREDICATE_HP = new RegExp('^(SH|SM)\\s*' + OPERATOR_CAPTURE + '\\s*(\\d+)$', 'i');
+const PREDICATE_AURA = new RegExp('^(target\\s+)?aura\\s+(?:"([^"]+)"\\s*|(.+?)\\s+)' +
     OPERATOR_CAPTURE + '\\s*(\\d+)$', 'i');
 const SPAM_UNTIL = new RegExp('^spam\\s+' + SLOT_CAPTURE + '\\s+until\\s+(SH|SM)\\s*' + OPERATOR_CAPTURE +
     '\\s*(\\d+)(?:\\s+max\\s+(\\d+)ms)?$', 'i');
@@ -49,6 +50,46 @@ const READY_STEP = new RegExp('^ready\\s+' + SLOT_CAPTURE + '$', 'i');
 const AWAIT_STEP = new RegExp('^await\\s+' + SLOT_CAPTURE + '$', 'i');
 const TIMED_SPAM = new RegExp('^spam\\s+' + SLOT_CAPTURE + '\\s+(\\d+)ms$', 'i');
 const COOLDOWN_SLOT = new RegExp('^' + SLOT_PATTERN + '$');
+
+/** Split an If predicate on `&&` outside double quotes; a quoted name's `&&` stays in its clause. */
+function splitConjunction(text) {
+    const parts = [];
+    let current = '';
+    let quoted = false;
+    for (let i = 0; i < text.length; i++) {
+        const character = text.charAt(i);
+        if (character === '"') quoted = !quoted;
+        if (!quoted && character === '&' && text.charAt(i + 1) === '&') {
+            parts.push(current);
+            current = '';
+            i++;
+            continue;
+        }
+        current += character;
+    }
+    parts.push(current);
+    return parts.map(function (part) { return part.trim(); });
+}
+
+/**
+ * One If predicate: an HP/MP percentage or an aura stack count, in the shape `safeAllows` reads.
+ */
+function conditionOf(text) {
+    const condition = PREDICATE_HP.exec(text);
+    if (condition) {
+        if (Number(condition[3]) > 100) throw new Error('Percent must be from 0 to 100.');
+        return { isMp: condition[1].toUpperCase() === 'SM', op: condition[2], value: Number(condition[3]) };
+    }
+    const auraCondition = PREDICATE_AURA.exec(text);
+    if (!auraCondition) return null;
+    const name = String(auraCondition[2] !== undefined ? auraCondition[2] : auraCondition[3]).trim();
+    const nameError = operators.auraNameError(name);
+    if (nameError) throw new Error(nameError);
+    const row = { aura: name, op: auraCondition[4], value: Number(auraCondition[5]) };
+    if (auraCondition[1]) row.target = true;
+    return row;
+}
+
 const DEFAULT_SKILLS = [
     { index: '1', safe: false, wait: false },
     { index: '2', safe: false, wait: false },
@@ -113,20 +154,18 @@ function parsePreset(value) {
             block = null;
             continue;
         }
-        const condition = IF_CONDITION.exec(token);
-        const auraCondition = AURA_CONDITION.exec(token);
-        if (condition || auraCondition || /^cooldown$/i.test(token)) {
+        const isIf = /^if\s+/i.test(token);
+        if (isIf || /^cooldown$/i.test(token)) {
             if (block || parts[++i] !== '{') throw new Error('Blocks need braces and cannot be nested.');
-            if (condition && Number(condition[3]) > 100) throw new Error('Percent must be from 0 to 100.');
             let row = null;
-            if (condition) {
-                row = { type: 'if', isMp: condition[1].toUpperCase() === 'SM',
-                    op: condition[2], value: Number(condition[3]) };
-            } else if (auraCondition) {
-                const name = String(auraCondition[2] !== undefined ? auraCondition[2] : auraCondition[3]).trim();
-                if (!name || /[{};,"]/.test(name)) throw new Error('Invalid aura name.');
-                row = { type: 'if', aura: name, op: auraCondition[4], value: Number(auraCondition[5]) };
-                if (auraCondition[1]) row.target = true;
+            if (isIf) {
+                const conditions = splitConjunction(token.replace(/^if\s+/i, '')).map(conditionOf);
+                if (conditions.some(function (one) { return one === null; })) {
+                    throw new Error('Invalid block syntax.');
+                }
+                row = conditions.length === 1
+                    ? Object.assign({ type: 'if' }, conditions[0])
+                    : { type: 'if', all: conditions };
             }
             if (row) rows.push(row);
             block = { row: row, start: rows.length };
