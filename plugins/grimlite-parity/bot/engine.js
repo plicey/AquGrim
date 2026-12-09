@@ -1205,13 +1205,11 @@ function createEngine(deps) {
     async function attackMonster(name) {
         const text = String(name === undefined || name === null ? '' : name);
         const byId = /^id['.:-](.*)$/i.exec(text);
-        if (byId) {
-            // The by-id attack carries the same basic-attack flag as AttackMonster, so a run
-            // with the tick on walks in without starting a swing before its first skill.
-            return readN('attackMonsterByMonMapId',
-                basicAttackAllowed() ? [byId[1]] : [byId[1], false]);
-        }
-        return readN('attackMonster', basicAttackAllowed() ? [text] : [text, false]);
+        // Both helpers take the same basic-attack flag, so a run with the tick on walks in
+        // without starting a swing before its first skill.
+        const method = byId ? 'attackMonsterByMonMapId' : 'attackMonster';
+        const wanted = byId ? byId[1] : text;
+        return readN(method, basicAttackAllowed() ? [wanted] : [wanted, false]);
     }
 
     /** One skill cast, with the Bot Manager's basic-attack policy applied to it. */

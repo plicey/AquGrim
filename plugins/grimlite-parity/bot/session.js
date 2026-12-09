@@ -250,7 +250,8 @@ const LOADER_BODIES = {
     UseSkill: {
         helper: 'UseSkill',
         body: 'world.approachTarget() then ForceUseSkill(index); with no basic attack, ' +
-            'ForceUseSkill(index) leads and the walk follows only if the cast could not go out'
+            'ForceUseSkill(index) leads and the walk follows only when World.testAction left ' +
+            'the action unlocked (a refusal)'
     },
     ForceUseSkill: {
         helper: 'ForceUseSkill',

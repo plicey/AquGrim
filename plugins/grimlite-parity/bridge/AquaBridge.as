@@ -627,19 +627,33 @@ package {
             return Math.max(global, own);
         }
 
+        // What World.testAction did with a skill, for callers that must react to a refusal. The
+        // game answers nothing, so the outcome is read from the live action's own lock field:
+        // World.getActionResult sets it when a packet goes out, and testAction leaves it alone
+        // when the cast is refused (out of range, no mana, or stunned).
+        private static const CAST_DONE:String = 'cast';
+        private static const CAST_BLOCKED:String = 'blocked';
+        private static const CAST_NOT_READY:String = 'not-ready';
+        private static const CAST_REFUSED:String = 'refused';
+
         /**
-         * Player.ForceUseSkill: cast this skill only when it is ready, unlocked and known. The
-         * readiness half is the loader's own; the locked half is the game's own action flags.
+         * Player.ForceUseSkill's guard, with the game's answer made explicit. `action.lock` is
+         * set by World.getActionResult only when it sends the skill's packet, so a still-unlocked
+         * action after testAction means the game refused the cast rather than started it.
          */
-        private function forceUseSkillAt(index:String):Boolean {
+        private function castSkill(index:String):String {
             var action:Object = actionAt(index);
-            if (skillReady(action) == 0) {
-                if (Boolean(action.isOK) && !action.skillLock) {
-                    world().testAction(action);
-                    return true;
-                }
+            if (Boolean(action.lock)) return CAST_BLOCKED;
+            if (skillReady(action) != 0 || !Boolean(action.isOK) || Boolean(action.skillLock)) {
+                return CAST_NOT_READY;
             }
-            return false;
+            world().testAction(action);
+            return Boolean(action.lock) ? CAST_DONE : CAST_REFUSED;
+        }
+
+        /** Player.ForceUseSkill: cast this skill only when it is ready, unlocked and known. */
+        private function forceUseSkillAt(index:String):Boolean {
+            return castSkill(index) == CAST_DONE;
         }
 
         /**
@@ -652,12 +666,7 @@ package {
             var out:String;
             try {
                 var monster:Object = monsterByName(String(name));
-                if (monster != null) {
-                    var w:Object = world();
-                    w.setTarget(monster);
-                    if (basicAttack) w.approachTarget();
-                    else approachTargetWithoutAttack();
-                }
+                if (monster != null) attackResolvedMonster(monster, basicAttack);
                 out = 'ok';
             } catch (e:Error) {
                 out = jsonError(e);
@@ -685,6 +694,14 @@ package {
             w.cancelAutoAttack();
         }
 
+        /** Set a resolved monster and start the loader's approach, with or without a swing. */
+        private function attackResolvedMonster(monster:Object, basicAttack:Boolean):void {
+            var w:Object = world();
+            w.setTarget(monster);
+            if (basicAttack) w.approachTarget();
+            else approachTargetWithoutAttack();
+        }
+
         /**
          * Player.AttackMonsterByMonMapId: the same two calls, resolved by MonMapID instead.
          * The basic-attack flag is the name path's: off walks without starting a swing.
@@ -693,12 +710,7 @@ package {
             var out:String;
             try {
                 var monster:Object = monsterByMonMapId(String(id));
-                if (monster != null) {
-                    var w:Object = world();
-                    w.setTarget(monster);
-                    if (basicAttack) w.approachTarget();
-                    else approachTargetWithoutAttack();
-                }
+                if (monster != null) attackResolvedMonster(monster, basicAttack);
                 out = 'ok';
             } catch (e:Error) {
                 out = jsonError(e);
@@ -731,7 +743,8 @@ package {
          * With the automatic basic attack off the cast leads: approachTarget starts a basic
          * attack of its own, while the skill's acknowledgement starts the one basic the game
          * sends after an offensive cast - the order a manual skill press produces. The walk only
-         * runs when the cast did not go out (the target is out of range).
+         * runs when the game refused the cast (out of range, no mana or stunned); in range the
+         * quiet approach is a no-op.
          */
         private function aqUseSkill(index:String, basicAttack:Boolean = true, confirm:Boolean = false):String {
             var out:String;
@@ -739,6 +752,7 @@ package {
                 var w:Object = world();
                 var action:Object = actionAt(String(index));
                 var used:Boolean = false;
+                var outcome:String;
                 if (action.tgt == 's' || action.tgt == 'f') {
                     used = forceUseSkillAt(String(index));
                 } else if (w.myAvatar.target == w.myAvatar) {
@@ -751,8 +765,9 @@ package {
                         // Stop the loop first so the cast's own acknowledgement starts the one
                         // basic attack the game sends after a skill.
                         w.cancelAutoAttack();
-                        used = forceUseSkillAt(String(index));
-                        if (used && !Boolean(action.lock)) approachTargetWithoutAttack();
+                        outcome = castSkill(String(index));
+                        used = outcome == CAST_DONE;
+                        if (outcome == CAST_REFUSED) approachTargetWithoutAttack();
                         w.cancelAutoAttack();
                     }
                 }

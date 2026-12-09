@@ -185,25 +185,38 @@ test('the bridge movie performs the six live-object calls in its own domain', fu
   assert.ok(/\.setTarget\(/.test(source) && /\.approachTarget\(\)/.test(source),
     'setTarget then approachTarget are the two calls the loader makes, in that order');
   // The order is the loader's own (Player.as 242): target first, then walk to it. Reversed, the
-  // avatar walks toward whatever was targeted before.
-  const body = source.slice(source.indexOf('aqAttackMonster('), source.indexOf('aqAttackMonsterByMonMapId('));
+  // avatar walks toward whatever was targeted before. Both callbacks share this one dispatch.
+  const nameAttack = source.slice(source.indexOf('private function aqAttackMonster('),
+    source.indexOf('private function approachTargetWithoutAttack('));
+  assert.ok(nameAttack.indexOf('attackResolvedMonster(') !== -1,
+    'AttackMonster must go through the shared attack dispatch');
+  const body = source.slice(source.indexOf('private function attackResolvedMonster('),
+    source.indexOf('private function aqAttackMonsterByMonMapId('));
   assert.ok(body.indexOf('.setTarget(') !== -1 && body.indexOf('.approachTarget()') !== -1 &&
     body.indexOf('.setTarget(') < body.indexOf('.approachTarget()'),
-    'AttackMonster must set the target before it approaches');
+    'the shared attack dispatch must set the target before it approaches');
   assert.ok(body.indexOf('approachTargetWithoutAttack()') !== -1,
-    'AttackMonster with no basic attack must walk without sending a swing');
+    'the shared attack dispatch must walk without sending a swing when the basic attack is off');
   // Cancelling the auto attack after the approach cannot take back the packet the approach
-  // already sent, so the cast has to lead when the basic attack is off.
+  // already sent, so the cast has to lead when the basic attack is off. Only the game's
+  // refusal status falls back to the walk; a cast that went out keeps its post-skill basic.
   const useSkill = source.slice(source.indexOf('private function aqUseSkill('),
     source.indexOf('private function aqCancelTargetSelf('));
   const noBasicCast = useSkill.slice(useSkill.indexOf('} else {'), useSkill.lastIndexOf('w.cancelAutoAttack()'));
-  assert.ok(noBasicCast.indexOf('forceUseSkillAt(') !== -1 &&
-    noBasicCast.indexOf('forceUseSkillAt(') < noBasicCast.indexOf('approachTargetWithoutAttack('),
+  assert.ok(noBasicCast.indexOf('castSkill(') !== -1 &&
+    noBasicCast.indexOf('castSkill(') < noBasicCast.indexOf('approachTargetWithoutAttack('),
     'UseSkill with no basic attack must cast before it approaches');
+  assert.ok(noBasicCast.indexOf('CAST_DONE') !== -1 && noBasicCast.indexOf('CAST_REFUSED') !== -1,
+    'UseSkill must tell a refused cast from one that went out');
+  const castSkill = source.slice(source.indexOf('private function castSkill('),
+    source.indexOf('private function forceUseSkillAt('));
+  assert.ok(/action\.lock/.test(castSkill) && /CAST_DONE/.test(castSkill) &&
+    /CAST_REFUSED/.test(castSkill),
+    'castSkill must read the action lock to tell a refusal from a packet');
   const byIdAttack = source.slice(source.indexOf('private function aqAttackMonsterByMonMapId('),
     source.indexOf('private function aqForceUseSkill('));
-  assert.ok(byIdAttack.indexOf('approachTargetWithoutAttack()') !== -1,
-    'the by-id attack must take the same no-swing approach when the basic attack is off');
+  assert.ok(byIdAttack.indexOf('attackResolvedMonster(') !== -1,
+    'the by-id attack must take the same resolved-monster path as the name one');
   assert.ok(/\.testAction\(/.test(source) && /actions\.active\[/.test(source),
     'the skill is the live entry of world.actions.active, handed to world.testAction');
 
