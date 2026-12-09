@@ -190,6 +190,20 @@ test('the bridge movie performs the six live-object calls in its own domain', fu
   assert.ok(body.indexOf('.setTarget(') !== -1 && body.indexOf('.approachTarget()') !== -1 &&
     body.indexOf('.setTarget(') < body.indexOf('.approachTarget()'),
     'AttackMonster must set the target before it approaches');
+  assert.ok(body.indexOf('approachTargetWithoutAttack()') !== -1,
+    'AttackMonster with no basic attack must walk without sending a swing');
+  // Cancelling the auto attack after the approach cannot take back the packet the approach
+  // already sent, so the cast has to lead when the basic attack is off.
+  const useSkill = source.slice(source.indexOf('private function aqUseSkill('),
+    source.indexOf('private function aqCancelTargetSelf('));
+  const noBasicCast = useSkill.slice(useSkill.indexOf('} else {'), useSkill.lastIndexOf('w.cancelAutoAttack()'));
+  assert.ok(noBasicCast.indexOf('forceUseSkillAt(') !== -1 &&
+    noBasicCast.indexOf('forceUseSkillAt(') < noBasicCast.indexOf('approachTargetWithoutAttack('),
+    'UseSkill with no basic attack must cast before it approaches');
+  const byIdAttack = source.slice(source.indexOf('private function aqAttackMonsterByMonMapId('),
+    source.indexOf('private function aqForceUseSkill('));
+  assert.ok(byIdAttack.indexOf('approachTargetWithoutAttack()') !== -1,
+    'the by-id attack must take the same no-swing approach when the basic attack is off');
   assert.ok(/\.testAction\(/.test(source) && /actions\.active\[/.test(source),
     'the skill is the live entry of world.actions.active, handed to world.testAction');
 
@@ -229,6 +243,8 @@ test('the built bridge asset carries the call surface the manifest declares', fu
   });
   assert.ok(text.indexOf('Loader4.swf?ver=b') !== -1 && text.indexOf('game root available') !== -1,
     'the built bridge must start Loader4 and wait for its initialized Game root');
+  assert.ok(text.indexOf('approachTargetWithoutAttack') !== -1,
+    'the built bridge must carry the walk-only approach used with the basic attack off');
   assert.ok(text.indexOf('SHOW_ALL') !== -1,
     'the built bridge must carry the window-following scale mode');
   const build = fs.readFileSync(path.join(PARITY, 'bridge/build.sh'), 'utf8');

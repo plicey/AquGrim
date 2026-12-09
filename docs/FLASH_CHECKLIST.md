@@ -1254,6 +1254,9 @@ What needs a real client: everything below.
 
 - [ ] Ticking **Auto Attack** with nothing targeted attacks with the loader's own `*` and then
       fights; unticking it stops the loop
+- [ ] With **Use basic attack automatically** unticked in the skill set, a skill press sends the
+      skill first and the game's own single basic attack right after it; acquiring a target sends
+      no basic attack of its own, and an explicit `spam 0` step still swings
 - [ ] Ticking it while not signed in, or while the bot is running, refuses with the engine's own
       wording and leaves the tick off
 - [ ] The rotation casts 1, 2, 3, 4 and wraps, at roughly the reference's 150 ms pace

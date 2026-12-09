@@ -250,6 +250,16 @@ test('a window that is gone is a refusal that says so, not a transient pause', a
   });
 });
 
+test('id-targeted attacks forward the basic-attack flag like the name path', async () => {
+  const bridge = fakeBridge({ AttackMonsterByMonMapId: 'ok' });
+  const session = sessionModel.createSession({ bridge: bridge });
+  await session.attackMonsterByMonMapId('7', false);
+  await session.attackMonsterByMonMapId('8');
+  assert.deepStrictEqual(bridge.calls.filter(call => call.name === 'loaderCall').map(call => call.args), [
+    ['AttackMonsterByMonMapId', '7', false], ['AttackMonsterByMonMapId', '8']
+  ]);
+});
+
 test('spam can request a usable-cast result without changing legacy skill calls', async () => {
   const bridge = fakeBridge({ UseSkill: false, ForceUseSkill: true });
   const session = sessionModel.createSession({ bridge: bridge });

@@ -1206,11 +1206,10 @@ function createEngine(deps) {
         const text = String(name === undefined || name === null ? '' : name);
         const byId = /^id['.:-](.*)$/i.exec(text);
         if (byId) {
-            // AttackMonsterByMonMapId has no basic-attack flag in the bridge, so stop the auto
-            // attack the attack may have started as soon as the call answers.
-            const answer = await read1('attackMonsterByMonMapId', byId[1]);
-            if (answer.ok) await stopAutoAttack();
-            return answer;
+            // The by-id attack carries the same basic-attack flag as AttackMonster, so a run
+            // with the tick on walks in without starting a swing before its first skill.
+            return readN('attackMonsterByMonMapId',
+                basicAttackAllowed() ? [byId[1]] : [byId[1], false]);
         }
         return readN('attackMonster', basicAttackAllowed() ? [text] : [text, false]);
     }
