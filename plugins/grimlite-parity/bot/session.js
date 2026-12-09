@@ -250,12 +250,14 @@ const LOADER_BODIES = {
     UseSkill: {
         helper: 'UseSkill',
         body: 'world.approachTarget() then ForceUseSkill(index); with no basic attack, ' +
-            'ForceUseSkill(index) leads and the walk follows only when World.testAction left ' +
-            'the action unlocked (a refusal)'
+            'castSkill(index) leads and the walk follows only when it answers refused ' +
+            '(the game left the action unlocked)'
     },
     ForceUseSkill: {
         helper: 'ForceUseSkill',
-        body: 'IsSkillReady(action) == 0 && action.isOK && !action.skillLock -> world.testAction(action)'
+        body: 'if (action.lock) false (already in flight); else IsSkillReady(action) == 0 && ' +
+            'action.isOK && !action.skillLock -> world.testAction(action); true only when the ' +
+            'action is locked afterwards (the packet went out)'
     },
     CancelTargetSelf: {
         helper: 'CancelTargetSelf',
