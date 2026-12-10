@@ -342,7 +342,14 @@ const SURFACE = {
     Logout: { call: 'logout' },
     ReloadMap: { call: 'world.reloadCurrentMap' },
     LoadMap: { call: 'world.loadMap' },
-    SetSpawnPoint: { call: 'world.setSpawnPoint', args: function () { return []; } },
+    SetSpawnPoint: {
+        compute: function (ctx) {
+            return Promise.all([ctx.get('world.strFrame'), ctx.get('world.strPad')])
+                .then(function (both) {
+                    return ctx.call('world.setSpawnPoint', [both[0], both[1]]);
+                });
+        }
+    },
     SetMapQuestVal: { call: 'world.setMapQuestVal', args: function () { return []; } },
     Accept: { call: 'world.acceptQuest', args: function (p) { return [parseInt(p[0], 10)]; } },
     Complete: { call: 'world.tryQuestComplete', args: function (p) { return [parseInt(p[0], 10), parseInt(p[2] === undefined ? '-1' : p[2], 10), String(p[3]) === 'True', p[1] === undefined ? 1 : p[1]]; } },

@@ -185,6 +185,19 @@ test('a call hands the game the arguments the loader shapes for it', () => {
     });
 });
 
+test('SetSpawnPoint hands the game the frame and pad the loader passes', () => {
+    // Player.as: world.setSpawnPoint(world.strFrame, world.strPad) - the loader's own two reads,
+    // not an empty call. Without them the game keeps undefined in its spawn point.
+    const bridge = fakeBridge({ 'world.strFrame': 'r10', 'world.strPad': 'Left' }, {
+        'world.setSpawnPoint': 'ok'
+    });
+    const game = access(bridge);
+    return game.call('SetSpawnPoint', []).then(() => {
+        assert.strictEqual(bridge.made[0].path, 'world.setSpawnPoint');
+        assert.deepStrictEqual(bridge.made[0].args, ['r10', 'Left']);
+    });
+});
+
 test('ShowBank calls the game own bank UI toggle', () => {
     const bridge = fakeBridge({}, { 'world.toggleBank': 'shown' });
     const game = access(bridge);
