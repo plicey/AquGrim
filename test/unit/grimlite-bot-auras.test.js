@@ -1010,6 +1010,69 @@ test('repeated combat aura messages retain one entry per distinct match until co
   assert.deepStrictEqual(cache.lastAuraMessages(), ['Chi applied']);
 });
 
+test('the snapshot the page loop receives carries stacks and expiry, not a second cache', () => {
+  let clock = 1000;
+  const cache = auras.createAuraStore({ now: function () { return clock; } });
+  cache.observe(fromServer(CHI));
+  const live = cache.snapshot();
+  assert.strictEqual(live[SELF_KEY].chi.v, 2, 'the clamped stack');
+  assert.ok(live[SELF_KEY].chi.e > clock, 'the absolute expiry the page checks');
+  clock = live[SELF_KEY].chi.e + 1;
+  assert.strictEqual(cache.snapshot()[SELF_KEY], undefined, 'an expired entry is not sent');
+});
+
+test('a tap change wakes the aura watcher and the snapshot is what it reads', () => {
+  let tap = null;
+  const session = sessionModel.createSession({
+    bridge: { loaderCall: async function () { return null; } },
+    packets: {
+      on: function (event, listener) {
+        assert.strictEqual(event, 'frame');
+        tap = listener;
+        return function () {};
+      }
+    }
+  });
+  let woken = 0;
+  const release = session.onAura(function () { woken++; });
+  tap(fromServer(CHI));
+  assert.strictEqual(woken, 1);
+  const map = session.auraSnapshot().map;
+  assert.strictEqual(map[SELF_KEY].chi.v, 2);
+  release();
+  tap(fromServer(CHI));
+  assert.strictEqual(woken, 1, 'a released watcher is not called');
+});
+
+test('the session batches skill readiness into one bridge hop', async () => {
+  const asked = [];
+  const now = Date.now();
+  const session = sessionModel.createSession({
+    bridge: {
+      callMany: async function (calls) {
+        asked.push(calls);
+        return {
+          ok: true,
+          value: [
+            { ok: true, value: JSON.stringify(500) },   // skill 1 cd
+            { ok: true, value: JSON.stringify(now) },   // skill 1 ts
+            { ok: true, value: JSON.stringify(0) },     // skill 2 cd
+            { ok: true, value: JSON.stringify(now) },   // skill 2 ts
+            { ok: true, value: JSON.stringify(0) },     // GCD
+            { ok: true, value: JSON.stringify(now) },   // GCDTS
+            { ok: true, value: JSON.stringify(0) }      // haste
+          ]
+        };
+      }
+    }
+  });
+  const ready = await session.skillsAvailable(['1', '2']);
+  assert.strictEqual(asked.length, 1, 'one callMany');
+  assert.strictEqual(asked[0].length, 7);
+  assert.ok(ready[0] > 0 && ready[0] <= 500, 'skill 1 has time left: ' + ready[0]);
+  assert.strictEqual(ready[1], 0, 'skill 2 is ready');
+});
+
 test('the packet reader decodes the live SmartFox compressed-drop format and refuses invalid data', () => {
   const reader = require('../../plugins/grimlite-parity/bot/auras.js').frameText;
   const wire = require('fs').readFileSync(require('path').join(__dirname,

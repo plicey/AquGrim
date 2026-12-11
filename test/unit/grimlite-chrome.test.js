@@ -380,7 +380,7 @@ test('Auto Attack polls a preset skill cooldown without sleeping when the preset
   chrome.stop();
 });
 
-test('the fallback rotation casts without waiting, as the reference\'s default Skill rows do', async () => {
+test('a plain run with nothing ready waits on the next pass instead of a blind press', async () => {
   const slept = [];
   const h = harness({ answers: { hasTarget: true, skillAvailable: 400 } });
   h.chrome.stop();
@@ -395,8 +395,75 @@ test('the fallback rotation casts without waiting, as the reference\'s default S
   });
   await chrome.action('autoAttack', { checked: true });
   await chrome.tick();
-  assert.deepStrictEqual(slept, [], 'no preset means no wait flag');
+  assert.deepStrictEqual(slept, [], 'no wait flag still never sleeps');
+  assert.strictEqual(h.count('useSkill'), 0,
+    'the readiness answer stops a press the game would refuse');
   chrome.stop();
+});
+
+test('Auto Attack hands the loop to the game page and takes its status and config', async () => {
+  const h = harness({ answers: { hasTarget: true } });
+  h.chrome.stop();
+  let aurasPushed = 0;
+  h.session.onAura = function () { return function () {}; };
+  h.session.auraSnapshot = function () {
+    aurasPushed++;
+    return { map: { 'p:1': { chi: { v: 2, e: Date.now() + 1000 } } } };
+  };
+  const sent = [];
+  let localTimers = 0;
+  let chrome;
+  const gamePage = {
+    attach: async function () { return { ok: true }; },
+    send: function (message) {
+      sent.push(message);
+      if (message.type === 'start') chrome.pageMessage({ type: 'started' });
+      return { ok: true };
+    }
+  };
+  chrome = createChrome({
+    session: h.session,
+    runtime: { state: function () { return { running: false }; } },
+    windowKey: function () { return 'game-window-1'; },
+    bot: function () { return EMPTY_BOT; },
+    presets: {
+      draftFor: function () {
+        return { automaticBasicAttack: true,
+          skills: [{ index: '1', safe: false, wait: false }, { index: '2', safe: false, wait: false }] };
+      }
+    },
+    gamePage: gamePage,
+    timers: {
+      setInterval: function () { localTimers++; return 1; },
+      clearInterval: function () {}
+    },
+    log: function () {}
+  });
+
+  const started = await chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(started.ok, true, started.error);
+  assert.deepStrictEqual(sent.map(function (one) { return one.type; }), ['auras', 'start'],
+    'the aura state is there before the loop starts');
+  assert.strictEqual(sent[0].map['p:1'].chi.v, 2, 'the tap snapshot reached the page');
+  assert.strictEqual(aurasPushed, 1, 'the snapshot is taken once on start');
+  assert.strictEqual(sent[1].rotation.length, 2);
+  assert.strictEqual(localTimers, 0, 'no main-process timer while the page drives');
+
+  chrome.pageMessage({ type: 'status', reason: 'skill 2: refused' });
+  assert.strictEqual(await chrome.status(), 'skill 2: refused');
+
+  chrome.useSkillText('1;4', true);
+  const config = sent.filter(function (one) { return one.type === 'config'; })[0];
+  assert.deepStrictEqual(config.rotation.map(function (one) { return one.index; }), ['1', '4']);
+
+  await chrome.action('autoAttack', { checked: false });
+  assert.strictEqual(sent[sent.length - 1].type, 'stop');
+  assert.strictEqual(chrome.autoAttack(), false);
+
+  // A reloaded page announces itself: a loop the page no longer has is not left checked.
+  await chrome.action('autoAttack', { checked: true });
+  chrome.pageMessage({ type: 'hello' });
+  assert.strictEqual(chrome.autoAttack(), false, 'the fresh page has no loop');
 });
 
 test('the reference three class combos run before the rotation', async () => {
@@ -975,8 +1042,11 @@ test('the strip leaves no timer behind when it stops', async () => {
 });
 
 test('every game read the strip makes is a loader name the surface answers', () => {
-  const source = fs.readFileSync(
-    path.join(pluginRoot, 'features/chrome/chrome.js'), 'utf8');
+  // The rotation loop moved to features/auto-attack/loop.js so the game page can run the same
+  // engine beside the movie; the strip and that engine together are "the strip" this test means.
+  const source = ['features/chrome/chrome.js', 'features/auto-attack/loop.js']
+    .map(function (file) { return fs.readFileSync(path.join(pluginRoot, file), 'utf8'); })
+    .join('\n');
   // The session members the strip reads, each of which is a loader name in bot/session.js rather
   // than a dot-path spelled out here.
   ['signedIn', 'cell', 'pad', 'cells', 'ready', 'jump', 'hasTarget', 'attackMonster',

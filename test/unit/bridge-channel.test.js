@@ -34,6 +34,26 @@ function fakePage(options) {
   return { page: sandbox.window.aquaBridge, calls: calls, sandbox: sandbox };
 }
 
+test('callMany runs a read set in one page call and keeps each answer', () => {
+  const page = fakePage({
+    callbacks: ['getGameObject', 'UseSkill'],
+    results: { getGameObject: '{"strFrame":"frame"}' }
+  });
+  const answers = page.page.callMany([
+    { name: 'getGameObject', args: ['world.strFrame'] },
+    { name: 'UseSkill', args: ['2'] }
+  ]);
+  assert.strictEqual(answers.length, 2);
+  // The page side runs in another realm, so compare its plain fields, not object identity.
+  assert.strictEqual(answers[0].ok, true);
+  assert.strictEqual(answers[0].value, '{"strFrame":"frame"}');
+  assert.strictEqual(answers[1].ok, true);
+  assert.strictEqual(answers[1].value, 'value-of-UseSkill');
+  assert.deepStrictEqual(page.calls.map(function (one) { return one.name; }),
+    ['getGameObject', 'UseSkill']);
+  assert.strictEqual(page.page.callMany([]).length, 0);
+});
+
 test('the page side reports readiness only once the SWF registered the probe callback', () => {
   const waiting = fakePage({ callbacks: [] });
   assert.strictEqual(waiting.page.ready(), false, 'no callback yet: not ready');
@@ -159,6 +179,80 @@ test('a name that is not a plain callback name is refused before it reaches a pa
     assert.strictEqual(result.ok, false, 'refused: ' + String(bad));
   }
   assert.strictEqual(executed, 0, 'nothing reached the page');
+});
+
+test('the channel answers a callMany set in one renderer hop, never one call at a time', async () => {
+  const executed = [];
+  const fakeWindow = {
+    isDestroyed: function () { return false; },
+    getURL: function () { return 'http://127.0.0.1:9/wrapper.html'; },
+    webContents: { id: 11 }
+  };
+  const channel = bridgeChannel.createBridgeChannel({
+    getGameWindow: function () { return fakeWindow; },
+    executeJavaScript: function (webContents, source) {
+      executed.push(source);
+      if (source.indexOf('probeNames') !== -1) return Promise.resolve(true);
+      if (source.indexOf('callMany') !== -1) {
+        return Promise.resolve([
+          { ok: true, value: 'one' },
+          { ok: true, value: 'two' }
+        ]);
+      }
+      return Promise.resolve({ ok: true, value: 'single' });
+    },
+    log: function () {}
+  });
+  await channel.attach();
+  const answers = await channel.callMany([
+    { name: 'getGameObject', args: ['a'] },
+    { name: 'getGameObject', args: ['b'] }
+  ]);
+  assert.strictEqual(answers.ok, true, answers.error);
+  assert.deepStrictEqual(answers.value.map(function (one) { return one.value; }), ['one', 'two']);
+  assert.strictEqual(executed.filter(function (one) {
+    return one.indexOf('.callMany(') !== -1;
+  }).length, 1, 'one hop for the set');
+
+  for (const bad of [null, {}, [{ name: 'x();alert(1)' }], [{ name: 'ok', args: 'no' }]]) {
+    const refused = await channel.callMany(bad);
+    assert.strictEqual(refused.ok, false, JSON.stringify(bad));
+  }
+});
+
+test('a registered page agent is injected once per page, after the bridge api is ready', async () => {
+  const injected = [];
+  let source = 'window.__agent = 1;';
+  const fakeWindow = {
+    isDestroyed: function () { return false; },
+    getURL: function () { return 'http://127.0.0.1:9/wrapper.html'; },
+    webContents: { id: 12 }
+  };
+  const channel = bridgeChannel.createBridgeChannel({
+    getGameWindow: function () { return fakeWindow; },
+    getAgentSource: function () { return source; },
+    executeJavaScript: function (webContents, content) {
+      injected.push(content);
+      return Promise.resolve(true);
+    },
+    log: function () {}
+  });
+  function agents() {
+    return injected.filter(function (source) {
+      return source.indexOf('window.__agent') !== -1;
+    });
+  }
+  await channel.attach();
+  assert.strictEqual(agents().length, 1, 'the agent ran once');
+  assert.ok(agents()[0].indexOf('window.__agent = 1') !== -1);
+
+  await channel.attach();
+  assert.strictEqual(agents().length, 1, 'one page, one agent');
+
+  source = 'window.__agent = 2;';
+  await channel.attach();
+  assert.strictEqual(agents().length, 2, 'a new source replaces the agent');
+  assert.ok(agents()[1].indexOf('window.__agent = 2') !== -1);
 });
 
 test('attach reports a bridge that never registers its callbacks instead of hanging', async () => {

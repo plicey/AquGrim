@@ -383,7 +383,8 @@ file extension, and a plugin's entry wins over the platform's for the same path.
 ### 4.11 Drive the game from the app (the bridge)
 
 Permission: `game-bridge`. Manifest field: `bridgeCallbacks`. Methods: `host.bridge.attach()`,
-`host.bridge.call(name, args)`, `host.bridge.callbacks()`, `host.bridge.attachedWindow()`.
+`host.bridge.call(name, args)`, `host.bridge.callMany(calls)`, `host.bridge.callbacks()`,
+`host.bridge.attachedWindow()`.
 
 Reading and writing live game state needs a movie of the plugin's own that loads the game SWF into
 **its own `ApplicationDomain`** and registers `ExternalInterface` callbacks. The platform cannot
@@ -418,9 +419,31 @@ calling it when the game is still loading is safe. `call()` reports why a call c
 window wants to show. A plugin without `game-bridge` cannot attach and cannot call: the platform
 refuses with `Plugin "<id>" called host.bridge.attach without permission "game-bridge"`.
 
-The bridge SWF itself is built from source with the Flex SDK; the recipe (including the two
-environment variables the SDK does not set for you) is in
-`plugins/grimlite-parity/bridge/build.sh`.
+`callMany([{ name, args }, ...])` runs a read set in one renderer hop and answers
+`{ ok: true, value: [{ ok, value }, ...] }`. The page still calls the movie once per entry (that
+part is local to it); the saved cost is the per-read `executeJavaScript`/IPC round trip.
+
+**Keep the loop beside the movie.** A loop that reads and casts every frame should not run in
+main: each read there is a round trip. Register a page agent instead; it runs in the game window,
+in the main world beside the bridge api, so its calls are local. The platform injects it once per
+page (again after a reload) and relays messages both ways through the window's preload:
+
+```js
+host.gamePage.register({
+  script: fs.readFileSync(...),                 // runs in the game page, beside window.aquaBridge
+  onMessage: function (message, ctx) { ... }    // what the page posts
+});
+await host.gamePage.attach();                   // ensure the page agent is injected
+host.gamePage.send({ type: 'start' });          // { ok } or { ok: false, error }
+```
+
+The page side posts with `window.aquastarGamePage.post(message)` (the preload exposes it; the
+bridge api also offers `window.aquaBridge.post`). The same permission (`game-bridge`) gates the
+agent: a script with the bridge in hand is the same trust as a bridge call. The platform routes a
+message only from the active plugin's own game window, so a feature window cannot post as it.
+
+A page agent is the right place for a per-frame rotation or a key simulator. It is the wrong place
+for file IO, dialogs or windows: those stay in main and reach the page as messages.
 
 Permission: `spawn-helper-process`. Script path must stay **inside the plugin directory** (no `..`).
 

@@ -57,6 +57,27 @@ function buildPageSource(options) {
     '    } catch (error) {',
     '      return { ok: false, error: String(error && error.message ? error.message : error) };',
     '    }',
+    '  },',
+    // One IPC for a read set: the calls still reach the movie one at a time, but the renderer
+    // hop (executeJavaScript) is paid once. This is what a per-frame snapshot uses.
+    '  callMany: function (calls) {',
+    '    var out = [];',
+    '    for (var i = 0; i < calls.length; i++) {',
+    '      out.push(this.call(calls[i].name, calls[i].args));',
+    '    }',
+    '    return out;',
+    '  },',
+    // The shell for a plugin-supplied page agent: it runs in this page (and so sees the bridge
+    // above) and talks to the main process through the preload channel. The platform owns the
+    // channel, never the agent; a page with no preload simply reports the post as unsent.
+    '  post: function (message) {',
+    '    try {',
+    '      if (window.aquastarGamePage && typeof window.aquastarGamePage.post === "function") {',
+    '        window.aquastarGamePage.post(message);',
+    '        return true;',
+    '      }',
+    '    } catch (error) { /* the page channel is absent or gone */ }',
+    '    return false;',
     '  }',
     '};',
     // executeJavaScript clones its result back to the main process; the assignment above is not
@@ -82,6 +103,10 @@ function createBridgeChannel(deps) {
   const readyTimeoutMs = deps.readyTimeoutMs || 20000;
   const worldKey = deps.worldKey || DEFAULT_WORLD_KEY;
   let attached = null;   // { window, webContents }
+  // The plugin's page agent (host.gamePage), if it registered one. It is injected into the same
+  // page as the bridge api, after the movie's callbacks are ready, and re-injected whenever the
+  // page is replaced. Main never re-runs it on every attach: one page, one agent.
+  let agent = null;      // { webContents, source }
 
   function target() {
     if (typeof deps.getGameWindow !== 'function') return null;
@@ -103,6 +128,24 @@ function createBridgeChannel(deps) {
       JSON.stringify(worldKey) + '].ready() : false', 'Bridge readiness probe');
   }
 
+  /**
+   * Put the plugin's page agent into this game page, once per page. A plugin that registers the
+   * agent after the first attach still gets it on the next attach (host.gamePage.attach()).
+   */
+  async function injectAgent(win) {
+    let source = '';
+    try {
+      source = typeof deps.getAgentSource === 'function' ? deps.getAgentSource() : '';
+    } catch (error) {
+      log('bridge page agent not read: ' + ((error && error.message) || String(error)));
+      return;
+    }
+    if (typeof source !== 'string' || !source) return;
+    if (agent && agent.webContents === win.webContents && agent.source === source) return;
+    await execute(win, source, 'Bridge page agent');
+    agent = { webContents: win.webContents, source: source };
+  }
+
   return {
     /**
      * Inject the page side and wait for the movie's callbacks to appear. Idempotent per window:
@@ -113,12 +156,15 @@ function createBridgeChannel(deps) {
       const win = target();
       if (!win) return { ok: false, error: 'no game window' };
       if (attached && attached.webContents === win.webContents && await ready(win)) {
+        await injectAgent(win);
         return { ok: true };
       }
       await execute(win, buildPageSource({
         worldKey: worldKey,
         probeNames: Array.isArray(deps.probeNames) ? deps.probeNames : []
       }), 'Bridge page side');
+      // A full injection means a new page: the agent that was running in the old one is gone.
+      agent = null;
 
       const deadline = Date.now() + readyTimeoutMs;
       for (;;) {
@@ -137,6 +183,7 @@ function createBridgeChannel(deps) {
         await sleep(200);
       }
       attached = { window: win, webContents: win.webContents };
+      await injectAgent(win);
       log('bridge attached to ' + win.getURL());
       return { ok: true };
     },
@@ -161,6 +208,36 @@ function createBridgeChannel(deps) {
         return { ok: false, error: 'the page returned no bridge result' };
       }
       return result;
+    },
+
+    /**
+     * Several registered callbacks in one renderer hop. The page still calls the movie one at a
+     * time (that part is local to it); what is saved is one executeJavaScript/IPC round trip per
+     * read set. `calls` is [{name, args}].
+     * @returns {Promise<{ok: true, value: Array}|{ok: false, error: string}>}
+     */
+    callMany: async function (calls) {
+      if (!Array.isArray(calls)) {
+        return { ok: false, error: 'bridge callMany expects an array of {name, args}' };
+      }
+      for (let i = 0; i < calls.length; i++) {
+        const call = calls[i];
+        if (!call || !isCallbackName(call.name) || (call.args !== undefined && !Array.isArray(call.args))) {
+          return { ok: false, error: 'not a bridge call: ' + JSON.stringify(call) };
+        }
+      }
+      if (!calls.length) return { ok: true, value: [] };
+      const win = target();
+      if (!win) return { ok: false, error: 'no game window' };
+      const expression = 'window[' + JSON.stringify(worldKey) + '] ? window[' +
+        JSON.stringify(worldKey) + '].callMany(' +
+        JSON.stringify(calls.map(function (call) {
+          return { name: call.name, args: call.args || [] };
+        })) + ') : { ok: false, error: "the bridge page side is not attached" }';
+      const result = await execute(win, expression, 'Bridge callMany');
+      if (Array.isArray(result)) return { ok: true, value: result };
+      if (result && typeof result === 'object' && result.ok === false) return result;
+      return { ok: false, error: 'the page did not return a call list' };
     },
 
     /** The game window the channel is attached to, or null. */
