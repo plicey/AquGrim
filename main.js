@@ -42,6 +42,9 @@ const ipcRecording  = require('./res/ipc/recording.js');
 // strip it must draw and reports the controls the user pressed. Bare, like this module: it
 // registers its handlers on require and nothing here calls it afterwards.
 require('./res/ipc/game-chrome.js');
+// The page agent's half of the same page: a plugin's game-page script posts what its local loop
+// saw, and the platform routes it to that plugin's host.gamePage.onMessage.
+require('./res/ipc/game-page.js');
 const inst          = require('./res/instances.js');
 const windowsMenu   = require('./res/windows/menu.js');
 const socketProxy   = require('./res/socketProxy.js');

@@ -23,6 +23,7 @@
 
 const engine = require('../../bot/engine.js');
 const basicAttackPolicy = require('../../bot/auto-attack.js');
+const autoAttackLoop = require('../auto-attack/loop.js');
 const skillPresets = require('./skill-presets.js');
 
 /** splitContainer1's own height in Root.cs, which is the strip's height here. */
@@ -34,44 +35,9 @@ const PADS = ['Center', 'Spawn', 'Left', 'Right', 'Top', 'Bottom', 'Up', 'Down']
 // chkAutoAttack's own fallback rotation, when the class carries no skill preset (Root.cs:1601).
 const DEFAULT_SKILLS = skillPresets.DEFAULT_SKILLS.map(function (skill) { return skill.index; });
 
-// The three class combos chkAutoAttack runs before its rotation (SpecialClassCombo, Root.cs:1643).
-// Each row is the reference's own class match and its own condition over the auras and the mana.
-const CLASS_COMBOS = [
-    {
-        match: 'chrono shadow',
-        // SpecialClassCombo's own three tests are not the same test: the first is a Contains
-        // against the lower-cased class (Root.cs:1644), the other two are Equals (Root.cs:1653,
-        // 1663). A class whose name merely starts with "Arcana Invoker" is not that class there.
-        equals: false,
-        when: function (auras, mana) { return auras('Rounds Empty') === 1 || mana < 15; },
-        skills: ['4', '1']
-    },
-    {
-        match: 'arcana invoker',
-        equals: true,
-        when: function (auras) {
-            return auras('XX - Judgement') === 1 || auras('End of the world') >= 15 ||
-                (auras('XXI - The World') === 0 && auras('0 - The Fool') === 0);
-        },
-        skills: ['1']
-    },
-    {
-        match: 'archmage',
-        equals: true,
-        when: function (auras) {
-            return (auras('Arcane Flux') === 1 && auras('Corporeal Ascension') === 0) ||
-                auras('Arcane Sigil') === 0;
-        },
-        skills: ['4']
-    }
-];
-
-// The auras the class combos above compare, so one pass of the loop reads each of them once.
-const COMBO_AURAS = ['Rounds Empty', 'XX - Judgement', 'End of the world', 'XXI - The World',
-    '0 - The Fool', 'Arcane Flux', 'Corporeal Ascension', 'Arcane Sigil'];
-
 // chkAutoAttack's own interval (Task.Delay(150) at the top of its loop), shared with the bot's
-// DisableAutoBasicAttack guard (bot/auto-attack.js).
+// DisableAutoBasicAttack guard (bot/auto-attack.js). The game page's own loop (page-agent.js)
+// uses the game's frame cadence instead; this is the main-process fallback.
 const TICK_MS = basicAttackPolicy.KEEP_CLEAR_MS;
 
 const ERRORS = {
@@ -96,6 +62,9 @@ function message(error) {
  * @param {object|Function} [deps.messages] locale strings, or a getter read at draw time (the
  *        platform merges a plugin's catalog after activate(), so the getter is what a translated
  *        build needs)
+ * @param {object} [deps.gamePage] host.gamePage: when it is there, Auto Attack runs in the game
+ *        page beside the movie (features/auto-attack/page-agent.js) and this module only starts,
+ *        configures and reports it. Without it the same engine runs here as the fallback.
  * @param {object} [deps.timers] setInterval/clearInterval, injected so tests need no wall clock
  */
 function createChrome(deps) {
@@ -119,26 +88,27 @@ function createChrome(deps) {
     }
 
     let autoAttack = false;
-    let autoAttackError = null;
-    // Reasons are kept per parsed row, so one condition's success cannot clear another's
-    // refusal. A row's entry is dropped when that row succeeds, or when the rotation changes.
-    const rowErrors = new Map();
-    // A priority cast's own refusal lives beside the condition reasons: a normal cast's success
-    // clears autoAttackError, but this must stay until that gated cast succeeds.
-    const priorityErrors = new Map();
-    let autoStep = 0;
-    let rotation = skillPresets.defaultSkills();
-    let customRotation = false;
+    // Auto Attack's rotation engine (features/auto-attack/loop.js): the strip's own fallback
+    // loop in the main process, and the same engine the game page runs beside the movie.
+    let pageDriven = false;
+    let pageReason = null;
+    let releaseAuras = null;
+    let pendingStart = null;
+    let selection = 0;
     let timer = null;
-    let ticking = false;
-    let generation = 0;
-    const cancelled = {};
-    let pendingWait = null;
-    let specialCombo = null;
-    let specialPauseUntil = 0;
-    let cooldownStep = 0;
-    let cooldownTurn = true;
     const now = deps.now || Date.now;
+    const loop = autoAttackLoop.createLoop({
+        session: session,
+        now: now,
+        basicAttackEnabled: basicAttackEnabled,
+        log: log,
+        onStop: function () {
+            autoAttack = false;
+            stopTimer();
+            unsubscribeAuras();
+            pageDriven = false;
+        }
+    });
     // The list cbCells is filled from, kept between reads so the page can still offer it while the
     // character is between cells; the reference keeps its own in the combo box itself.
     let cells = [];
@@ -189,38 +159,17 @@ function createChrome(deps) {
         });
     }
 
-    /** The loader's SkillAvailable answer: a finite number at or below zero means ready. */
-    function isReady(answer) {
-        return !answer.error && answer.value !== null && answer.value !== undefined &&
-            isFinite(Number(answer.value)) && Number(answer.value) <= 0;
-    }
-
-    /** The first row still holding a condition or priority-cast reason, for the strip. */
-    function firstRowError() {
-        for (const message of rowErrors.values()) return message;
-        for (const message of priorityErrors.values()) return message;
-        return null;
-    }
-
     /**
-     * A closed If takes its body rows' reasons with it. The gate row's own unreadable reason is
-     * set by safeAllows and stays; only the body's stale entries and the gate's priority refusal
-     * go. Called whenever the gate is not true, from both the priority and normal walk paths.
+     * The strip's aggregate reason, in the page's own order: the rotation's own row/cast reasons
+     * (from the page when it drives the loop), then the signed-in refusal, then the cell and pad
+     * reads. `state()` and `status()` share this rule.
      */
-    function closeBlock(index) {
-        const row = rotation[index];
-        if (!row || row.type !== 'if') return;
-        priorityErrors.delete(row);
-        const end = row.skip === undefined ? index + 1 : Math.min(row.skip, rotation.length);
-        for (let i = index + 1; i < end; i++) rowErrors.delete(rotation[i]);
+    function loopReason() {
+        return pageDriven ? pageReason : loop.reason();
     }
 
-    /**
-     * The strip's aggregate reason, in the page's own order: row/cast reasons, then the
-     * signed-in refusal, then the cell and pad reads. `state()` and `status()` share this rule.
-     */
     function reasonFrom(alive, cell, pad) {
-        const reason = firstRowError() || autoAttackError || null;
+        const reason = loopReason();
         if (reason) return reason;
         if (alive && alive.ok !== true) return alive.error || null;
         if (cell && cell.error) return cell.error;
@@ -230,9 +179,8 @@ function createChrome(deps) {
 
     /** Forget every condition/priority reason and the last cast error. */
     function clearReasons() {
-        autoAttackError = null;
-        rowErrors.clear();
-        priorityErrors.clear();
+        pageReason = null;
+        loop.clearReasons();
     }
 
     function controls() {
@@ -276,7 +224,7 @@ function createChrome(deps) {
 
     async function state() {
         const alive = await signedIn();
-        const valuesReason = firstRowError() || autoAttackError || null;
+        const valuesReason = loopReason();
         const reason = reasonFrom(alive);
         const values = {
             startBot: botState(),
@@ -336,118 +284,6 @@ function createChrome(deps) {
         });
     }
 
-    // ------------------------------------------------------------------- Auto Attack
-
-    /** The session read behind Player.GetAuras(true/false, name): this character's stacks or a target's. */
-    function auraRead(name, target) {
-        return target ? read('targetAura', [name]) : read('selfAura', [name]);
-    }
-
-    /** Player.GetAuras(true, name) for the class combos; an unreadable aura counts as none. */
-    async function aura(name) {
-        const answer = await auraRead(name, false);
-        const value = Number(answer.value);
-        return !answer.error && isFinite(value) ? value : 0;
-    }
-
-    /** SpecialClassCombo: this class's own skills when its own condition holds, else none. */
-    async function classCombo() {
-        const answer = await read('className');
-        const name = String(answer.value || '').toLowerCase();
-        const found = CLASS_COMBOS.filter(function (combo) {
-            return combo.equals ? name === combo.match : name.indexOf(combo.match) !== -1;
-        })[0];
-        if (!found) return null;
-        const read_ = {};
-        const auras = COMBO_AURAS.map(function (one) { return aura(one); });
-        const values = await Promise.all(auras);
-        COMBO_AURAS.forEach(function (one, i) { read_[one] = values[i]; });
-        const manaAnswer = await read('mana');
-        const mana = Number(manaAnswer.value);
-        return found.when(function (one) { return read_[one] || 0; }, isFinite(mana) ? mana : 0)
-            ? found.skills
-            : null;
-    }
-
-    /** Report refused casts; optional cooldown skills always use the plain cast. */
-    async function cast(index, version, plain, confirm) {
-        // Skill.useSkill: a Chrono Shadow casts forced, everyone else plain (Skill.cs:106-115).
-        // The engine's CmdUseSkill makes the same choice for the same reason (#38), so a rotation
-        // and a bot command cast through one name rather than two.
-        const name = await read('className');
-        ensureCurrent(version);
-        const forced = !plain && String(name.value || '').toLowerCase().indexOf('chrono shadow') !== -1;
-        const used = forced
-            ? await read('forceUseSkill', confirm ? [index, true] : [index])
-            : await read('useSkill', confirm ? [index, basicAttackEnabled(), true] :
-                (basicAttackEnabled() ? [index] : [index, false]));
-        ensureCurrent(version);
-        if (used.error) {
-            autoAttackError = 'skill ' + index + ': ' + used.error;
-            log(autoAttackError);
-        } else {
-            autoAttackError = null;
-        }
-        return !used.error && (!confirm || used.value === true);
-    }
-
-    /** One If predicate. Null means unreadable: a conditional block must pause, not cast on a guess. */
-    async function oneAllows(condition, row, version) {
-        // An aura block reads the tapped cache (bot/auras.js): absent or no target is 0 stacks.
-        if (condition.aura) {
-            const answer = await auraRead(condition.aura, condition.target === true);
-            ensureCurrent(version);
-            const stacks = Number(answer.value);
-            if (answer.error || answer.value === null || answer.value === undefined || !isFinite(stacks)) {
-                const message = (condition.target ? 'target aura "' : 'aura "') + condition.aura + '": ' +
-                    (answer.error || 'the game reports no stacks for that aura');
-                rowErrors.set(row, message);
-                log(message);
-                return null;
-            }
-            const result = skillPresets.compare(condition.op, stacks, condition.value, true);
-            return result === null ? null : result;
-        }
-        const currentName = condition.isMp ? 'mana' : 'health';
-        const maxName = condition.isMp ? 'manaMax' : 'healthMax';
-        const answers = await Promise.all([read(currentName), read(maxName)]);
-        ensureCurrent(version);
-        const now = Number(answers[0].value);
-        const max = Number(answers[1].value);
-        if (answers[0].error || answers[1].error ||
-            answers.some(function (answer) { return answer.value === null || answer.value === undefined; }) ||
-            !isFinite(now) || !isFinite(max) || max <= 0) {
-            const message = (row.type === 'if' ? 'condition' : 'skill ' + row.index) + ': ' +
-                (answers[0].error || answers[1].error || 'the game reports no health or mana percentage');
-            rowErrors.set(row, message);
-            log(message);
-            return null;
-        }
-        const percent = now / max * 100;
-        const result = skillPresets.compare(condition.op, percent, condition.value, row.type !== undefined);
-        return result === null ? null : result;
-    }
-
-    /**
-     * A single If predicate, or every predicate of an `&&` group. One false closes the gate without
-     * more reads; a refused read is reported and pauses the block, even ahead of a later false.
-     */
-    async function safeAllows(skill, version) {
-        const conditions = skill.all || [skill];
-        let unknown = false;
-        for (let i = 0; i < conditions.length; i++) {
-            const answer = await oneAllows(conditions[i], skill, version);
-            if (answer === null) unknown = true;
-            else if (answer === false && !unknown) {
-                rowErrors.delete(skill);
-                return false;
-            }
-        }
-        if (unknown) return null;
-        rowErrors.delete(skill);
-        return true;
-    }
-
     /** The unsaved draft loaded for this character's class, read when Auto Attack starts. */
     async function rotationForClass() {
         if (!deps.presets || typeof deps.presets.draftFor !== 'function') return [];
@@ -458,196 +294,150 @@ function createChrome(deps) {
         return draft && Array.isArray(draft.skills) ? draft.skills : [];
     }
 
-    /**
-     * One pass of chkAutoAttack's own loop: attack when nothing is targeted, run the class combo,
-     * then one step of the rotation. Driven by the interval below, and directly by the tests.
-     */
-    function ensureCurrent(version) {
-        if (!autoAttack || generation !== version) throw cancelled;
-    }
+    // ------------------------------------------------- the game page's local loop (page agent)
 
-    async function tick() {
-        if (ticking) return;
-        ticking = true;
-        try { await attackTick(generation); }
-        catch (error) { if (error !== cancelled) throw error; }
-        finally { ticking = false; }
+    /** One message to the game page; a page that is not wired is a refusal, not a throw. */
+    function pageSend(message) {
+        if (!deps.gamePage || typeof deps.gamePage.send !== 'function') {
+            return { ok: false, error: 'this build has no game page channel' };
+        }
+        try {
+            return deps.gamePage.send(message) || { ok: false, error: 'the game page did not take it' };
+        } catch (error) {
+            return { ok: false, error: message(error) };
+        }
     }
 
     /**
-     * A one-skill If is a priority check: the gated skill fires on its own as soon as its
-     * condition holds and it is ready, ahead of the rotation and of any spam, wait or delay
-     * hold. The parser marks such a block (`priority`), and the normal walk skips it so it is
-     * never cast twice. Multi-skill blocks keep their in-order semantics; slot 0 is never a
-     * priority rule because it would run every tick.
+     * Hand the rotation to the game page, which runs it beside the movie: every read and cast is
+     * then local. False means the page is not there, and the caller keeps the main-process loop.
      */
-    function isPriorityBlock(index) {
-        const row = rotation[index];
-        return !!row && row.type === 'if' && row.priority === true;
+    async function startPageLoop(skills, custom) {
+        if (!deps.gamePage || typeof deps.gamePage.send !== 'function') return false;
+        try {
+            if (typeof deps.gamePage.attach === 'function') {
+                const attached = await deps.gamePage.attach();
+                if (!attached || attached.ok !== true) return false;
+            }
+            // Auras before start: the loop's first pass may test an If-aura, and a missing
+            // snapshot must not read as "the aura is gone".
+            subscribeAuras();
+            return await new Promise(function (resolve) {
+                // A second start supersedes a first one still waiting: never leave its promise
+                // (and so its toggle) hanging.
+                if (pendingStart) pendingStart.resolve(false);
+                const settle = function (started) {
+                    if (!pendingStart || pendingStart.resolve !== settle) return;
+                    if (pendingStart.timer) clearTimeout(pendingStart.timer);
+                    pendingStart = null;
+                    resolve(started);
+                };
+                const timer = setTimeout(function () {
+                    if (!pendingStart || pendingStart.resolve !== settle) return;
+                    // The page was slow or never took it: do not leave a second loop behind.
+                    pageSend({ type: 'stop' });
+                    settle(false);
+                }, 500);
+                pendingStart = { resolve: settle, timer: timer };
+                const sent = pageSend({
+                    type: 'start',
+                    rotation: skills,
+                    customRotation: custom,
+                    automaticBasicAttack: basicAttackEnabled()
+                });
+                if (!sent || sent.ok !== true) settle(false);
+            });
+        } catch (error) {
+            log('page loop: ' + message(error));
+            return false;
+        }
     }
 
-    async function priorityConditional(version, checked) {
-        for (let i = 0; i < rotation.length; i++) {
-            if (!isPriorityBlock(i) || i + 1 === autoStep) continue;
-            const row = rotation[i];
-            const body = rotation[i + 1];
-            if (!body) continue;
-            const gate = await checked(safeAllows(row, version));
-            if (gate !== true) {
-                closeBlock(i);
-                continue;
-            }
-            if (body.safe === true) {
-                const allowed = await checked(safeAllows(body, version));
-                if (allowed !== true) {
-                    if (allowed === false) priorityErrors.delete(row);
-                    continue;
-                }
-            }
-            const ready = await checked(read('skillAvailable', [body.index]));
-            if (!isReady(ready)) continue;
-            // Confirm this cast: a refused gated skill must not stop the rest of the rotation.
-            const before = autoAttackError;
-            if (await checked(cast(body.index, version, false, true))) {
-                priorityErrors.delete(row);
-                return true;
-            }
-            // The priority refusal lives on its row. It is not mirrored into the normal cast slot,
-            // whose lifetime is the rotation rather than this gate; a gate that closes must be
-            // able to take the reason with it.
-            const fresh = autoAttackError !== before ? autoAttackError : null;
-            const message = fresh || ('skill ' + body.index + ': the game did not use it');
-            priorityErrors.set(row, message);
-            autoAttackError = null;
-            if (!fresh) log(message);
-        }
-        return false;
+    function stopPageLoop() {
+        if (pendingStart) pendingStart.resolve(false);
+        if (pageDriven) pageSend({ type: 'stop' });
+        pageDriven = false;
+        unsubscribeAuras();
     }
 
-    async function attackTick(version) {
-        async function checked(promise) {
-            const value = await promise;
-            ensureCurrent(version);
-            return value;
-        }
-        if (!autoAttack) return;
-        const alive = await checked(signedIn());
-        if (alive.ok !== true) {
-            // The reference's loop condition: not signed in ends it, and the box goes back off.
-            autoAttack = false;
-            clearReasons();
-            stopTimer();
+    /**
+     * Aura state comes from the packet tap, which lives in main (bot/auras.js). The page gets the
+     * live map on every aura-bearing frame, so its If-aura conditions do not need a bridge read.
+     */
+    function subscribeAuras() {
+        unsubscribeAuras();
+        const game = session();
+        if (!game || typeof game.onAura !== 'function' || typeof game.auraSnapshot !== 'function') {
+            pageSend({ type: 'aurasUnavailable',
+                error: 'this window has no packet tap, so aura conditions cannot be read' });
             return;
         }
-        const target = await checked(read('hasTarget'));
-        if (target.value !== true) {
-            const attack = await checked(read('attackMonster', basicAttackEnabled() ? ['*'] : ['*', false]));
-            if (attack.error) {
-                autoAttackError = attack.error;
-                log(autoAttackError);
-            }
-            const again = await checked(read('hasTarget'));
-            if (again.value !== true) return;
+        releaseAuras = game.onAura(pushAuras);
+        pushAuras();
+    }
+
+    function unsubscribeAuras() {
+        if (typeof releaseAuras === 'function') {
+            const release = releaseAuras;
+            releaseAuras = null;
+            release();
         }
-        const stopped = await checked(basicAttackPolicy.keepOff(read, !basicAttackEnabled()));
-        if (stopped && stopped.error) {
-            autoAttackError = stopped.error;
-            return;
-        }
-        // A single-skill conditional wins over the rotation and any hold.
-        if (await priorityConditional(version, checked)) return;
-        const cooldowns = rotation.filter(function (row) { return row.type === 'cooldown'; });
-        // One optional cast per gap, rotating priority; the main cursor never moves here.
-        // A pending main cast gets first refusal when its cooldown finally expires.
-        if (pendingWait) {
-            if (pendingWait.until !== undefined && now() >= pendingWait.until) cooldownTurn = false;
-            else if (pendingWait.ready) {
-                const ready = await checked(read('skillAvailable', [pendingWait.ready]));
-                if (isReady(ready)) cooldownTurn = false;
-            }
-        }
-        if (cooldownTurn && (!rotation[autoStep] || rotation[autoStep].type !== 'spam')) {
-            for (let i = 0; i < cooldowns.length; i++) {
-                const slot = (cooldownStep + i) % cooldowns.length;
-                const skill = cooldowns[slot];
-                const ready = await checked(read('skillAvailable', [skill.index]));
-                if (isReady(ready)) {
-                    await checked(cast(skill.index, version, true));
-                    cooldownStep = (slot + 1) % cooldowns.length;
-                    cooldownTurn = false;
-                    return;
-                }
-            }
-        }
-        cooldownTurn = true;
-        // Explicit rotations own every cast; class fallbacks apply only to Default.
-        if (specialCombo === null) specialCombo = customRotation ? [] : ((await checked(classCombo())) || []).slice();
-        if (specialCombo.length) {
-            const index = specialCombo[0];
-            const ready = await checked(read('skillAvailable', [index]));
-            if (!isReady(ready)) {
-                pendingWait = { ready: index };
+        releaseAuras = null;
+    }
+
+    function pushAuras() {
+        const game = session();
+        if (!game || typeof game.auraSnapshot !== 'function') return;
+        try {
+            const snapshot = game.auraSnapshot();
+            if (snapshot && snapshot.error) {
+                pageSend({ type: 'aurasUnavailable', error: snapshot.error });
                 return;
             }
-            pendingWait = null;
-            await checked(cast(index, version));
-            specialCombo.shift();
-            if (!specialCombo.length) specialPauseUntil = now() + 200;
+            pageSend({ type: 'auras', map: (snapshot && snapshot.map) || {} });
+        } catch (error) {
+            pageSend({ type: 'aurasUnavailable', error: message(error) });
+        }
+    }
+
+    /** What the page agent reports: a fresh page, a live reason, or that it stopped itself. */
+    function pageMessage(input) {
+        const told = input && typeof input === 'object' ? input : {};
+        if (told.type === 'hello') {
+            // A reloaded game page has no loop: the strip must not claim one is running. A hello
+            // during a start handshake is the page we are about to start, not a new one.
+            if (pendingStart) return;
+            if (pageDriven) {
+                pageDriven = false;
+                autoAttack = false;
+                stopTimer();
+                unsubscribeAuras();
+                pageReason = null;
+            }
             return;
         }
-        if (now() < specialPauseUntil) return;
-        specialPauseUntil = 0;
-        // Walk control rows once at most, so an all-false combo cannot spin forever.
-        for (let visited = 0; visited < rotation.length; visited++) {
-            const skill = rotation[autoStep];
-            if (!skill) return;
-            if (skill.type === 'if') {
-                if (isPriorityBlock(autoStep)) {
-                    // priorityConditional owns this row; the walk must not cast it again.
-                    autoStep = skill.skip;
-                    if (autoStep >= rotation.length) { autoStep = 0; return; }
-                    continue;
-                }
-                const gate = await checked(safeAllows(skill, version));
-                if (gate !== true) closeBlock(autoStep);
-                autoStep = gate === true ? autoStep + 1 : skill.skip;
-                if (autoStep >= rotation.length) { autoStep = 0; return; }
-                continue;
-            }
-            if (skill.type === 'cooldown') {
-                autoStep = (autoStep + 1) % rotation.length;
-                continue;
-            }
-            if (skill.type === 'spam') {
-                if (!pendingWait) pendingWait = { until: now() + skill.ms };
-                if (now() < pendingWait.until) {
-                    const finished = skill.until ? await checked(safeAllows(skill, version)) : false;
-                    if (finished === null) return;
-                    if ((skill.wait === true && !pendingWait.casted) || !finished) {
-                        const ready = await checked(read('skillAvailable', [skill.index]));
-                        if (isReady(ready)) {
-                            if (await checked(cast(skill.index, version, false, skill.wait === true))) pendingWait.casted = true;
-                        }
-                        return;
-                    }
-                }
-            } else if (skill.type === 'delay') {
-                if (!pendingWait) pendingWait = { until: now() + skill.ms };
-                if (now() < pendingWait.until) return;
-            } else if (skill.type === 'ready' || skill.wait === true) {
-                const ready = await checked(read('skillAvailable', [skill.index]));
-                if (!isReady(ready)) {
-                    pendingWait = { ready: skill.index };
-                    return;
-                }
-            }
-            pendingWait = null;
-            const allowed = skill.safe !== true || await checked(safeAllows(skill, version));
-            autoStep = (autoStep + 1) % rotation.length;
-            specialCombo = null;
-            if (skill.type || !allowed) return;
-            await checked(cast(skill.index, version));
+        if (told.type === 'started') {
+            // A start whose wait already expired is a page we told to stop; do not let it take
+            // the main-process fallback's place.
+            if (!pendingStart) return;
+            pageDriven = true;
+            pendingStart.resolve(true);
             return;
+        }
+        if (told.type === 'status') {
+            // A status after the page was stopped or replaced is not this strip's reason.
+            if (!pageDriven) return;
+            pageReason = told.reason ? String(told.reason) : null;
+            return;
+        }
+        if (told.type === 'stopped') {
+            if (pendingStart) pendingStart.resolve(false);
+            if (!pageDriven) return;   // a stale page, or the stop we asked for
+            pageDriven = false;
+            autoAttack = false;
+            stopTimer();
+            unsubscribeAuras();
+            pageReason = told.reason ? String(told.reason) : null;
         }
     }
 
@@ -666,10 +456,17 @@ function createChrome(deps) {
         timer = null;
     }
 
+    /** One pass of the loop, the seam the tests drive. */
+    async function tick() {
+        return loop.tick();
+    }
+
     async function autoAttackToggle(checked) {
-        const requested = ++generation;
+        const requested = ++selection;
         if (checked !== true) {
             autoAttack = false;
+            stopPageLoop();
+            loop.stop();
             clearReasons();
             stopTimer();
             return { ok: true, error: null };
@@ -679,21 +476,29 @@ function createChrome(deps) {
         if (botState()) return { ok: false, error: engine.ERRORS.alreadyRunning };
         const alive = await signedIn();
         if (alive.ok !== true) return { ok: false, error: alive.error || engine.ERRORS.notSignedIn };
-        if (requested !== generation) return { ok: false, error: 'Auto Attack selection changed.' };
+        if (requested !== selection) return { ok: false, error: 'Auto Attack selection changed.' };
         const preset = await rotationForClass();
-        if (requested !== generation) return { ok: false, error: 'Auto Attack selection changed.' };
-        customRotation = preset.length > 0;
-        rotation = preset.length ? preset : skillPresets.defaultSkills();
+        if (requested !== selection) return { ok: false, error: 'Auto Attack selection changed.' };
+        const skills = preset.length ? preset : skillPresets.defaultSkills();
+        const custom = preset.length > 0;
         autoAttack = true;
         clearReasons();
-        generation++;
-        autoStep = 0;
-        specialCombo = null;
-        specialPauseUntil = 0;
-        pendingWait = null;
-        cooldownStep = 0;
-        cooldownTurn = true;
-        startTimer();
+        loop.useRotation(skills, custom);
+        // The page loop is the real one; the main-process timer is the fallback for a build or
+        // window where the page channel is not there.
+        const page = await startPageLoop(skills, custom);
+        if (requested !== selection) {
+            if (pageDriven) stopPageLoop();
+            autoAttack = false;
+            return { ok: false, error: 'Auto Attack selection changed.' };
+        }
+        if (!page) {
+            // The page did not take it: the main-process loop runs, and the page gets no more
+            // aura pushes.
+            unsubscribeAuras();
+            loop.start(skills, custom);
+            startTimer();
+        }
         return { ok: true, error: null };
     }
 
@@ -701,17 +506,19 @@ function createChrome(deps) {
     function useSkillText(text, automaticBasicAttack) {
         if (automaticBasicAttack !== undefined) activeBasicAttack = automaticBasicAttack !== false;
         const skills = skillPresets.parsePreset(text);
-        customRotation = skills.length > 0;
-        rotation = skills.length ? skills : skillPresets.defaultSkills();
+        const custom = skills.length > 0;
+        const next = skills.length ? skills : skillPresets.defaultSkills();
+        loop.useRotation(next, custom);
         clearReasons();
-        generation++;
-        autoStep = 0;
-        specialCombo = null;
-        specialPauseUntil = 0;
-        pendingWait = null;
-        cooldownStep = 0;
-        cooldownTurn = true;
-        return rotation.map(function (skill) { return Object.assign({}, skill); });
+        if (pageDriven) {
+            pageSend({
+                type: 'config',
+                rotation: next,
+                customRotation: custom,
+                automaticBasicAttack: basicAttackEnabled()
+            });
+        }
+        return loop.rotation();
     }
 
     /** The hotkey action: tick or untick the same box the strip draws. */
@@ -853,13 +660,22 @@ function createChrome(deps) {
         action: action,
         /** One pass of the Auto Attack loop, the seam the tests drive. */
         tick: tick,
-        /** Give the loop back: a plugin that stops must not leave a timer ticking. */
-        stop: function () { generation++; autoAttack = false; clearReasons(); stopTimer(); },
+        /** Give the loop back: a plugin that stops must not leave a timer or a page loop running. */
+        stop: function () {
+            selection++;
+            autoAttack = false;
+            stopPageLoop();
+            loop.stop();
+            clearReasons();
+            stopTimer();
+        },
         autoAttack: function () { return autoAttack; },
         toggleAutoAttack: toggleAutoAttack,
         useSkillText: useSkillText,
+        /** What the game page's own loop reports (start, config, status, stopped). */
+        pageMessage: pageMessage,
         /** One Auto Attack rotation, for the tests and for a window that wants to show it. */
-        rotation: function () { return rotation.map(function (skill) { return Object.assign({}, skill); }); },
+        rotation: function () { return loop.rotation(); },
         /** @internal test seam */
         _cells: function () { return cells.slice(); }
     };
@@ -897,6 +713,7 @@ function createFromHost(host, deps) {
         log: deps.log || function (line) { host.log('chrome: ' + line); },
         presets: deps.presets,
         openAutoSkillSet: deps.openAutoSkillSet,
+        gamePage: deps.gamePage,
         sleep: deps.sleep,
         timers: deps.timers
     });
@@ -908,7 +725,7 @@ module.exports = {
     HEIGHT: HEIGHT,
     PADS: PADS,
     DEFAULT_SKILLS: DEFAULT_SKILLS,
-    COMBO_AURAS: COMBO_AURAS,
+    COMBO_AURAS: autoAttackLoop.COMBO_AURAS,
     TICK_MS: TICK_MS,
     ERRORS: ERRORS,
     skillPresets: skillPresets

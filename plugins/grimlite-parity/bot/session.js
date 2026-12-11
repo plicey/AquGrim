@@ -349,6 +349,19 @@ function createSession(deps) {
     const drops = [];
     let closed = false;
     const dropWatchers = [];
+    // The aura watchers the strip subscribes while the game page runs Auto Attack: a frame that
+    // changed the cache hands the page one snapshot instead of the page polling the bridge.
+    const auraWatchers = [];
+
+    function notifyAuras() {
+        auraWatchers.slice().forEach(function (watch) {
+            try {
+                watch();
+            } catch (error) {
+                log('an aura handler refused a frame: ' + message(error));
+            }
+        });
+    }
 
     function isDropFrame(frame) {
         const body = require('./auras.js').frameText(frame && frame.data);
@@ -428,7 +441,7 @@ function createSession(deps) {
     if (deps.packets && typeof deps.packets.on === 'function') {
         try {
             release = deps.packets.on('frame', function (frame) {
-                auras.observe(frame);
+                if (auras.observe(frame)) notifyAuras();
                 observeDrop(frame);
             });
         } catch (error) {
@@ -795,6 +808,51 @@ function createSession(deps) {
             });
         },
 
+        /**
+         * The same SkillAvailable arithmetic for several slots in one bridge hop: the raw fields
+         * are read with `callMany` and the loader's formula is applied here. Null means the batch
+         * could not be read, which a caller treats as "no readiness", not as "all ready".
+         */
+        skillsAvailable: async function (slots) {
+            const list = (Array.isArray(slots) ? slots : []).map(function (slot) {
+                return String(slot);
+            });
+            if (!list.length) return [];
+            if (typeof bridge.callMany !== 'function') {
+                const one = [];
+                for (let i = 0; i < list.length; i++) one.push(await session.skillAvailable(list[i]));
+                return one;
+            }
+            const calls = [];
+            list.forEach(function (slot) {
+                const at = 'world.actions.active.' + (isFinite(parseInt(slot, 10)) ? parseInt(slot, 10) : 0);
+                calls.push({ name: 'getGameObject', args: [at + '.cd'] });
+                calls.push({ name: 'getGameObject', args: [at + '.ts'] });
+            });
+            calls.push({ name: 'getGameObject', args: ['world.GCD'] });
+            calls.push({ name: 'getGameObject', args: ['world.GCDTS'] });
+            calls.push({ name: 'getGameObject', args: ['world.myAvatar.dataLeaf.sta.$tha'] });
+            const answer = await bridge.callMany(calls);
+            if (!answer || answer.ok !== true || !Array.isArray(answer.value)) return null;
+            const values = answer.value.map(function (one) {
+                return one && one.ok === true ? decode(one.value) : null;
+            });
+            const rawHaste = Number(values[list.length * 2 + 2]);
+            const haste = isFinite(rawHaste) ? 1 - Math.min(Math.max(rawHaste, -1), 0.5) : 1;
+            const gcd = values[list.length * 2];
+            const gcdts = values[list.length * 2 + 1];
+            const now = Date.now();
+            return list.map(function (slot, i) {
+                const cd = Number(values[i * 2]);
+                const ts = Number(values[i * 2 + 1]);
+                const own = Math.round((isFinite(cd) ? cd : 0) * haste) -
+                    (now - (isFinite(ts) ? ts : now));
+                const global = (isFinite(Number(gcd)) ? Number(gcd) : 0) -
+                    (now - (isFinite(Number(gcdts)) ? Number(gcdts) : now));
+                return Math.max(global < 0 ? 0 : global, own < 0 ? 0 : own);
+            });
+        },
+
         allSkillsAvailable: function () {
             return numberFrom('AllSkillsAvailable', loaderCall('AllSkillsAvailable'));
         },
@@ -950,6 +1008,26 @@ function createSession(deps) {
         },
 
         /**
+         * A tap frame changed the aura cache. The game page's loop subscribes while it runs; the
+         * handler is called after the cache is updated, so one snapshot is enough.
+         * @returns {Function} release
+         */
+        onAura: function (handler) {
+            if (typeof handler !== 'function') return function () {};
+            auraWatchers.push(handler);
+            return function () {
+                const at = auraWatchers.indexOf(handler);
+                if (at !== -1) auraWatchers.splice(at, 1);
+            };
+        },
+
+        /** Every live stack keyed by tInf: what the page loop keeps beside its own reads. */
+        auraSnapshot: function () {
+            if (tapFailure) return { error: tapFailure, map: {} };
+            return { map: auras.snapshot() };
+        },
+
+        /**
          * AuraManager.EnemyAura(id).GetRemainingTime(name), in milliseconds-removed: the monster's
          * own id is the statement's targetId field, so it is handed in rather than read here.
          */
@@ -1001,6 +1079,7 @@ function createSession(deps) {
                 off();
             }
             dropWatchers.length = 0;
+            auraWatchers.length = 0;
         },
 
         /** The loader's bodies, exposed so the window and the tests can name their source. */

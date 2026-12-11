@@ -296,9 +296,9 @@ function createAuraStore(deps) {
      * @param {{direction?: string, data?: any}} frame what the platform's tap delivers
      */
     function observe(frame) {
-        if (!frame) return;
+        if (!frame) return false;
         const body = text(frame.data);
-        if (!body) return;
+        if (!body) return false;
 
         const command = clientCommand(body);
         if (command !== null) {
@@ -306,19 +306,23 @@ function createAuraStore(deps) {
             // sure no aura is left behind when a character arrives or comes back. What the client
             // asks for there is a clean slate, so that is what the cache does - and it is not the
             // keep-list clear that `clearAuras` performs.
-            if (CLIENT_CLEARS[command]) clear(true);
-            return;
+            if (CLIENT_CLEARS[command]) {
+                clear(true);
+                return true;
+            }
+            return false;
         }
 
         let parsed;
         try {
             parsed = JSON.parse(body);
         } catch (error) {
-            return;   // an XML frame, a debug line, or a payload the tap caught mid-flight
+            return false;   // an XML frame, a debug line, or a payload the tap caught mid-flight
         }
         const payload = payloadOf(parsed);
-        if (!payload) return;
+        if (!payload) return false;
 
+        let changed = false;
         if (Array.isArray(payload.anims)) {
             // HandlerSpecialAnims: anims[].msg, lowercased, the last one to arrive wins.
             payload.anims.forEach(function (one) {
@@ -337,8 +341,10 @@ function createAuraStore(deps) {
             Array.from(managers.keys()).forEach(function (key) {
                 if (key.indexOf('m:') === 0) managers.delete(key);
             });
+            changed = true;
         } else if (payload.cmd === 'clearAuras') {
             clear(false);
+            changed = true;
         }
 
         actionsOf(payload).forEach(function (one) {
@@ -348,6 +354,7 @@ function createAuraStore(deps) {
             // `if (tInf == $"p:{Player.UserID}") ... else if (tInf.StartsWith("m:"))`: anything
             // else - another player's aura, or a shape that is neither - is not this character's.
             if (key.indexOf('p:') === 0 && self !== null && key !== self) return;
+            changed = true;
             if (one.cmd === REMOVE) {
                 const manager = managers.get(key);
                 const names = removedNames(one);
@@ -363,6 +370,7 @@ function createAuraStore(deps) {
                 add(manager, aura);
             });
         });
+        return changed;
     }
 
     return {
@@ -372,6 +380,25 @@ function createAuraStore(deps) {
         /** One keyed manager's value and remaining time, in the units a statement compares. */
         value: function (tInf, name) { return valueOf(managers.get(String(tInf)), name); },
         remaining: function (tInf, name) { return remainingOf(managers.get(String(tInf)), name); },
+
+        /**
+         * Every live stack, keyed by the wire's own `tInf` and then by the folded aura name. This
+         * is what the game page's loop receives on a tap frame: a snapshot, not a second cache.
+         */
+        snapshot: function () {
+            const out = {};
+            managers.forEach(function (manager, key) {
+                const row = {};
+                manager.forEach(function (entry, name) {
+                    if (!live(entry)) return;
+                    // The page checks the expiry against the same wall clock: an aura that has
+                    // lapsed between two frames must read 0, not its last stack.
+                    row[name] = { v: valueOf(manager, name), e: entry.expiry };
+                });
+                if (Object.keys(row).length) out[key] = row;
+            });
+            return out;
+        },
 
         lastAnimationMessage: function () { return lastAnims; },
         consumeAnimation: function () { lastAnims = ''; },
