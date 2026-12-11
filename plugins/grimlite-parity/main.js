@@ -27,6 +27,7 @@ const resRoot = path.join(__dirname, '..', '..', 'res');
 
 const createNotepad = require('./features/notepad/notepad.js').createNotepad;
 const autoAttackWindow = require('./features/auto-attack/auto-attack-window.js');
+const autoAttackPage = require('./features/auto-attack/page-bundle.js');
 const createEyedropper = require('./features/eyedropper/eyedropper.js').createEyedropper;
 const createAbout = require('./features/about/about.js').createAbout;
 const createCosmetics = require('./features/cosmetics/cosmetics-window.js').createFromHost;
@@ -743,6 +744,16 @@ async function activate(host) {
         openAutoSkillSet: function () {
             host.windows.openFeatureWindow(windows.AUTO_ATTACK_WINDOW_ID);
             return { ok: true, error: null };
+        },
+        // The Auto Attack loop runs in the game page, beside the movie, when there is one.
+        gamePage: host.gamePage
+    });
+    // The page agent (the same rotation engine, running locally against the bridge) and its
+    // main-process half: start/stop/config/auras go down, started/status/stopped come up.
+    host.gamePage.register({
+        script: autoAttackPage.source(),
+        onMessage: function (message) {
+            if (chrome) chrome.pageMessage(message);
         }
     });
     host.registerGameChrome({

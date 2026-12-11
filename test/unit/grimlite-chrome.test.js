@@ -80,6 +80,10 @@ function harness(options) {
     selfAura: member('selfAura', 0),
     targetAura: member('targetAura', 0)
   };
+  session.skillsAvailable = async function (slots) {
+    const list = Array.isArray(slots) ? slots : [];
+    return Promise.all(list.map(function (slot) { return session.skillAvailable(slot); }));
+  };
 
   const chrome = createChrome({
     session: session,
@@ -380,7 +384,7 @@ test('Auto Attack polls a preset skill cooldown without sleeping when the preset
   chrome.stop();
 });
 
-test('the fallback rotation casts without waiting, as the reference\'s default Skill rows do', async () => {
+test('a readable plain run with nothing ready waits instead of a blind press', async () => {
   const slept = [];
   const h = harness({ answers: { hasTarget: true, skillAvailable: 400 } });
   h.chrome.stop();
@@ -395,8 +399,420 @@ test('the fallback rotation casts without waiting, as the reference\'s default S
   });
   await chrome.action('autoAttack', { checked: true });
   await chrome.tick();
-  assert.deepStrictEqual(slept, [], 'no preset means no wait flag');
+  assert.deepStrictEqual(slept, [], 'no wait flag still never sleeps');
+  assert.strictEqual(casts(h).length, 0,
+    'the readiness answer stops a press the game would refuse');
   chrome.stop();
+});
+
+/** A strip with the page channel wired: records sends, counts attaches and live timers. */
+function pageHarness(options) {
+  options = options || {};
+  const base = harness({ answers: options.answers || { hasTarget: true } });
+  base.chrome.stop();
+  base.session.onAura = options.onAura || function () { return function () {}; };
+  base.session.auraSnapshot = options.auraSnapshot || function () { return { map: {} }; };
+  const sent = [];
+  const page = {
+    autoStart: options.autoStart !== false,
+    onSend: options.onSend || null,
+    attachOk: options.attachOk !== false
+  };
+  let attaches = 0;
+  let localTimers = 0;
+  let activeTimers = 0;
+  let chrome;
+  const gamePage = {
+    attach: async function () {
+      attaches++;
+      return page.attachOk ? { ok: true } : { ok: false, error: 'no bridge' };
+    },
+    send: function (message) {
+      sent.push(message);
+      if (page.onSend) page.onSend(message, chrome, page);
+      else if (message.type === 'start' && page.autoStart) {
+        chrome.pageMessage({ type: 'started', epoch: message.epoch });
+      }
+      return { ok: true };
+    }
+  };
+  chrome = createChrome({
+    session: base.session,
+    runtime: base.runtime,
+    windowKey: function () { return 'game-window-1'; },
+    bot: function () { return EMPTY_BOT; },
+    presets: options.presets || {
+      draftFor: function () {
+        return { automaticBasicAttack: true,
+          skills: [{ index: '1', safe: false, wait: false }] };
+      }
+    },
+    gamePage: gamePage,
+    timers: {
+      setInterval: function () { localTimers++; activeTimers++; return activeTimers; },
+      clearInterval: function () { activeTimers--; }
+    },
+    log: function () {}
+  });
+  return {
+    chrome: chrome,
+    session: base.session,
+    calls: base.calls,
+    sent: sent,
+    page: page,
+    localTimers: function () { return localTimers; },
+    activeTimers: function () { return activeTimers; },
+    attaches: function () { return attaches; }
+  };
+}
+
+test('Auto Attack hands the loop to the game page and takes its status and config', async () => {
+  let aurasPushed = 0;
+  const h = pageHarness({
+    presets: {
+      draftFor: function () {
+        return { automaticBasicAttack: true,
+          skills: [{ index: '1', safe: false, wait: false }, { index: '2', safe: false, wait: false }] };
+      }
+    },
+    auraSnapshot: function () {
+      aurasPushed++;
+      return { map: { 'p:1': { chi: { v: 2, e: Date.now() + 1000 } } } };
+    }
+  });
+
+  const started = await h.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(started.ok, true, started.error);
+  assert.deepStrictEqual(h.sent.map(function (one) { return one.type; }), ['auras', 'start'],
+    'the aura state is there before the loop starts');
+  assert.strictEqual(h.sent[0].map['p:1'].chi.v, 2, 'the tap snapshot reached the page');
+  assert.strictEqual(aurasPushed, 1, 'the snapshot is taken once on start');
+  assert.strictEqual(h.sent[1].rotation.length, 2);
+  assert.strictEqual(h.localTimers(), 0, 'no main-process timer while the page drives');
+  assert.strictEqual(h.chrome.autoAttack(), true);
+
+  const firstEpoch = h.sent.filter(function (one) { return one.type === 'start'; })[0].epoch;
+  h.chrome.pageMessage({ type: 'status', epoch: firstEpoch, reason: 'skill 2: refused' });
+  assert.strictEqual(await h.chrome.status(), 'skill 2: refused');
+
+  h.chrome.useSkillText('1;4', true);
+  const config = h.sent.filter(function (one) { return one.type === 'config'; })[0];
+  assert.strictEqual(config.text, '1;4', 'the page parses the one text representation');
+  assert.strictEqual(config.rotation, undefined, 'config does not carry a second rotation copy');
+
+  await h.chrome.action('autoAttack', { checked: false });
+  assert.strictEqual(h.sent[h.sent.length - 1].type, 'stop');
+  assert.strictEqual(h.chrome.autoAttack(), false);
+
+  // A reloaded page announces itself: a loop the page no longer has is not left checked.
+  await h.chrome.action('autoAttack', { checked: true });
+  h.chrome.pageMessage({ type: 'hello' });
+  assert.strictEqual(h.chrome.autoAttack(), false, 'the fresh page has no loop');
+});
+
+test('stopping during the page start handshake still tells the page to stop', async () => {
+  const h = pageHarness({
+    autoStart: false,
+    presets: {
+      draftFor: function () {
+        return { automaticBasicAttack: true,
+          skills: [{ index: '1', safe: false, wait: false }, { index: '2', safe: false, wait: false }] };
+      }
+    }
+  });
+
+  const pending = h.chrome.action('autoAttack', { checked: true });
+  await new Promise(setImmediate);
+  assert.ok(h.sent.some(function (one) { return one.type === 'start'; }));
+  await h.chrome.action('autoAttack', { checked: false });
+  assert.strictEqual(h.sent[h.sent.length - 1].type, 'stop',
+    'the page still answering start is told to stop');
+  const answer = await pending;
+  assert.strictEqual(answer.ok, false, 'the superseded enable does not report success');
+  assert.strictEqual(h.chrome.autoAttack(), false);
+  const lateEpoch = h.sent.filter(function (one) { return one.type === 'start'; })[0].epoch;
+  h.chrome.pageMessage({ type: 'started', epoch: lateEpoch });
+  assert.strictEqual(h.chrome.autoAttack(), false, 'a late started cannot revive the loop');
+});
+
+test('a stale stopped message does not cancel the next page start handshake', async () => {
+  const h = pageHarness();
+
+  await h.chrome.action('autoAttack', { checked: true });
+  const first = h.sent.filter(function (one) { return one.type === 'start'; })[0];
+  await h.chrome.action('autoAttack', { checked: false });
+  h.page.autoStart = false;
+  const pending = h.chrome.action('autoAttack', { checked: true });
+  await new Promise(setImmediate);
+  const second = h.sent.filter(function (one) { return one.type === 'start'; })[1];
+  assert.ok(second && second.epoch !== first.epoch, 'the new start has its own epoch');
+  h.chrome.pageMessage({ type: 'stopped', epoch: first.epoch, reason: null });
+  h.chrome.pageMessage({ type: 'started', epoch: second.epoch });
+  const answer = await pending;
+  assert.strictEqual(answer.ok, true, 'the new start is not cancelled by the old loop stop');
+  assert.strictEqual(h.chrome.autoAttack(), true);
+  assert.strictEqual(h.localTimers(), 0, 'no fallback main timer while the page runs');
+});
+
+test('the page aura feed primes the session self id before pushing snapshots', async () => {
+  const order = [];
+  const h = pageHarness({
+    onAura: function () { order.push('onAura'); return function () {}; },
+    auraSnapshot: function () {
+      order.push('snapshot');
+      return { map: { 'p:7': { chi: { v: 1, e: Date.now() + 1000 } } } };
+    }
+  });
+  h.session.selfId = function () { order.push('selfId'); return Promise.resolve(7); };
+
+  await h.chrome.action('autoAttack', { checked: true });
+  assert.ok(order.indexOf('selfId') !== -1, 'selfId runs for the page feed');
+  assert.ok(order.indexOf('selfId') < order.indexOf('snapshot'),
+    'the character key is set before the first snapshot is taken');
+  const auras = h.sent.filter(function (one) { return one.type === 'auras'; })[0];
+  assert.strictEqual(auras.map['p:7'].chi.v, 1);
+
+  await h.chrome.action('autoAttack', { checked: false });
+  await h.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(order.filter(function (one) { return one === 'selfId'; }).length, 2,
+    'a new start refreshes the character key');
+
+  h.session.selfId = function () { return Promise.reject(new Error('UserID is not readable')); };
+  await h.chrome.action('autoAttack', { checked: false });
+  h.sent.length = 0;
+  const fallback = await h.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(fallback.ok, true, fallback.error);
+  assert.strictEqual(h.chrome.autoAttack(), true, 'the main fallback takes over');
+  assert.strictEqual(h.sent.filter(function (one) {
+    return one.type === 'auras' || one.type === 'start';
+  }).length, 0, 'no page loop starts with an unreadable identity');
+  assert.ok(h.activeTimers() >= 1, 'the fallback timer is running');
+});
+
+test('a page self-stop reason stays visible until the next start or stop', async () => {
+  const h = pageHarness();
+
+  await h.chrome.action('autoAttack', { checked: true });
+  let epoch = h.sent.filter(function (one) { return one.type === 'start'; })[0].epoch;
+  h.chrome.pageMessage({ type: 'status', epoch: epoch, reason: 'skill 1: refused' });
+  assert.strictEqual(await h.chrome.status(), 'skill 1: refused');
+  h.chrome.pageMessage({ type: 'stopped', epoch: epoch, reason: 'the page bridge went away' });
+  assert.strictEqual(h.chrome.autoAttack(), false);
+  assert.strictEqual(await h.chrome.status(), 'the page bridge went away',
+    'the self-stop reason is not hidden after the loop stops');
+  assert.match((await h.chrome.state()).values.autoAttackError, /bridge went away/);
+
+  await h.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(await h.chrome.status(), null, 'a new start clears the old reason');
+  epoch = h.sent.filter(function (one) { return one.type === 'start'; }).pop().epoch;
+  h.chrome.pageMessage({ type: 'status', epoch: epoch, reason: 'skill 1: refused' });
+  await h.chrome.action('autoAttack', { checked: false });
+  assert.strictEqual(await h.chrome.status(), null, 'a user stop clears the reason');
+});
+
+test('a game page navigation resets the strip and the next start re-attaches', async () => {
+  const h = pageHarness();
+
+  await h.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(h.chrome.autoAttack(), true);
+  const firstEpoch = h.sent.filter(function (one) { return one.type === 'start'; })[0].epoch;
+  h.chrome.pageMessage({ type: 'unloading' });
+  assert.strictEqual(h.chrome.autoAttack(), false, 'the reloaded page has no loop');
+  assert.strictEqual(await h.chrome.status(), null, 'the stale page state is gone');
+
+  const again = await h.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(again.ok, true, again.error);
+  const starts = h.sent.filter(function (one) { return one.type === 'start'; });
+  assert.strictEqual(starts.length, 2);
+  assert.ok(starts[1].epoch > firstEpoch, 'the next start gets a fresh epoch');
+  assert.strictEqual(h.attaches(), 2, 'the next start re-attaches and re-injects the agent');
+});
+
+test('a game page navigation stops the main-process fallback rotation too', async () => {
+  const h = pageHarness({ attachOk: false });
+
+  const started = await h.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(started.ok, true, started.error);
+  assert.strictEqual(h.chrome.autoAttack(), true);
+  assert.strictEqual(h.activeTimers(), 1, 'the fallback timer is running');
+
+  h.chrome.pageMessage({ type: 'unloading' });
+  assert.strictEqual(h.chrome.autoAttack(), false, 'the fallback loop stops on reload');
+  assert.strictEqual(h.activeTimers(), 0, 'and leaves no interval behind');
+  assert.strictEqual(await h.chrome.status(), null);
+});
+
+test('a repeated enable stops the previous host before starting the next', async () => {
+  // Page loop -> main fallback when the page cannot be attached.
+  const h = pageHarness();
+  await h.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(h.chrome.autoAttack(), true);
+  assert.strictEqual(h.localTimers(), 0);
+  h.page.attachOk = false;
+  const again = await h.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(again.ok, true, again.error);
+  assert.strictEqual(h.chrome.autoAttack(), true);
+  assert.ok(h.sent.some(function (one) { return one.type === 'stop'; }),
+    'the old page loop is told to stop');
+  assert.strictEqual(h.localTimers(), 1, 'one main fallback timer');
+  assert.strictEqual(h.activeTimers(), 1);
+
+  // Main fallback -> page loop when the page starts answering.
+  const h2 = pageHarness({ attachOk: false });
+  await h2.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(h2.localTimers(), 1);
+  assert.strictEqual(h2.activeTimers(), 1);
+  h2.page.attachOk = true;
+  const switched = await h2.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(switched.ok, true, switched.error);
+  assert.strictEqual(h2.chrome.autoAttack(), true);
+  assert.strictEqual(h2.activeTimers(), 0, 'the old fallback timer is stopped');
+  assert.strictEqual(h2.localTimers(), 1, 'no second main timer was started');
+  assert.ok(h2.sent.some(function (one) { return one.type === 'start'; }));
+});
+
+test('a page hello does not stop a running main-process fallback', async () => {
+  const h = pageHarness({ attachOk: false });
+  const started = await h.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(started.ok, true, started.error);
+  assert.strictEqual(h.chrome.autoAttack(), true);
+  assert.strictEqual(h.activeTimers(), 1);
+
+  h.chrome.pageMessage({ type: 'hello' });
+  assert.strictEqual(h.chrome.autoAttack(), true, 'the fallback keeps running');
+  assert.strictEqual(h.activeTimers(), 1, 'its timer is untouched');
+});
+
+test('a superseded page start releases its aura feed when the newer request exits early', async () => {
+  let released = 0;
+  const h = pageHarness({
+    autoStart: false,
+    onAura: function () { return function () { released++; }; }
+  });
+
+  const first = h.chrome.action('autoAttack', { checked: true });
+  await new Promise(setImmediate);
+  h.session.signedIn = function () { return Promise.resolve(false); };
+  const second = await h.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(second.ok, false, 'the newer request refuses while signed out');
+  const firstAnswer = await first;
+  assert.strictEqual(firstAnswer.ok, false, 'the superseded request reports the change');
+  assert.strictEqual(released, 1, 'the abandoned aura watcher is released');
+  assert.strictEqual(h.chrome.autoAttack(), false);
+});
+
+test('a throwing page send is refused instead of breaking teardown or start', async () => {
+  const h = pageHarness();
+  await h.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(h.chrome.autoAttack(), true);
+  h.page.onSend = function () { throw new Error('page channel blew up'); };
+  const off = await h.chrome.action('autoAttack', { checked: false });
+  assert.strictEqual(off.ok, true, off.error);
+  assert.strictEqual(h.chrome.autoAttack(), false, 'teardown still cleared the strip');
+
+  const h2 = pageHarness({ autoStart: false });
+  h2.page.onSend = function () { throw new Error('page channel blew up'); };
+  const started = await h2.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(started.ok, true, started.error);
+  assert.strictEqual(h2.chrome.autoAttack(), true);
+  assert.strictEqual(h2.localTimers(), 1, 'the main-process fallback started');
+});
+
+test('starting the fallback clears a stale page stop reason', async () => {
+  const h = pageHarness();
+  await h.chrome.action('autoAttack', { checked: true });
+  const epoch = h.sent.filter(function (one) { return one.type === 'start'; })[0].epoch;
+  h.chrome.pageMessage({ type: 'stopped', epoch: epoch, reason: 'old page reason' });
+  assert.strictEqual(h.chrome.autoAttack(), false);
+  assert.strictEqual(await h.chrome.status(), 'old page reason');
+
+  h.page.attachOk = false;
+  const started = await h.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(started.ok, true, started.error);
+  assert.strictEqual(h.chrome.autoAttack(), true, 'the fallback loop is running');
+  assert.strictEqual(await h.chrome.status(), null, 'the stale page reason is gone');
+  assert.strictEqual((await h.chrome.state()).values.autoAttackError, null);
+});
+
+test('a failed page start after a rotation change releases the aura feed', async () => {
+  let released = 0;
+  const h = pageHarness({
+    autoStart: false,
+    onAura: function () { return function () { released++; }; }
+  });
+
+  const pending = h.chrome.action('autoAttack', { checked: true });
+  await new Promise(setImmediate);
+  h.chrome.useSkillText('1;4');
+  const answer = await pending;
+  assert.strictEqual(answer.ok, false);
+  assert.strictEqual(released, 1, 'the aura watcher is released when the start is abandoned');
+  assert.strictEqual(h.chrome.autoAttack(), false);
+});
+
+test('the agent hello during page attach does not cancel the start', async () => {
+  const h = pageHarness();
+  let helloed = false;
+  h.session.selfId = function () {
+    if (!helloed) {
+      helloed = true;
+      h.chrome.pageMessage({ type: 'hello' });
+    }
+    return Promise.resolve(7);
+  };
+
+  const answer = await h.chrome.action('autoAttack', { checked: true });
+  assert.strictEqual(answer.ok, true, answer.error);
+  assert.strictEqual(h.chrome.autoAttack(), true);
+  assert.ok(!h.sent.some(function (one) { return one.type === 'stop'; }),
+    'the page being attached is not told to stop');
+});
+
+test('a page hello during the enable reads does not cancel the enable', async () => {
+  for (const during of ['signedIn', 'className']) {
+    const h = pageHarness();
+    const original = h.session[during];
+    let helloed = false;
+    h.session[during] = function () {
+      if (!helloed) {
+        helloed = true;
+        h.chrome.pageMessage({ type: 'hello' });
+      }
+      return original.apply(this, arguments);
+    };
+    const answer = await h.chrome.action('autoAttack', { checked: true });
+    assert.strictEqual(answer.ok, true, during + ': ' + answer.error);
+    assert.strictEqual(h.chrome.autoAttack(), true, during + ': the loop started');
+    assert.strictEqual(h.sent.filter(function (one) { return one.type === 'start'; }).length, 1);
+  }
+});
+
+test('overlapping page enables let the newer request own the handshake', async () => {
+  const h = pageHarness();
+  const releases = [];
+  h.session.selfId = function () {
+    return new Promise(function (resolve) { releases.push(resolve); });
+  };
+
+  const first = h.chrome.action('autoAttack', { checked: true });
+  await new Promise(setImmediate);
+  const second = h.chrome.action('autoAttack', { checked: true });
+  await new Promise(setImmediate);
+  assert.strictEqual(releases.length, 2, 'both requests reached the attach/selfId wait');
+
+  releases[0](7);
+  const firstAnswer = await first;
+  assert.strictEqual(firstAnswer.ok, false, 'the superseded request does not report success');
+  assert.ok(!h.sent.some(function (one) { return one.type === 'start'; }),
+    'the superseded request never posts start');
+
+  releases[1](7);
+  const secondAnswer = await second;
+  assert.strictEqual(secondAnswer.ok, true, secondAnswer.error);
+  assert.strictEqual(h.chrome.autoAttack(), true);
+  assert.strictEqual(h.sent.filter(function (one) { return one.type === 'start'; }).length, 1,
+    'only the newer request starts the page loop');
+  assert.strictEqual(h.localTimers(), 0);
 });
 
 test('the reference three class combos run before the rotation', async () => {
@@ -1174,7 +1590,13 @@ test('cooldown readiness failures skip optional casts; refusals are reported wit
     const h = await rotationHarness('1;cooldown { 4 }');
     h.session.skillAvailable = async function () { return value; };
     await h.chrome.tick();
-    assert.deepStrictEqual(casts(h), [['useSkill', '1']]);
+    if (value === 400) {
+      assert.deepStrictEqual(casts(h), [],
+        'a readable plain run with nothing ready waits instead of blind-pressing');
+    } else {
+      assert.deepStrictEqual(casts(h), [['useSkill', '1']],
+        'an unreadable readiness still makes the reference blind attempt');
+    }
     h.chrome.stop();
   }
   const h = await rotationHarness('1;cooldown { 4 }', { className: 'Chrono Shadow' });

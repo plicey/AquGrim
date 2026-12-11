@@ -1259,7 +1259,16 @@ What needs a real client: everything below.
       no basic attack of its own, and an explicit `spam 0` step still swings
 - [ ] Ticking it while not signed in, or while the bot is running, refuses with the engine's own
       wording and leaves the tick off
-- [ ] The rotation casts 1, 2, 3, 4 and wraps, at roughly the reference's 150 ms pace
+- [ ] The rotation runs in the game page (the agent beside the movie), not the main process:
+      `/tmp`-free, no per-read round trip. A skill whose cooldown has just ended is cast on the
+      next page tick (about one game frame), not only when the round-robin reaches it
+- [ ] On a plain rotation (`1;2;4`), a ready later skill is pressed ahead of an earlier one that
+      is still cooling down; a run with nothing ready makes no press at all (the game would
+      refuse it), which is the one deliberate difference from the reference's blind round-robin
+- [ ] Aura If blocks keep working from the packet tap: gaining a stack enables the cast on the
+      next page tick, and an aura that expires between frames reads 0 without a frame
+- [ ] Reloading the game page (F5) leaves the strip's Auto Attack unchecked and the loop stopped,
+      and ticking it again starts a fresh page loop
 - [ ] Slot 5 is the equipped potion: `5`, `await 5` or `if aura "..."=0 { 5 }` drinks it, waits for
       its cooldown, and with no potion equipped the game's own warning shows while the loop continues
 - [ ] In the Skill Set editor, **My aura** and **Target aura** wrap the chosen skill in an **If**

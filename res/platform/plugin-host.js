@@ -41,6 +41,7 @@ function createPluginHost(options) {
     const state = {
         primaryGame: null,
         gameChrome: null,
+        gamePage: null,
         gameOrigin: null,
         launches: [],
         sessionRules: [],
@@ -79,6 +80,13 @@ function createPluginHost(options) {
             return deps.executeJavaScript(webContents, source, label);
         },
         probeNames: Array.isArray(manifest.bridgeCallbacks) ? manifest.bridgeCallbacks : [],
+        // Live, so a plugin that registers its page agent after the first bridge attach still
+        // gets it injected; the channel injects it once per page and again after a reload.
+        getAgentSource: function () {
+            return state.gamePage && typeof state.gamePage.script === 'string'
+                ? state.gamePage.script
+                : '';
+        },
         log: function (msg) { log('bridge: ' + msg); }
     });
 
@@ -591,6 +599,15 @@ function createPluginHost(options) {
                 requirePermission('host.bridge.call', 'game-bridge');
                 return bridgeChannel.call(name, args);
             },
+            /**
+             * Several callbacks in one renderer hop: one executeJavaScript for a read set instead
+             * of one per read. The page still calls the movie per entry, because that part is
+             * local to it.
+             */
+            callMany: function (calls) {
+                requirePermission('host.bridge.callMany', 'game-bridge');
+                return bridgeChannel.callMany(calls);
+            },
             attachedWindow: function () {
                 requirePermission('host.bridge.attachedWindow', 'game-bridge');
                 return bridgeChannel.attachedWindow();
@@ -599,6 +616,57 @@ function createPluginHost(options) {
             callbacks: function () {
                 requirePermission('host.bridge.callbacks', 'game-bridge');
                 return Array.isArray(manifest.bridgeCallbacks) ? manifest.bridgeCallbacks.slice() : [];
+            }
+        },
+
+        /**
+         * The plugin's own script for its game page (the counterpart of host.bridge). The script
+         * runs in the page that owns the game, in the main world beside the bridge api, so its
+         * reads and casts are local calls; it talks to the plugin through the game window's
+         * preload channel. The platform owns injection and transport, never the script's logic.
+         *
+         * Gated on game-bridge: a page script with the bridge in hand is the same trust as the
+         * bridge calls themselves.
+         */
+        gamePage: {
+            /**
+             * @param {{script: string, onMessage?: Function}} agent
+             *        script runs once per game page; onMessage receives what the page posts
+             */
+            register: function (agent) {
+                requirePermission('host.gamePage.register', 'game-bridge');
+                if (!agent || typeof agent !== 'object' || Array.isArray(agent)) {
+                    throw new Error('[AquGrim:plugins] gamePage.register expects an object');
+                }
+                if (typeof agent.script !== 'string' || !agent.script) {
+                    throw new Error('[AquGrim:plugins] gamePage.register needs a script string');
+                }
+                if (agent.onMessage !== undefined && typeof agent.onMessage !== 'function') {
+                    throw new Error('[AquGrim:plugins] gamePage.register onMessage must be a function');
+                }
+                state.gamePage = {
+                    script: agent.script,
+                    onMessage: typeof agent.onMessage === 'function' ? agent.onMessage : null
+                };
+            },
+
+            /** Make sure the bridge page (and so the agent) is in the game window. */
+            attach: function () {
+                requirePermission('host.gamePage.attach', 'game-bridge');
+                return bridgeChannel.attach();
+            },
+
+            /** Post one message to the page agent, through the window's preload channel. */
+            send: function (message) {
+                requirePermission('host.gamePage.send', 'game-bridge');
+                if (typeof deps.sendGamePageMessage !== 'function') {
+                    return { ok: false, error: 'the game page channel is not wired' };
+                }
+                try {
+                    return deps.sendGamePageMessage(message);
+                } catch (error) {
+                    return { ok: false, error: (error && error.message) || String(error) };
+                }
             }
         },
 

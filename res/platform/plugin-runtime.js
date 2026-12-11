@@ -320,6 +320,11 @@ function getGameChrome() {
     return (hostState && hostState.gameChrome) || null;
 }
 
+/** The active plugin's game-page agent ({script, onMessage}), or null. */
+function getGamePage() {
+    return (hostState && hostState.gamePage) || null;
+}
+
 function listFeatureWindows() {
     return (hostState && hostState.featureWindows)
         ? hostState.featureWindows.slice()
@@ -532,6 +537,15 @@ function createHostWindowDeps() {
         executeJavaScript: function (webContents, source, label) {
             const instances = instancesApi || require('../instances.js');
             return instances.executeJavaScriptSafely(webContents, source, label);
+        },
+        // The page agent's main-side door: one message to this plugin's game window's page.
+        sendGamePageMessage: function (message) {
+            const win = getGameWindow();
+            if (!win || win.isDestroyed() || !win.webContents || win.webContents.isDestroyed()) {
+                return { ok: false, error: 'no game window to send to' };
+            }
+            win.webContents.send('gamePageMessage', message);
+            return { ok: true };
         }
     };
 }
@@ -580,6 +594,7 @@ module.exports = {
     getBrowserPreload: getBrowserPreload,
     getFeatureWindow: getFeatureWindow,
     getGameChrome: getGameChrome,
+    getGamePage: getGamePage,
     listFeatureWindows: listFeatureWindows,
     getTrustedFlashUrls: getTrustedFlashUrls,
     openPrimaryGame: openPrimaryGame,

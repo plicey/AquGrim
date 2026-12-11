@@ -4,8 +4,17 @@
 // The strip owns the controls and asks this module to start, stop and tool the rotation; the
 // grammar module owns what a step means. Everything the loop reads or casts is injected, so a
 // test can drive a rotation without a window, a store or a session.
-const grammar = require('./grammar.js');
-const basicAttackPolicy = require('../../bot/auto-attack.js');
+//
+// It is UMD because it has two hosts: the strip's main-process fallback (required here) and the
+// game page's own loop (injected beside the movie by features/auto-attack/page-bundle.js, where
+// grammar.js has already set self.autoAttackGrammar). Both run this one engine.
+(function (root, factory) {
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = factory(require('./grammar.js'), require('../../bot/auto-attack.js'));
+    } else {
+        root.autoAttackRunner = factory(root.autoAttackGrammar, root.autoAttackPolicy);
+    }
+})(typeof self !== 'undefined' ? self : this, function (grammar, basicAttackPolicy) {
 
 // chkAutoAttack's own interval (Task.Delay(150) at the top of its loop), shared with the bot's
 // DisableAutoBasicAttack guard (bot/auto-attack.js).
@@ -98,10 +107,24 @@ function createRunner(deps) {
     let cooldownStep = 0;
     let cooldownTurn = true;
 
+    /** A finite cooldown value: one readiness read's number, or null. */
+    function finiteNumber(value) {
+        return value !== null && value !== undefined && isFinite(Number(value));
+    }
+
+    /** The one readiness rule: a finite number at or below zero means ready. */
+    function readyValue(value) {
+        return finiteNumber(value) && Number(value) <= 0;
+    }
+
+    /** An answer wrapper that carried a readable number (no bridge/session error). */
+    function readableAnswer(answer) {
+        return !!answer && !answer.error && finiteNumber(answer.value);
+    }
+
     /** The loader's SkillAvailable answer: a finite number at or below zero means ready. */
     function isReady(answer) {
-        return !answer.error && answer.value !== null && answer.value !== undefined &&
-            isFinite(Number(answer.value)) && Number(answer.value) <= 0;
+        return readableAnswer(answer) && readyValue(answer.value);
     }
 
     /** The first row still holding a condition or priority-cast reason, for the strip. */
@@ -295,6 +318,57 @@ function createRunner(deps) {
         return false;
     }
 
+    /**
+     * The contiguous run of unconditional plain steps starting at `from`, stopping at the first
+     * control or conditional step. Only that run may be reordered by readiness: a block's own
+     * condition and a wait/spam hold keep their turn.
+     */
+    function plainRun(from) {
+        const rows = [];
+        for (let i = 0; i < rotation.length; i++) {
+            const at = (from + i) % rotation.length;
+            const row = rotation[at];
+            if (!row || row.type || row.safe === true || row.wait === true) break;
+            rows.push({ at: at, index: row.index });
+        }
+        return rows;
+    }
+
+    /**
+     * The readiness of each row in a run. One batched read when the session answers
+     * `skillsAvailable`; otherwise one read per row. Null means readiness could not be read (or
+     * was not a finite number), so the caller keeps the reference's blind attempt rather than
+     * inventing a "nothing is ready" that would stall the rotation.
+     * @returns {Promise<boolean[]|null>}
+     */
+    async function runReady(rows, version, checked) {
+        try {
+            const batch = await checked(read('skillsAvailable', [rows.map(function (row) {
+                return row.index;
+            })]));
+            if (batch && !batch.error && Array.isArray(batch.value) &&
+                batch.value.length === rows.length && batch.value.every(finiteNumber)) {
+                return batch.value.map(readyValue);
+            }
+            // The batch failed (or is unavailable): read one slot at a time through the same
+            // strict readiness contract. Any unreadable slot makes the whole run unreadable, so
+            // the caller keeps the blind attempt instead of selecting a failed slot as ready.
+            const values = [];
+            for (const row of rows) {
+                const answer = await checked(read('skillsAvailable', [[row.index]]));
+                if (!answer || answer.error || !Array.isArray(answer.value) ||
+                    answer.value.length !== 1 || !finiteNumber(answer.value[0])) {
+                    return null;
+                }
+                values.push(answer.value[0]);
+            }
+            return values.map(readyValue);
+        } catch (error) {
+            if (error === cancelled) throw error;
+            return null;
+        }
+    }
+
     async function attackTick(version) {
         async function checked(promise) {
             const value = await promise;
@@ -412,10 +486,36 @@ function createRunner(deps) {
             }
             pendingWait = null;
             const allowed = skill.safe !== true || await checked(safeAllows(skill, version));
-            autoStep = (autoStep + 1) % rotation.length;
+            // Readiness look-ahead: a ready step inside a contiguous plain run is pressed now,
+            // not when the round-robin reaches it. A run the game says has nothing ready waits
+            // instead of blind-pressing (the game would refuse every pass); an unreadable run
+            // keeps the reference's blind attempt.
+            let chosenAt = autoStep;
+            if (allowed && !skill.type) {
+                // A conditional row keeps its turn; only after its own condition holds does its
+                // readiness gate the cast through the same single-row check as a plain run.
+                const run = skill.safe === true
+                    ? [{ at: autoStep, index: skill.index }]
+                    : plainRun(autoStep);
+                if (run.length) {
+                    const readiness = await runReady(run, version, checked);
+                    if (readiness) {
+                        const found = readiness.indexOf(true);
+                        if (found === -1) {
+                            // No cast this pass: leave the class-combo check for the next one.
+                            specialCombo = null;
+                            autoStep = (autoStep + 1) % rotation.length;
+                            return;
+                        }
+                        if (found > 0) chosenAt = run[found].at;
+                    }
+                }
+            }
+            autoStep = (chosenAt + 1) % rotation.length;
             specialCombo = null;
             if (skill.type || !allowed) return;
-            await checked(cast(skill.index, version));
+            const chosen = rotation[chosenAt] || skill;
+            await checked(cast(chosen.index, version));
             return;
         }
     }
@@ -452,9 +552,12 @@ function createRunner(deps) {
         return next;
     }
 
-    /** Load one rotation text without changing whether the loop runs. */
-    function use(text) {
-        return setRotation(grammar.parse(text));
+    /**
+     * Load one rotation without changing whether the loop runs: text is parsed, an already
+     * parsed row list (what the page agent receives from main) is used as it is.
+     */
+    function use(value) {
+        return setRotation(Array.isArray(value) ? value : grammar.parse(value));
     }
 
     function setRotation(rows) {
@@ -494,7 +597,8 @@ function createRunner(deps) {
     };
 }
 
-module.exports = {
-    createRunner: createRunner,
-    TICK_MS: TICK_MS
-};
+    return {
+        createRunner: createRunner,
+        TICK_MS: TICK_MS
+    };
+});
