@@ -21,7 +21,6 @@ const CONFIG_FILE = 'ClientConfig.cfg';
 const FILE_PRESET_NAME = 'ClientConfig';
 
 const DEFAULT_SKILLS = grammar.DEFAULT_SKILLS;
-const defaultSkills = grammar.defaultSkills;
 const parsePreset = grammar.parse;
 
 /** The raw `SS.<CLASS>=...` values, before they are parsed into skill rows. */
@@ -320,7 +319,6 @@ module.exports = {
     DEFAULT_SKILLS: DEFAULT_SKILLS,
     SLOTS: grammar.SLOTS,
     compare: grammar.compare,
-    defaultSkills: defaultSkills,
     parsePreset: parsePreset,
     parseConfigValues: parseConfigValues,
     parseConfig: parseConfig,

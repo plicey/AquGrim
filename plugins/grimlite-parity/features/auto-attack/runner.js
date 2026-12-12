@@ -496,7 +496,5 @@ function createRunner(deps) {
 
 module.exports = {
     createRunner: createRunner,
-    TICK_MS: TICK_MS,
-    CLASS_COMBOS: CLASS_COMBOS,
-    COMBO_AURAS: COMBO_AURAS
+    TICK_MS: TICK_MS
 };

@@ -487,7 +487,6 @@ module.exports = {
     HEIGHT: HEIGHT,
     PADS: PADS,
     DEFAULT_SKILLS: DEFAULT_SKILLS,
-    COMBO_AURAS: autoAttackRunner.COMBO_AURAS,
     TICK_MS: autoAttackRunner.TICK_MS,
     ERRORS: ERRORS,
     skillPresets: skillPresets
