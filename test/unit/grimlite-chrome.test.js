@@ -975,10 +975,12 @@ test('the strip leaves no timer behind when it stops', async () => {
 });
 
 test('every game read the strip makes is a loader name the surface answers', () => {
-  const source = fs.readFileSync(
-    path.join(pluginRoot, 'features/chrome/chrome.js'), 'utf8');
+  const source = [
+    fs.readFileSync(path.join(pluginRoot, 'features/chrome/chrome.js'), 'utf8'),
+    fs.readFileSync(path.join(pluginRoot, 'features/auto-attack/runner.js'), 'utf8')
+  ].join('\n');
   // The session members the strip reads, each of which is a loader name in bot/session.js rather
-  // than a dot-path spelled out here.
+  // than a dot-path spelled out here. The rotation loop lives in its own module and is included.
   ['signedIn', 'cell', 'pad', 'cells', 'ready', 'jump', 'hasTarget', 'attackMonster',
     'skillAvailable', 'useSkill', 'className', 'mana', 'selfAura', 'targetAura'].forEach(function (name) {
       assert.ok(source.indexOf("read('" + name + "'") !== -1 ||

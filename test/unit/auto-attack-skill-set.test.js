@@ -203,7 +203,7 @@ test('selection persistence failures return IPC errors without changing the live
 });
 
 test('step controls generate only parser-supported HP/MP percentages and preserve insertion boundaries', () => {
-  const step = require('../../plugins/grimlite-parity/features/auto-attack/skill-step.js');
+  const step = require('../../plugins/grimlite-parity/features/auto-attack/grammar.js');
   assert.deepStrictEqual(step.slots, presets.SLOTS, 'the builder and parser share one slot table');
   step.slots.forEach(function (skill) {
     assert.strictEqual(step.format(skill, '', '', ''), skill);
@@ -242,7 +242,7 @@ test('step controls generate only parser-supported HP/MP percentages and preserv
 
 test('Insert uses the editor input flow and Default failures leave its text intact', async () => {
   const vm = require('vm');
-  const step = require('../../plugins/grimlite-parity/features/auto-attack/skill-step.js');
+  const step = require('../../plugins/grimlite-parity/features/auto-attack/grammar.js');
   const page = fs.readFileSync(path.join(__dirname,
     '../../plugins/grimlite-parity/features/auto-attack/auto-attack.html'), 'utf8');
   const nodes = {};
@@ -274,7 +274,7 @@ test('Insert uses the editor input flow and Default failures leave its text inta
     }
   };
   vm.runInNewContext(page.match(/<script>([\s\S]*?)<\/script>/)[1], {
-    window: { aquastarAutoAttack: api, autoAttackStep: step, addEventListener: function () {} },
+    window: { aquastarAutoAttack: api, autoAttackGrammar: step, addEventListener: function () {} },
     document: { getElementById: function (id) { return nodes[id] || (nodes[id] = element()); },
       createElement: element },
     Event: function (type) { this.type = type; },
@@ -519,7 +519,7 @@ test('enhanced preset text survives recreation; malformed edits and saves never 
 });
 
 test('block and wait builders validate before insertion and preserve surrounding steps', () => {
-  const step = require('../../plugins/grimlite-parity/features/auto-attack/skill-step.js');
+  const step = require('../../plugins/grimlite-parity/features/auto-attack/grammar.js');
   const block = step.block('SH', '<=', '50', '2;3');
   assert.strictEqual(block, 'if SH<=50 {\n2;3\n}');
   const inserted = step.insert('1;2;3;4', 2, 5, block);
@@ -539,7 +539,7 @@ test('block and wait builders validate before insertion and preserve surrounding
 });
 
 test('aura blocks parse for self and target and the builder generates them', () => {
-  const step = require('../../plugins/grimlite-parity/features/auto-attack/skill-step.js');
+  const step = require('../../plugins/grimlite-parity/features/auto-attack/grammar.js');
   assert.deepStrictEqual(presets.parsePreset('1; if aura "Arcane Flux">=2 { 3;4 }; if target aura "Chi"=0 { 2 }'), [
     { index: '1', safe: false, wait: false },
     { type: 'if', aura: 'Arcane Flux', op: '>=', value: 2, skip: 4 },
@@ -642,7 +642,7 @@ test('condition comparisons share one strict/inclusive rule', () => {
 });
 
 test('every comparator the editor offers is accepted by the parser', () => {
-  const step = require('../../plugins/grimlite-parity/features/auto-attack/skill-step.js');
+  const step = require('../../plugins/grimlite-parity/features/auto-attack/grammar.js');
   assert.deepStrictEqual(step.comparators, ['>=', '<=', '=']);
   step.comparators.forEach(function (op) {
     assert.doesNotThrow(function () { presets.parsePreset(step.format('1', 'SH', op, '50')); }, op);
@@ -689,7 +689,7 @@ test('automatic basic attack is saved per preset and restored across classes and
 });
 
 test('timed spam and basic attack work with advanced rotation syntax and validate bounds', () => {
-  const step = require('../../plugins/grimlite-parity/features/auto-attack/skill-step.js');
+  const step = require('../../plugins/grimlite-parity/features/auto-attack/grammar.js');
   assert.strictEqual(step.spam('0', '2000'), 'spam 0 2000ms');
   assert.strictEqual(step.spam('5', '2000'), 'spam 5 2000ms');
   assert.deepStrictEqual(presets.parsePreset('spam 5 2000ms'),
@@ -716,7 +716,7 @@ test('timed spam and basic attack work with advanced rotation syntax and validat
 });
 
 test('conditional spam parses bounded self HP and MP comparisons and validates builder input', () => {
-  const step = require('../../plugins/grimlite-parity/features/auto-attack/skill-step.js');
+  const step = require('../../plugins/grimlite-parity/features/auto-attack/grammar.js');
   for (const metric of ['SH', 'SM']) {
     for (const op of ['<', '<=', '=', '>=', '>']) {
       assert.deepStrictEqual(presets.parsePreset('spam 0 until ' + metric + op + '15'), [

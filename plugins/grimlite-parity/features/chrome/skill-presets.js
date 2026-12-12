@@ -6,27 +6,12 @@
 // Edits stay in the draft and are read the next time Auto Attack is enabled. Save only writes the
 // draft to its named preset; it does not reload or apply anything.
 //
-// Skills are separated by ';' (the reference's form) or ',' (common in hand-written configs).
-// One safe condition may follow a skill: `3:SH>60` or `2:SM<30`. `wait` makes every normal skill
-// wait out its own cooldown. Blocks: `if SH<50 { 2;3 }`, aura stacks:
-// `if aura "Arcane Flux">=2 { 3;4 }`, `if target aura "Chi"=0 { 1 }`, and conjunctions:
-// `if aura "A"=0 && aura "B"=0 { 1 }` (every condition must hold), optional casts:
-// `cooldown { 4 }`. Aura names are matched case-insensitively by the game's own aura cache;
-// a name cannot contain braces, quotes, semicolons, commas, `&&` or line breaks (the
-// tokenizer's separators). A block is tested when the rotation reaches it and its steps then run in order,
-// except that a block holding one skill is a priority check: it casts as soon as its skill is
-// ready, ahead of the rest of the rotation (and of any spam or wait hold), and the rotation
-// skips over it. Slot 0 keeps its rotation place.
-// `await 2` waits for readiness and casts only that skill; `spam 0 2000ms` repeats for a duration.
-// `spam 0 until SM<=15 max 5000ms` stops at the percentage or timeout (default max: 60000ms).
-// `await spam ...` requires a usable cast before its stop condition can finish the step.
-// Explicit waits: `wait 500ms` (1-60000ms) and `ready 2` (readiness only, no cast).
-// Slot 5 is the game's potion action (POTION_SLOT in Game.as, ref "i1"), cast like a class skill.
-// With no draft, the caller falls back to skills 1-4.
+// The rotation syntax and its parser live in features/auto-attack/grammar.js; this module only
+// stores presets, drafts and selections, and reads the reference's ClientConfig.cfg.
 
 const fs = require('fs');
 const path = require('path');
-const operators = require('../auto-attack/operators.js');
+const grammar = require('../auto-attack/grammar.js');
 
 const STORE_NAMESPACE = 'auto-attack';
 const STORE_KEY = 'autoAttackPresets';
@@ -34,190 +19,10 @@ const SELECTION_KEY = 'autoAttackSelectedPresets';
 const DRAFT_KEY = 'autoAttackDrafts';
 const CONFIG_FILE = 'ClientConfig.cfg';
 const FILE_PRESET_NAME = 'ClientConfig';
-const OPERATOR_PATTERN = operators.PATTERN;
-const OPERATOR_CAPTURE = operators.CAPTURE;
-const SLOT_PATTERN = operators.SLOT_PATTERN;
-const SLOT_CAPTURE = operators.SLOT_CAPTURE;
-const SLOT_RANGE = operators.SLOT_RANGE;
-const SAFE_CONDITION = new RegExp('^([^:]+):\\s*(SH|SM)\\s*' + OPERATOR_CAPTURE + '\\s*(\\d+)$', 'i');
-const PREDICATE_HP = new RegExp('^(SH|SM)\\s*' + OPERATOR_CAPTURE + '\\s*(\\d+)$', 'i');
-const PREDICATE_AURA = new RegExp('^(target\\s+)?aura\\s+(?:"([^"]+)"\\s*|(.+?)\\s+)' +
-    OPERATOR_CAPTURE + '\\s*(\\d+)$', 'i');
-const SPAM_UNTIL = new RegExp('^spam\\s+' + SLOT_CAPTURE + '\\s+until\\s+(SH|SM)\\s*' + OPERATOR_CAPTURE +
-    '\\s*(\\d+)(?:\\s+max\\s+(\\d+)ms)?$', 'i');
-const SIMPLE_STEP = new RegExp('^' + SLOT_PATTERN + '(?:wait|:\\s*(?:SH|SM)\\s*' + OPERATOR_PATTERN + '\\s*\\d+)?$', 'i');
-const READY_STEP = new RegExp('^ready\\s+' + SLOT_CAPTURE + '$', 'i');
-const AWAIT_STEP = new RegExp('^await\\s+' + SLOT_CAPTURE + '$', 'i');
-const TIMED_SPAM = new RegExp('^spam\\s+' + SLOT_CAPTURE + '\\s+(\\d+)ms$', 'i');
-const COOLDOWN_SLOT = new RegExp('^' + SLOT_PATTERN + '$');
 
-/** Split an If predicate on `&&` outside double quotes; a quoted name's `&&` stays in its clause. */
-function splitConjunction(text) {
-    const parts = [];
-    let current = '';
-    let quoted = false;
-    for (let i = 0; i < text.length; i++) {
-        const character = text.charAt(i);
-        if (character === '"') quoted = !quoted;
-        if (!quoted && character === '&' && text.charAt(i + 1) === '&') {
-            parts.push(current);
-            current = '';
-            i++;
-            continue;
-        }
-        current += character;
-    }
-    parts.push(current);
-    return parts.map(function (part) { return part.trim(); });
-}
-
-/**
- * One If predicate: an HP/MP percentage or an aura stack count, in the shape `safeAllows` reads.
- */
-function conditionOf(text) {
-    const condition = PREDICATE_HP.exec(text);
-    if (condition) {
-        if (Number(condition[3]) > 100) throw new Error('Percent must be from 0 to 100.');
-        return { isMp: condition[1].toUpperCase() === 'SM', op: condition[2], value: Number(condition[3]) };
-    }
-    const auraCondition = PREDICATE_AURA.exec(text);
-    if (!auraCondition) return null;
-    const name = String(auraCondition[2] !== undefined ? auraCondition[2] : auraCondition[3]).trim();
-    const nameError = operators.auraNameError(name);
-    if (nameError) throw new Error(nameError);
-    const row = { aura: name, op: auraCondition[4], value: Number(auraCondition[5]) };
-    if (auraCondition[1]) row.target = true;
-    return row;
-}
-
-const DEFAULT_SKILLS = [
-    { index: '1', safe: false, wait: false },
-    { index: '2', safe: false, wait: false },
-    { index: '3', safe: false, wait: false },
-    { index: '4', safe: false, wait: false }
-];
-
-function defaultSkills() {
-    return DEFAULT_SKILLS.map(function (skill) { return Object.assign({}, skill); });
-}
-
-/** One preset value into the skills the loop runs. */
-function parseLegacyPreset(value) {
-    let text = String(value === null || value === undefined ? '' : value);
-    const wait = /wait/i.test(text);
-    text = text.replace(/wait/gi, '');
-
-    const skills = [];
-    text.split(/[;,\r\n]/).forEach(function (part) {
-        const token = part.trim();
-        if (!token) return;
-        const safe = SAFE_CONDITION.exec(token);
-        if (safe) {
-            skills.push({
-                index: safe[1].trim(),
-                safe: true,
-                isMp: safe[2].toUpperCase() === 'SM',
-                op: safe[3],
-                value: Number(safe[4]),
-                wait: false
-            });
-            return;
-        }
-        const index = token.split(':')[0].trim();
-        if (index) skills.push({ index: index, safe: false, wait: wait });
-    });
-    return skills;
-}
-
-/** Blocks are deliberately non-nested; legacy rotations keep their original parser. */
-function parsePreset(value) {
-    const text = String(value === null || value === undefined ? '' : value);
-    if (!/[{}]|\b(if|else|cooldown|ready|await|spam)\b|\bwait\s+[^;,\s]/i.test(text)) return parseLegacyPreset(text);
-    const rows = [];
-    const parts = text.split(/([{};,\r\n])/).map(function (part) { return part.trim(); })
-        .filter(function (part) { return part && !/^[;,]$/.test(part); });
-    let block = null;
-    let globalWait = false;
-    for (let i = 0; i < parts.length; i++) {
-        const token = parts[i];
-        if (token === '}') {
-            if (!block || rows.length === block.start) throw new Error('Unexpected or empty block.');
-            if (block.row) {
-                block.row.skip = rows.length;
-                // A one-skill If is the priority form. The parser owns that fact so the tick
-                // does not infer it from the row layout; slot 0 stays in the rotation.
-                if (block.row.type === 'if' && rows.length === block.start + 1) {
-                    const body = rows[block.start];
-                    if (body && !body.type && body.index !== '0') block.row.priority = true;
-                }
-            }
-            block = null;
-            continue;
-        }
-        const isIf = /^if\s+/i.test(token);
-        if (isIf || /^cooldown$/i.test(token)) {
-            if (block || parts[++i] !== '{') throw new Error('Blocks need braces and cannot be nested.');
-            let row = null;
-            if (isIf) {
-                const conditions = splitConjunction(token.replace(/^if\s+/i, '')).map(conditionOf);
-                if (conditions.some(function (one) { return one === null; })) {
-                    throw new Error('Invalid block syntax.');
-                }
-                row = conditions.length === 1
-                    ? Object.assign({ type: 'if' }, conditions[0])
-                    : { type: 'if', all: conditions };
-            }
-            if (row) rows.push(row);
-            block = { row: row, start: rows.length };
-            continue;
-        }
-        if (token === '{' || /\b(if|else|cooldown)\b/i.test(token)) throw new Error('Invalid block syntax.');
-        const delay = /^wait\s+(\d+)ms$/i.exec(token);
-        const ready = READY_STEP.exec(token);
-        const awaited = AWAIT_STEP.exec(token);
-        const spamText = token.replace(/^await\s+(?=spam\b)/i, '');
-        const awaitSpam = spamText !== token;
-        const spam = TIMED_SPAM.exec(spamText);
-        const until = SPAM_UNTIL.exec(spamText);
-        if (block && !block.row) {
-            if (!COOLDOWN_SLOT.test(token)) throw new Error('Cooldown blocks contain only skills ' + SLOT_RANGE + '.');
-            if (!rows.some(function (row) { return row.type === 'cooldown' && row.index === token; })) {
-                rows.push({ type: 'cooldown', index: token });
-            }
-        } else if (until) {
-            const ms = until[5] === undefined ? 60000 : Number(until[5]);
-            if (ms < 1 || ms > 60000) throw new Error('Duration must be from 1 to 60000ms.');
-            if (Number(until[4]) > 100) throw new Error('Percent must be from 0 to 100.');
-            const row = { type: 'spam', index: until[1], ms: ms, until: true,
-                isMp: until[2].toUpperCase() === 'SM', op: until[3], value: Number(until[4]) };
-            if (awaitSpam) row.wait = true;
-            rows.push(row);
-        } else if (delay || spam) {
-            const ms = Number(spam ? spam[2] : delay[1]);
-            if (ms < 1 || ms > 60000) throw new Error('Duration must be from 1 to 60000ms.');
-            const row = spam ? { type: 'spam', index: spam[1], ms: ms } : { type: 'delay', ms: ms };
-            if (awaitSpam) row.wait = true;
-            rows.push(row);
-        } else if (awaited) {
-            rows.push({ index: awaited[1], safe: false, wait: true });
-        } else if (ready) {
-            rows.push({ type: 'ready', index: ready[1] });
-        } else if (/^wait$/i.test(token)) {
-            globalWait = true;
-        } else {
-            if (!SIMPLE_STEP.test(token)) {
-                throw new Error('Invalid step: ' + token);
-            }
-            const skill = parseLegacyPreset(token)[0];
-            if (skill.safe && skill.value > 100) throw new Error('Percent must be from 0 to 100.');
-            if (/wait/i.test(token)) globalWait = true;
-            rows.push(skill);
-        }
-    }
-    if (block) throw new Error('Missing closing brace.');
-    if (globalWait) rows.forEach(function (row) { if (!row.type && !row.safe) row.wait = true; });
-    return rows;
-}
+const DEFAULT_SKILLS = grammar.DEFAULT_SKILLS;
+const defaultSkills = grammar.defaultSkills;
+const parsePreset = grammar.parse;
 
 /** The raw `SS.<CLASS>=...` values, before they are parsed into skill rows. */
 function parseConfigValues(text) {
@@ -513,8 +318,8 @@ module.exports = {
     CONFIG_FILE: CONFIG_FILE,
     FILE_PRESET_NAME: FILE_PRESET_NAME,
     DEFAULT_SKILLS: DEFAULT_SKILLS,
-    SLOTS: operators.SLOTS,
-    compare: operators.compare,
+    SLOTS: grammar.SLOTS,
+    compare: grammar.compare,
     defaultSkills: defaultSkills,
     parsePreset: parsePreset,
     parseConfigValues: parseConfigValues,
