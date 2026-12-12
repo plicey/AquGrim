@@ -331,7 +331,6 @@
 
     return {
         parse: parse,
-        parseLegacy: parseLegacy,
         format: format,
         insert: insert,
         block: block,
@@ -341,18 +340,7 @@
         spam: spam,
         spamUntil: spamUntil,
         compare: compare,
-        auraNameError: auraNameError,
-        OPERATORS: OPERATORS,
-        LIST: LIST,
-        INCLUSIVE: INCLUSIVE,
-        LABELS: LABELS,
-        PATTERN: OPERATOR_PATTERN,
-        CAPTURE: OPERATOR_CAPTURE,
         SLOTS: SLOTS,
-        SLOT_LABELS: SLOT_LABELS,
-        SLOT_PATTERN: SLOT_PATTERN,
-        SLOT_CAPTURE: SLOT_CAPTURE,
-        SLOT_RANGE: SLOT_RANGE,
         DEFAULT_SKILLS: DEFAULT_SKILLS,
         defaultSkills: defaultSkills,
         // The editor's own names for the tables, kept so its markup reads the same.

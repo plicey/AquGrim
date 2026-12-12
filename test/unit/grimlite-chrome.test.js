@@ -1007,8 +1007,34 @@ test('the strip keeps the reference controls and adds the Auto Attack skill edit
   assert.strictEqual(labels[6], 'Banco');
 });
 
-test('Auto Attack enable restores remembered named presets for the detected class', async () => {
-  let data = { autoAttackPresets: {
+test('a pending Auto Attack enable is invalidated by stop and by a rotation change', async () => {
+  for (const invalidate of ['stop', 'use']) {
+    const made = [];
+    const h = harness({ timers: {
+      setInterval: function (fn) { made.push(fn); return 1; },
+      clearInterval: function () {}
+    } });
+    let release;
+    const waiting = new Promise(function (resolve) { release = resolve; });
+    h.session.signedIn = function () { return waiting; };
+    const pending = h.chrome.action('autoAttack', { checked: true });
+    await new Promise(setImmediate);
+    if (invalidate === 'stop') h.chrome.stop();
+    else h.chrome.useSkillText('3;4');
+    release(true);
+    const answer = await pending;
+    assert.strictEqual(answer.ok, false, invalidate + ' invalidates the enable');
+    assert.strictEqual(answer.error, 'Auto Attack selection changed.');
+    assert.strictEqual(h.chrome.autoAttack(), false);
+    assert.strictEqual(made.length, 0, invalidate + ' leaves no interval behind');
+    if (invalidate === 'use') {
+      assert.deepStrictEqual(h.chrome.rotation().map(function (one) { return one.index; }), ['3', '4'],
+        'the pending enable cannot replace the rotation applied while it waited');
+    }
+  }
+});
+
+test('Auto Attack enable restores remembered named presets for the detected class', async () => {  let data = { autoAttackPresets: {
     SHAMAN: { Farm: '2;3' }, 'VOID HIGHLORD': { Boss: '4;1' }
   } };
   const store = {

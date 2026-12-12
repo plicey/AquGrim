@@ -266,12 +266,11 @@ function createChrome(deps) {
         return draft && Array.isArray(draft.skills) ? draft.skills : [];
     }
 
-    // A toggle that awaits the game can be overtaken by a later click. The runner owns the
-    // loop's own generation; this token only decides which pre-check still owns the box.
-    let toggleSequence = 0;
-
+    // A toggle that awaits the game can be overtaken by a stop or a rotation change. The runner
+    // owns the one revision both paths bump, so the pre-check compares that rather than a second
+    // counter only this function advances.
     async function autoAttackToggle(checked) {
-        const requested = ++toggleSequence;
+        const requested = autoAttack.revision();
         if (checked !== true) {
             autoAttack.stop();
             return { ok: true, error: null };
@@ -281,9 +280,9 @@ function createChrome(deps) {
         if (botState()) return { ok: false, error: engine.ERRORS.alreadyRunning };
         const alive = await signedIn();
         if (alive.ok !== true) return { ok: false, error: alive.error || engine.ERRORS.notSignedIn };
-        if (requested !== toggleSequence) return { ok: false, error: 'Auto Attack selection changed.' };
+        if (autoAttack.revision() !== requested) return { ok: false, error: 'Auto Attack selection changed.' };
         const preset = await rotationForClass();
-        if (requested !== toggleSequence) return { ok: false, error: 'Auto Attack selection changed.' };
+        if (autoAttack.revision() !== requested) return { ok: false, error: 'Auto Attack selection changed.' };
         autoAttack.start(preset);
         return { ok: true, error: null };
     }

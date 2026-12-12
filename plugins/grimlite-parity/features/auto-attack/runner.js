@@ -485,6 +485,7 @@ function createRunner(deps) {
         stop: stop,
         tick: tick,
         running: function () { return running; },
+        revision: function () { return generation; },
         reason: function () { return firstRowError() || autoAttackError || null; },
         /** One Auto Attack rotation, for the strip and for a window that wants to show it. */
         rows: function () { return rotation.map(function (skill) { return Object.assign({}, skill); }); }
