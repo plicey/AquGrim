@@ -1034,6 +1034,36 @@ test('a pending Auto Attack enable is invalidated by stop and by a rotation chan
   }
 });
 
+test('the latest of two overlapping Auto Attack enables wins', async () => {
+  const made = [];
+  const h = harness({ timers: {
+    setInterval: function (fn) { made.push(fn); return made.length; },
+    clearInterval: function () {}
+  } });
+  const releases = [];
+  let asked = 0;
+  h.session.signedIn = function () {
+    asked++;
+    if (asked <= 2) return new Promise(function (resolve) { releases.push(resolve); });
+    return Promise.resolve(true);
+  };
+  const first = h.chrome.action('autoAttack', { checked: true });
+  await new Promise(setImmediate);
+  const second = h.chrome.action('autoAttack', { checked: true });
+  await new Promise(setImmediate);
+  assert.strictEqual(releases.length, 2, 'both enables are waiting on the signed-in read');
+  releases[0](true);
+  await new Promise(setImmediate);
+  releases[1](true);
+  const answers = await Promise.all([first, second]);
+  assert.strictEqual(answers[0].ok, false, 'the earlier enable is invalidated by the later one');
+  assert.strictEqual(answers[0].error, 'Auto Attack selection changed.');
+  assert.strictEqual(answers[1].ok, true);
+  assert.strictEqual(h.chrome.autoAttack(), true);
+  assert.strictEqual(made.length, 1, 'only the winning enable starts a timer');
+  h.chrome.stop();
+});
+
 test('Auto Attack enable restores remembered named presets for the detected class', async () => {  let data = { autoAttackPresets: {
     SHAMAN: { Farm: '2;3' }, 'VOID HIGHLORD': { Boss: '4;1' }
   } };

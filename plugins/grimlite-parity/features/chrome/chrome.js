@@ -266,11 +266,11 @@ function createChrome(deps) {
         return draft && Array.isArray(draft.skills) ? draft.skills : [];
     }
 
-    // A toggle that awaits the game can be overtaken by a stop or a rotation change. The runner
-    // owns the one revision both paths bump, so the pre-check compares that rather than a second
-    // counter only this function advances.
+    // A toggle that awaits the game can be overtaken by a stop, a rotation change or a later
+    // toggle. Every one of those bumps the runner's revision; taking a fresh one here is what
+    // makes the latest request win.
     async function autoAttackToggle(checked) {
-        const requested = autoAttack.revision();
+        const requested = autoAttack.invalidate();
         if (checked !== true) {
             autoAttack.stop();
             return { ok: true, error: null };

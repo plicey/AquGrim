@@ -486,6 +486,8 @@ function createRunner(deps) {
         tick: tick,
         running: function () { return running; },
         revision: function () { return generation; },
+        /** Invalidate work captured against an earlier revision; the latest caller wins. */
+        invalidate: function () { generation++; return generation; },
         reason: function () { return firstRowError() || autoAttackError || null; },
         /** One Auto Attack rotation, for the strip and for a window that wants to show it. */
         rows: function () { return rotation.map(function (skill) { return Object.assign({}, skill); }); }
