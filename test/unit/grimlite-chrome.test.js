@@ -975,10 +975,12 @@ test('the strip leaves no timer behind when it stops', async () => {
 });
 
 test('every game read the strip makes is a loader name the surface answers', () => {
-  const source = fs.readFileSync(
-    path.join(pluginRoot, 'features/chrome/chrome.js'), 'utf8');
+  const source = [
+    fs.readFileSync(path.join(pluginRoot, 'features/chrome/chrome.js'), 'utf8'),
+    fs.readFileSync(path.join(pluginRoot, 'features/auto-attack/runner.js'), 'utf8')
+  ].join('\n');
   // The session members the strip reads, each of which is a loader name in bot/session.js rather
-  // than a dot-path spelled out here.
+  // than a dot-path spelled out here. The rotation loop lives in its own module and is included.
   ['signedIn', 'cell', 'pad', 'cells', 'ready', 'jump', 'hasTarget', 'attackMonster',
     'skillAvailable', 'useSkill', 'className', 'mana', 'selfAura', 'targetAura'].forEach(function (name) {
       assert.ok(source.indexOf("read('" + name + "'") !== -1 ||
@@ -1005,8 +1007,64 @@ test('the strip keeps the reference controls and adds the Auto Attack skill edit
   assert.strictEqual(labels[6], 'Banco');
 });
 
-test('Auto Attack enable restores remembered named presets for the detected class', async () => {
-  let data = { autoAttackPresets: {
+test('a pending Auto Attack enable is invalidated by stop and by a rotation change', async () => {
+  for (const invalidate of ['stop', 'use']) {
+    const made = [];
+    const h = harness({ timers: {
+      setInterval: function (fn) { made.push(fn); return 1; },
+      clearInterval: function () {}
+    } });
+    let release;
+    const waiting = new Promise(function (resolve) { release = resolve; });
+    h.session.signedIn = function () { return waiting; };
+    const pending = h.chrome.action('autoAttack', { checked: true });
+    await new Promise(setImmediate);
+    if (invalidate === 'stop') h.chrome.stop();
+    else h.chrome.useSkillText('3;4');
+    release(true);
+    const answer = await pending;
+    assert.strictEqual(answer.ok, false, invalidate + ' invalidates the enable');
+    assert.strictEqual(answer.error, 'Auto Attack selection changed.');
+    assert.strictEqual(h.chrome.autoAttack(), false);
+    assert.strictEqual(made.length, 0, invalidate + ' leaves no interval behind');
+    if (invalidate === 'use') {
+      assert.deepStrictEqual(h.chrome.rotation().map(function (one) { return one.index; }), ['3', '4'],
+        'the pending enable cannot replace the rotation applied while it waited');
+    }
+  }
+});
+
+test('the latest of two overlapping Auto Attack enables wins', async () => {
+  const made = [];
+  const h = harness({ timers: {
+    setInterval: function (fn) { made.push(fn); return made.length; },
+    clearInterval: function () {}
+  } });
+  const releases = [];
+  let asked = 0;
+  h.session.signedIn = function () {
+    asked++;
+    if (asked <= 2) return new Promise(function (resolve) { releases.push(resolve); });
+    return Promise.resolve(true);
+  };
+  const first = h.chrome.action('autoAttack', { checked: true });
+  await new Promise(setImmediate);
+  const second = h.chrome.action('autoAttack', { checked: true });
+  await new Promise(setImmediate);
+  assert.strictEqual(releases.length, 2, 'both enables are waiting on the signed-in read');
+  releases[0](true);
+  await new Promise(setImmediate);
+  releases[1](true);
+  const answers = await Promise.all([first, second]);
+  assert.strictEqual(answers[0].ok, false, 'the earlier enable is invalidated by the later one');
+  assert.strictEqual(answers[0].error, 'Auto Attack selection changed.');
+  assert.strictEqual(answers[1].ok, true);
+  assert.strictEqual(h.chrome.autoAttack(), true);
+  assert.strictEqual(made.length, 1, 'only the winning enable starts a timer');
+  h.chrome.stop();
+});
+
+test('Auto Attack enable restores remembered named presets for the detected class', async () => {  let data = { autoAttackPresets: {
     SHAMAN: { Farm: '2;3' }, 'VOID HIGHLORD': { Boss: '4;1' }
   } };
   const store = {
