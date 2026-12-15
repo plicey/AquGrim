@@ -149,8 +149,7 @@
   </div>
   </section>
   </main>
-<script src="operators.js"></script>
-<script src="skill-step.js"></script>
+<script src="grammar.js"></script>
 <script>
 (function () {
   var api = window.aquastarAutoAttack;
@@ -165,9 +164,9 @@
   var pending = null;
   var condition = document.getElementById('stepCondition');
   var comparator = document.getElementById('stepComparator');
-  var comparatorLabels = window.autoAttackStep.comparatorLabels || {};
+  var comparatorLabels = window.autoAttackGrammar.comparatorLabels || {};
   comparator.replaceChildren();
-  (window.autoAttackStep.comparators || []).forEach(function (op) {
+  (window.autoAttackGrammar.comparators || []).forEach(function (op) {
     var option = document.createElement('option');
     option.value = op;
     option.textContent = comparatorLabels[op] || op;
@@ -175,10 +174,10 @@
   });
   var skillSelect = document.getElementById('stepSkill');
   skillSelect.replaceChildren();
-  (window.autoAttackStep.slots || []).forEach(function (slot) {
+  (window.autoAttackGrammar.slots || []).forEach(function (slot) {
     var option = document.createElement('option');
     option.value = slot;
-    option.textContent = (window.autoAttackStep.slotLabels || {})[slot] || ('Skill ' + slot);
+    option.textContent = (window.autoAttackGrammar.slotLabels || {})[slot] || ('Skill ' + slot);
     skillSelect.appendChild(option);
   });
   skillSelect.value = '1';
@@ -210,9 +209,9 @@
     try {
       var skill = document.getElementById('stepSkill').value;
       var step = wantsAura()
-        ? window.autoAttackStep.aura(condition.value, auraBox.value, comparator.value, threshold.value, skill)
-        : window.autoAttackStep.format(skill, condition.value, comparator.value, threshold.value);
-      var inserted = window.autoAttackStep.insert(box.value, box.selectionStart, box.selectionEnd, step);
+        ? window.autoAttackGrammar.aura(condition.value, auraBox.value, comparator.value, threshold.value, skill)
+        : window.autoAttackGrammar.format(skill, condition.value, comparator.value, threshold.value);
+      var inserted = window.autoAttackGrammar.insert(box.value, box.selectionStart, box.selectionEnd, step);
       box.value = inserted.text;
       box.focus();
       box.setSelectionRange(inserted.caret, inserted.caret);
@@ -225,7 +224,7 @@
   function insertBuilt(build) {
     try {
       var selected = box.value.slice(box.selectionStart, box.selectionEnd);
-      var inserted = window.autoAttackStep.insert(box.value, box.selectionStart, box.selectionEnd, build(selected));
+      var inserted = window.autoAttackGrammar.insert(box.value, box.selectionStart, box.selectionEnd, build(selected));
       box.value = inserted.text;
       box.focus();
       box.setSelectionRange(inserted.caret, inserted.caret);
@@ -235,30 +234,30 @@
   document.getElementById('insertBlock').addEventListener('click', function () {
     insertBuilt(function (text) {
       return wantsAura()
-        ? window.autoAttackStep.aura(condition.value, auraBox.value, comparator.value, threshold.value, text)
-        : window.autoAttackStep.block(condition.value, comparator.value, threshold.value, text);
+        ? window.autoAttackGrammar.aura(condition.value, auraBox.value, comparator.value, threshold.value, text)
+        : window.autoAttackGrammar.block(condition.value, comparator.value, threshold.value, text);
     });
   });
   document.getElementById('insertCooldown').addEventListener('click', function () {
-    insertBuilt(function (text) { return window.autoAttackStep.cooldown(text, document.getElementById('stepSkill').value); });
+    insertBuilt(function (text) { return window.autoAttackGrammar.cooldown(text, document.getElementById('stepSkill').value); });
   });
   document.getElementById('insertWait').addEventListener('click', function () {
-    insertBuilt(function () { return window.autoAttackStep.wait(document.getElementById('waitDuration').value); });
+    insertBuilt(function () { return window.autoAttackGrammar.wait(document.getElementById('waitDuration').value); });
   });
   document.getElementById('insertSpam').addEventListener('click', function () {
-    insertBuilt(function () { return window.autoAttackStep.spam(document.getElementById('stepSkill').value,
+    insertBuilt(function () { return window.autoAttackGrammar.spam(document.getElementById('stepSkill').value,
       document.getElementById('waitDuration').value); });
   });
   document.getElementById('insertSpamUntil').addEventListener('click', function () {
-    insertBuilt(function () { return window.autoAttackStep.spamUntil(document.getElementById('stepSkill').value,
+    insertBuilt(function () { return window.autoAttackGrammar.spamUntil(document.getElementById('stepSkill').value,
       condition.value, comparator.value, threshold.value, document.getElementById('waitDuration').value); });
   });
   document.getElementById('insertAwaitSpam').addEventListener('click', function () {
-    insertBuilt(function () { return 'await ' + window.autoAttackStep.spam(document.getElementById('stepSkill').value,
+    insertBuilt(function () { return 'await ' + window.autoAttackGrammar.spam(document.getElementById('stepSkill').value,
       document.getElementById('waitDuration').value); });
   });
   document.getElementById('insertAwaitSpamUntil').addEventListener('click', function () {
-    insertBuilt(function () { return 'await ' + window.autoAttackStep.spamUntil(document.getElementById('stepSkill').value,
+    insertBuilt(function () { return 'await ' + window.autoAttackGrammar.spamUntil(document.getElementById('stepSkill').value,
       condition.value, comparator.value, threshold.value, document.getElementById('waitDuration').value); });
   });
   document.getElementById('insertAwait').addEventListener('click', function () {

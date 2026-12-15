@@ -87,6 +87,7 @@ global.test = function (name, fn) {
   './unit/game-quality.test.js',
   './unit/branding.test.js',
   './unit/auto-attack-skill-set.test.js',
+  './unit/grimlite-rotation.test.js',
   './unit/pack-plugins.test.js',
   './unit/grimlite-cosmetics.test.js',
   './unit/grimlite-bot-engine.test.js',
