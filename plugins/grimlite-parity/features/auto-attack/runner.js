@@ -10,11 +10,13 @@
 // grammar.js has already set self.autoAttackGrammar). Both run this one engine.
 (function (root, factory) {
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = factory(require('./grammar.js'), require('../../bot/auto-attack.js'));
+        module.exports = factory(require('./grammar.js'), require('../../bot/auto-attack.js'),
+            require('../../bot/rotation-readiness.js'));
     } else {
-        root.autoAttackRunner = factory(root.autoAttackGrammar, root.autoAttackPolicy);
+        root.autoAttackRunner = factory(root.autoAttackGrammar, root.autoAttackPolicy,
+            root.rotationReadiness);
     }
-})(typeof self !== 'undefined' ? self : this, function (grammar, basicAttackPolicy) {
+})(typeof self !== 'undefined' ? self : this, function (grammar, basicAttackPolicy, readiness) {
 
 // chkAutoAttack's own interval (Task.Delay(150) at the top of its loop), shared with the bot's
 // DisableAutoBasicAttack guard (bot/auto-attack.js).
@@ -107,24 +109,14 @@ function createRunner(deps) {
     let cooldownStep = 0;
     let cooldownTurn = true;
 
-    /** A finite cooldown value: one readiness read's number, or null. */
-    function finiteNumber(value) {
-        return value !== null && value !== undefined && isFinite(Number(value));
-    }
-
-    /** The one readiness rule: a finite number at or below zero means ready. */
-    function readyValue(value) {
-        return finiteNumber(value) && Number(value) <= 0;
-    }
-
     /** An answer wrapper that carried a readable number (no bridge/session error). */
     function readableAnswer(answer) {
-        return !!answer && !answer.error && finiteNumber(answer.value);
+        return !!answer && !answer.error && readiness.finiteNumber(answer.value);
     }
 
     /** The loader's SkillAvailable answer: a finite number at or below zero means ready. */
     function isReady(answer) {
-        return readableAnswer(answer) && readyValue(answer.value);
+        return readableAnswer(answer) && readiness.readyValue(answer.value);
     }
 
     /** The first row still holding a condition or priority-cast reason, for the strip. */
@@ -324,14 +316,13 @@ function createRunner(deps) {
      * condition and a wait/spam hold keep their turn.
      */
     function plainRun(from) {
-        const rows = [];
-        for (let i = 0; i < rotation.length; i++) {
-            const at = (from + i) % rotation.length;
-            const row = rotation[at];
-            if (!row || row.type || row.safe === true || row.wait === true) break;
-            rows.push({ at: at, index: row.index });
-        }
-        return rows;
+        return readiness.plainRun(from, rotation.length,
+            function (at) { return (at + 1) % rotation.length; },
+            function (at) {
+                const row = rotation[at];
+                if (!row || row.type || row.safe === true || row.wait === true) return null;
+                return { at: at, index: row.index };
+            });
     }
 
     /**
@@ -342,31 +333,23 @@ function createRunner(deps) {
      * @returns {Promise<boolean[]|null>}
      */
     async function runReady(rows, version, checked) {
-        try {
-            const batch = await checked(read('skillsAvailable', [rows.map(function (row) {
-                return row.index;
-            })]));
-            if (batch && !batch.error && Array.isArray(batch.value) &&
-                batch.value.length === rows.length && batch.value.every(finiteNumber)) {
-                return batch.value.map(readyValue);
-            }
-            // The batch failed (or is unavailable): read one slot at a time through the same
-            // strict readiness contract. Any unreadable slot makes the whole run unreadable, so
-            // the caller keeps the blind attempt instead of selecting a failed slot as ready.
-            const values = [];
-            for (const row of rows) {
-                const answer = await checked(read('skillsAvailable', [[row.index]]));
-                if (!answer || answer.error || !Array.isArray(answer.value) ||
-                    answer.value.length !== 1 || !finiteNumber(answer.value[0])) {
-                    return null;
+        const values = await readiness.readReadiness(
+            rows.map(function (row) { return row.index; }),
+            {
+                cancelled: cancelled,
+                readBatch: async function (slots) {
+                    const answer = await checked(read('skillsAvailable', [slots]));
+                    return answer && !answer.error && Array.isArray(answer.value)
+                        ? answer.value : null;
+                },
+                readOne: async function (slot) {
+                    const answer = await checked(read('skillsAvailable', [[slot]]));
+                    return answer && !answer.error && Array.isArray(answer.value) &&
+                        answer.value.length === 1 ? answer.value[0] : null;
                 }
-                values.push(answer.value[0]);
             }
-            return values.map(readyValue);
-        } catch (error) {
-            if (error === cancelled) throw error;
-            return null;
-        }
+        );
+        return values ? values.map(readiness.readyValue) : null;
     }
 
     async function attackTick(version) {

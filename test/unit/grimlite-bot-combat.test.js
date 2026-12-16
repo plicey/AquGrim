@@ -546,6 +546,28 @@ test('an unreadable readiness batch keeps the reference blind press on the curso
         'an unreadable run keeps the cursor row rather than treating it as ready');
 });
 
+test('a failed readiness batch retries each skill slot through the shared policy', async () => {
+    const session = fakeSession({});
+    session.skillsAvailable = function (slots) {
+        session.calls.push({ name: 'skillsAvailable', args: [slots] });
+        if (slots.length > 1) return Promise.resolve(null);
+        return Promise.resolve(slots.map(function (slot) { return slot === '2' ? 0 : 5000; }));
+    };
+    const made = engine({ session: session });
+    await made.start({
+        Commands: [command('CmdAttack', { Monster: '*', UseSkill: true })],
+        Skills: [
+            { $type: 'Grimoire.Game.Data.Skill, Grimoire', Text: '1', Index: '1' },
+            { $type: 'Grimoire.Game.Data.Skill, Grimoire', Text: '2', Index: '2' }
+        ]
+    });
+    await made.tick();
+    assert.deepStrictEqual(session.asked('skillsAvailable').map(function (one) { return one.args[0]; }),
+        [['1', '2'], ['1'], ['2']], 'one batch then one single read per slot');
+    assert.deepStrictEqual(session.asked('useSkill')[0].args, ['2'],
+        'the single retry still finds the ready skill');
+});
+
 test('WaitForSkill keeps its ordered cooldown wait even when another skill is ready', async () => {
     // CmdKill.cs waits the cursor skill's cooldown under WaitForSkill; the look-ahead belongs to
     // the blind rotation path and must not override the option.
