@@ -852,6 +852,10 @@ boxes can be ticked without a live client, and two of them are the whole point o
       land the aura (a class skill or a potion) and the same row casts. An aura condition on a name
       containing "locked" is reported once and the row held back, which is the reference's own
       `GetAurasValue` path rather than the tapped cache (ticket #50)
+- [ ] A plain rotation (`1;2;4`) casts the first ready skill in one batched readiness read; a
+      pass with nothing ready presses nothing, while **Wait** and **WaitForSkill** rows keep their
+      ordered cooldown wait. This is the one deliberate difference from the reference's blind
+      cursor press, which the game refuses while cooling
 
 ### The fight and its exits
 

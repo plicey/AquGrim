@@ -91,15 +91,17 @@ function plain(index) {
   return { index: index, safe: false, wait: false };
 }
 
-test('the page agent bundles the shared contract, loader surface, grammar, runner and agent in order', () => {
+test('the page agent bundles the shared contract, loader surface, readiness policy, grammar, runner and agent in order', () => {
   const source = pageBundle.source();
   assert.ok(source.indexOf('autoAttackPolicy') !== -1, 'the shared keep-off policy');
   assert.ok(source.indexOf('autoAttackContract') !== -1, 'the shared read contract');
+  assert.ok(source.indexOf('rotationReadiness') !== -1, 'the shared readiness policy');
   assert.ok(source.indexOf('grimliteLoaderSurface') !== -1, 'the shared loader surface');
   assert.ok(source.indexOf('autoAttackGrammar') !== -1, 'the grammar');
   assert.ok(source.indexOf('autoAttackRunner') !== -1, 'the runner');
   assert.ok(source.indexOf('__aquaAutoAttackAgent') !== -1, 'the agent');
   assert.ok(source.indexOf('autoAttackContract') < source.indexOf('autoAttackRunner'), 'order');
+  assert.ok(source.indexOf('rotationReadiness') < source.indexOf('autoAttackRunner'), 'order');
   assert.ok(source.indexOf('grimliteLoaderSurface') < source.indexOf('autoAttackRunner'), 'order');
   assert.ok(source.indexOf('autoAttackGrammar') < source.indexOf('autoAttackRunner'), 'order');
   assert.ok(source.indexOf('autoAttackRunner') < source.indexOf('__aquaAutoAttackAgent'), 'order');

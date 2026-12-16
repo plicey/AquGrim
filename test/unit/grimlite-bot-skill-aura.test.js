@@ -196,6 +196,17 @@ test('an aura read that cannot be made is reported and the row is not cast', asy
         'the same refusal is not repeated');
 });
 
+test('an aura row whose condition holds still waits for its cooldown before casting', async () => {
+    const session = fakeSession({ aura: { Chi: 3 }, skillAvailable: 500 });
+    const made = engine({ session: session });
+    await made.start(botOf([skillRow({ aura: 'Chi>=3' })]));
+    await made.tick();
+    assert.deepStrictEqual(session.asked('useSkill'), [], 'the aura is up but the skill is cooling');
+    session.snapshot.skillAvailable = 0;
+    await made.tick();
+    assert.deepStrictEqual(session.asked('useSkill')[0].args, ['2'], 'it casts once ready');
+});
+
 test('a [Wait] row is cast even with the aura still missing, and waits out the 200ms', async () => {
     // CmdKill.cs's two later lines, which are the waitCd row's own bargain: `if (!s.hasaura() &&
     // !s.waitCd)` does not skip it, and `if (s.waitCd && !s.hasaura()) await Task.Delay(200)` gives

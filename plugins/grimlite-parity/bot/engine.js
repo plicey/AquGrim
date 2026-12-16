@@ -22,6 +22,7 @@
 const bots = require('./bots.js');
 const catalog = require('./command-catalog.js');
 const autoAttack = require('./auto-attack.js');
+const rotationReadiness = require('./rotation-readiness.js');
 const itemsModel = require('./items.js');
 const miscCommands = require('./misc-commands.js');
 const miscRules = require('./misc.js');
@@ -1227,7 +1228,8 @@ function createEngine(deps) {
         const out = {};
         const list = config && Array.isArray(config.Skills) ? config.Skills : [];
         list.forEach(function (entry, i) {
-            if (entry && Number(entry.Type) === 2 && entry.Text !== undefined) {
+            const row = skillRow(entry);
+            if (row && row.kind === 'label' && entry.Text !== undefined) {
                 out[String(entry.Text).toUpperCase()] = i;
             }
         });
@@ -1241,27 +1243,102 @@ function createEngine(deps) {
     }
 
     /**
+     * One skill row's condition shape: Label, Safe, aura condition, Wait or plain cast. Every
+     * rotation branch asks this classifier, so what counts as a plain row has one home.
+     */
+    function auraCondition(entry) {
+        const written = entry && entry.aura !== undefined && entry.aura !== null
+            ? String(entry.aura) : '';
+        if (!written.trim()) return null;
+
+        // The reference's own scan order, and the first hit wins: "Chi!=2" is `!=`, not `=`.
+        const op = written.indexOf('!=') !== -1 ? '!='
+            : written.indexOf('>=') !== -1 ? '>='
+                : written.indexOf('<=') !== -1 ? '<='
+                    : written.indexOf('=') !== -1 ? '=' : null;
+        if (op === null) return null;
+        const parts = written.split(op).filter(function (one) { return one.length > 0; });
+        if (parts.length !== 2) return null;
+
+        // `int.TryParse(aura[1], out int t)` leaves its 0 behind when the value will not parse,
+        // and it is strict: "3x" and "3.5" are its 0, not the 3 parseInt would take from them,
+        // and a value outside Int32 fails rather than saturating.
+        const value = parts[1].trim();
+        const parsed = /^[+-]?\d+$/.test(value) ? Number(value) : NaN;
+        const wanted = Number.isInteger(parsed) && Math.abs(parsed) <= 2147483647 ? parsed : 0;
+        return { written: written, name: parts[0], op: op, wanted: wanted };
+    }
+
+    function skillRow(entry) {
+        if (!entry) return null;
+        const type = Number(entry.Type) || 0;
+        const kind = type === 2 ? 'label' : (type === 1 ? 'safe' : 'normal');
+        const aura = auraCondition(entry);
+        const waitCd = !!entry.waitCd;
+        return {
+            kind: kind,
+            aura: aura,
+            waitCd: waitCd,
+            plain: kind === 'normal' && !aura && !waitCd
+        };
+    }
+
+    /**
+     * The session's readiness for a set of slots, through the shared policy: one batch attempt
+     * when the session offers `skillsAvailable`, then per-slot retries. Null means the set could
+     * not be read, in which case the caller keeps the reference's blind press.
+     */
+    function readReadiness(slots) {
+        const batchable = !!(session && typeof session.skillsAvailable === 'function');
+        return rotationReadiness.readReadiness(slots, {
+            readBatch: batchable ? function (list) { return session.skillsAvailable(list); } : undefined,
+            readOne: batchable
+                ? async function (slot) {
+                    const values = await session.skillsAvailable([slot]);
+                    return Array.isArray(values) && values.length === 1 ? values[0] : null;
+                }
+                : function (slot) {
+                    return read1('skillAvailable', slot).then(function (answer) {
+                        return answer.ok ? answer.value : null;
+                    });
+                }
+        });
+    }
+
+    /** Skill.ExecuteSkill's threshold half: a Safe row casts only inside its HP/MP threshold. */
+    async function safeAllows(entry, row) {
+        const info = row || skillRow(entry);
+        if (!info || info.kind !== 'safe') return { ok: true, allowed: true };
+        const want = Number(entry.SafeValue) || 0;
+        const isMp = entry.IsSafeMp === true || entry.IsSafeMp === 'True';
+        const now = await read(isMp ? 'mana' : 'health');
+        const max = await read(isMp ? 'manaMax' : 'healthMax');
+        if (!now.ok || !max.ok || !Number(max.value)) {
+            return { ok: false, error: now.ok ? 'no maximum to compare against' : now.error };
+        }
+        const percent = Number(now.value) / Number(max.value) * 100;
+        const type = Number(entry.SType) || 0;
+        const passes = type === 0 ? percent <= want : (type === 1 ? percent >= want : percent === want);
+        return { ok: true, allowed: passes };
+    }
+
+    /** Skill.ExecuteSkill's cast half: the equipped class decides which cast goes out. */
+    async function castEntry(entry) {
+        const klass = await read('className');
+        const forced = klass.ok && String(klass.value).toLowerCase() === 'chrono shadow';
+        return castSkill(entry && entry.Index, forced);
+    }
+
+    /**
      * Skill.ExecuteSkill: a Safe row casts only while its own HP (or MP) threshold holds, and the
      * equipped class decides how the cast goes - Skill.cs forces for a Chrono Shadow and walks
      * into range otherwise.
      */
-    async function executeSkill(entry) {
-        if (entry && Number(entry.Type) === 1) {
-            const want = Number(entry.SafeValue) || 0;
-            const isMp = entry.IsSafeMp === true || entry.IsSafeMp === 'True';
-            const now = await read(isMp ? 'mana' : 'health');
-            const max = await read(isMp ? 'manaMax' : 'healthMax');
-            if (!now.ok || !max.ok || !Number(max.value)) {
-                return { ok: false, error: now.ok ? 'no maximum to compare against' : now.error };
-            }
-            const percent = Number(now.value) / Number(max.value) * 100;
-            const type = Number(entry.SType) || 0;
-            const passes = type === 0 ? percent <= want : (type === 1 ? percent >= want : percent === want);
-            if (!passes) return { ok: true, skipped: true };
-        }
-        const klass = await read('className');
-        const forced = klass.ok && String(klass.value).toLowerCase() === 'chrono shadow';
-        return castSkill(entry && entry.Index, forced);
+    async function executeSkill(entry, row) {
+        const safe = await safeAllows(entry, row);
+        if (!safe.ok) return { ok: false, error: safe.error };
+        if (!safe.allowed) return { ok: true, skipped: true };
+        return castEntry(entry);
     }
 
     /**
@@ -1278,47 +1355,51 @@ function createEngine(deps) {
      * for every one of these, so a build that cannot consult it holds the row back and says why.
      * Casting on a condition nobody could evaluate is the silent no-op this gate exists to stop.
      */
-    async function hasAura(entry) {
-        const written = entry && entry.aura !== undefined && entry.aura !== null
-            ? String(entry.aura) : '';
-        if (!written.trim()) return true;
-
-        // The reference's own scan order, and the first hit wins: "Chi!=2" is `!=`, not `=`.
-        const op = written.indexOf('!=') !== -1 ? '!='
-            : written.indexOf('>=') !== -1 ? '>='
-                : written.indexOf('<=') !== -1 ? '<='
-                    : written.indexOf('=') !== -1 ? '=' : null;
-        if (op === null) return true;
-        const parts = written.split(op).filter(function (one) { return one.length > 0; });
-        if (parts.length !== 2) return true;
-
-        const told = await read1('selfAura', parts[0]);
+    async function hasAura(entry, row) {
+        const info = row || skillRow(entry);
+        const rule = info && info.aura;
+        if (!rule) return true;
+        const told = await read1('selfAura', rule.name);
         if (!told.ok) {
-            reportOnce('skill-aura:' + parts[0] + ':' + told.error,
-                'skill ' + String(entry && entry.Index) + ' has the aura condition "' + written +
+            reportOnce('skill-aura:' + rule.name + ':' + told.error,
+                'skill ' + String(entry && entry.Index) + ' has the aura condition "' + rule.written +
                 '"; that read was refused, so the condition cannot be honoured: ' + told.error);
             return false;
         }
-        // `int.TryParse(aura[1], out int t)` leaves its 0 behind when the value will not parse,
-        // and it is strict: "3x" and "3.5" are its 0, not the 3 parseInt would take from them,
-        // and a value outside Int32 fails rather than saturating.
-        const value = parts[1].trim();
-        const parsed = /^[+-]?\d+$/.test(value) ? Number(value) : NaN;
-        const wanted = Number.isInteger(parsed) && Math.abs(parsed) <= 2147483647 ? parsed : 0;
         const stacks = Number(told.value);
         const count = isFinite(stacks) ? stacks : 0;
         // The four cases as Compare writes them - including `<=` comparing with `<`, which is the
         // reference's own body rather than what its operator reads as.
-        if (op === '>=') return count >= wanted;
-        if (op === '<=') return count < wanted;
-        if (op === '=') return count === wanted;
-        return count !== wanted;
+        if (rule.op === '>=') return count >= rule.wanted;
+        if (rule.op === '<=') return count < rule.wanted;
+        if (rule.op === '=') return count === rule.wanted;
+        return count !== rule.wanted;
+    }
+
+    /** The rotation cursor for one of the reference's two sets. */
+    function cursorOf(which) {
+        return which === 'kill' ? skill.kill : skill.attack;
+    }
+
+    function setCursor(which, value) {
+        if (which === 'kill') skill.kill = value;
+        else skill.attack = value;
+    }
+
+    /** The cursor after one row: the next row, wrapping back to the active label's start. */
+    function afterRow(at, count, start) {
+        return at < count ? at + 1 : start;
     }
 
     /** Move the rotation's cursor the way the reference does at the end of one cast. */
     function advance(which, count, start) {
-        if (which === 'kill') skill.kill = skill.kill < count ? skill.kill + 1 : start;
-        else skill.attack = skill.attack < count ? skill.attack + 1 : start;
+        setCursor(which, afterRow(cursorOf(which), count, start));
+    }
+
+    function reportCast(entry, cast) {
+        if (cast.ok) return;
+        reportOnce('skill:' + String(entry.Index) + ':' + cast.error,
+            'skill ' + entry.Index + ' could not be cast: ' + cast.error);
     }
 
     /**
@@ -1326,6 +1407,11 @@ function createEngine(deps) {
      * cursors: kill's survives across runs and only resets when the skill set changes, the label
      * row sends the cursor back to the set's start, and a row whose aura condition is not met is
      * skipped when it is not a wait-cd row.
+     *
+     * When WaitForSkill is off, a contiguous run of plain rows picks the first ready skill in
+     * one batched readiness read instead of blind-pressing the cursor's row; a readable run with
+     * nothing ready moves on without pressing (the game would refuse it). Wait and WaitForSkill
+     * rows keep the reference's own ordered cooldown wait.
      */
     async function rotateSkills(which, options) {
         const opts = options || {};
@@ -1342,27 +1428,80 @@ function createEngine(deps) {
         } else if (skill.attack > count || skill.attack < start) {
             skill.attack = start;
         }
-        const entry = list[which === 'kill' ? skill.kill : skill.attack];
+        let at = cursorOf(which);
+        let entry = list[at];
         if (!entry) return;
-        if (Number(entry.Type) === 2) {
-            if (which === 'kill') skill.kill = start;
-            else skill.attack = start;
+        const current = skillRow(entry);
+        if (!current) return;
+        if (current.kind === 'label') {
+            setCursor(which, start);
             return;
         }
-        if (!(await hasAura(entry)) && !entry.waitCd) {
+
+        if (!opts.waitForSkill && current.plain) {
+            const run = rotationReadiness.plainRun(
+                at,
+                list.length,
+                function (nextAt) { return afterRow(nextAt, count, start); },
+                function (listAt) {
+                    const candidate = list[listAt];
+                    const info = skillRow(candidate);
+                    return info && info.plain ? { at: listAt, index: candidate.Index } : null;
+                }
+            );
+            const values = await readReadiness(run.map(function (row) { return row.index; }));
+            if (values) {
+                let found = -1;
+                for (let i = 0; i < values.length; i++) {
+                    if (rotationReadiness.readyValue(values[i])) { found = i; break; }
+                }
+                if (found === -1) {
+                    advance(which, count, start);
+                    return;
+                }
+                if (found > 0) {
+                    at = run[found].at;
+                    entry = list[at];
+                }
+            }
+            const cast = await castEntry(entry);
+            reportCast(entry, cast);
+            setCursor(which, afterRow(at, count, start));
+            return;
+        }
+
+        if (!(await hasAura(entry, current)) && !current.waitCd) {
             advance(which, count, start);
             return;
         }
-        if (opts.waitForSkill || entry.waitCd) {
+        if (opts.waitForSkill || current.waitCd) {
             const ready = await read1('skillAvailable', String(entry.Index));
             if (ready.ok) await sleep(Math.max(0, Number(ready.value) || 0));
+            const cast = await executeSkill(entry, current);
+            reportCast(entry, cast);
+            if (current.waitCd && !(await hasAura(entry, current))) await sleep(200);
+            advance(which, count, start);
+            return;
         }
-        const cast = await executeSkill(entry);
-        if (!cast.ok) {
-            reportOnce('skill:' + String(entry.Index) + ':' + cast.error,
-                'skill ' + entry.Index + ' could not be cast: ' + cast.error);
+        // A conditional (Safe/aura) row that is not on the wait path is checked before it is
+        // pressed too: a held-back threshold or a cooling skill is skipped like an unmet aura.
+        const safe = await safeAllows(entry, current);
+        if (!safe.ok) {
+            reportCast(entry, safe);
+            advance(which, count, start);
+            return;
         }
-        if (entry.waitCd && !(await hasAura(entry))) await sleep(200);
+        if (!safe.allowed) {
+            advance(which, count, start);
+            return;
+        }
+        const values = await readReadiness([entry.Index]);
+        if (values && !rotationReadiness.readyValue(values[0])) {
+            advance(which, count, start);
+            return;
+        }
+        const cast = await castEntry(entry);
+        reportCast(entry, cast);
         advance(which, count, start);
     }
 
@@ -1529,8 +1668,9 @@ function createEngine(deps) {
             if (ready.ok) await sleep(Math.max(0, Number(ready.value) || 0));
         }
         if (!running) return 'the bot stopped';
-        const alive = await read('alive');
-        const signed = await read('signedIn');
+        const initial = await Promise.all([read('alive'), read('signedIn')]);
+        const alive = initial[0];
+        const signed = initial[1];
         if (!(alive.ok && alive.value === true) || !(signed.ok && signed.value === true)) {
             return 'there is no living, signed-in character to attack with';
         }
@@ -1576,9 +1716,14 @@ function createEngine(deps) {
                         countered = true;
                         break;
                     }
-                    const signedNow = await read('signedIn');
-                    const target = await read('hasTarget');
-                    const hp = await read('targetHealth');
+                    // Independent reads go out together: one bridge wait instead of three
+                    // serial round trips inside the rotation loop.
+                    const state = await Promise.all([
+                        read('signedIn'), read('hasTarget'), read('targetHealth')
+                    ]);
+                    const signedNow = state[0];
+                    const target = state[1];
+                    const hp = state[2];
                     if (!(signedNow.ok && signedNow.value === true)) break;
                     if (!(target.ok && target.value === true)) break;
                     if (!hp.ok || !(Number(hp.value) > 0)) break;
