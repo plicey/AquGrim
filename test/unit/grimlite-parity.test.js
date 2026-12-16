@@ -182,6 +182,7 @@ test('the booted plugin hands its bot engine the shell seams the misc commands n
       // IsLoggedIn (#35's session read). Everything else answers as a game with nothing to say.
       executeJavaScript: function (wc, source) {
         if (source.indexOf('.ready()') !== -1) return Promise.resolve(true);
+        if (source.indexOf('__aquaAutoAttackAgent') !== -1) return Promise.resolve(true);
         // The engine's own liveness reads before its first command: the loader surface's
         // `IsLoggedIn` row is a read of `sfc.isConnected` (loader-surface.js), and the session's
         // own `ready()` is a read of `world.mapLoadInProgress` (session.js PATHS) that must be

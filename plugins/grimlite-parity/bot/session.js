@@ -139,15 +139,15 @@
 //                    which is the same name the loader itself assigns to that field (Player.as
 //                    line 455), so `{PLAYERNAME}` still resolves to the character's name.
 
+const contract = require('./auto-attack-contract.js');
+
 const PATHS = {
     // The two reads above, and nothing else: everything the surface answers goes through it.
     name: 'world.myAvatar.objData.strUsername',
     mapLoading: 'world.mapLoadInProgress',
     // Player.CurrentTargetId's own body exactly: Flash.GetGameObject(
-    // "world.myAvatar.target.objData.MonMapID"). The loader registers no name for it, so unlike
-    // every other read here there is nothing to ask by name - which is why it is written out, and
-    // why it is written out once, here.
-    targetId: 'world.myAvatar.target.objData.MonMapID'
+    // "world.myAvatar.target.objData.MonMapID"). Shared with the game page's Auto Attack agent.
+    targetId: contract.PATHS.targetId
 };
 
 // The loader's own translations, for the log and for tests: each name the reference calls, what
@@ -316,12 +316,7 @@ function refusal(text) {
 
 /** The bridge answers a JSON string, and its own error object for a path that did not resolve. */
 function decode(value) {
-    if (typeof value !== 'string') return value;
-    try {
-        return JSON.parse(value);
-    } catch (error) {
-        return value;
-    }
+    return contract.decode(value);
 }
 
 /**
@@ -348,7 +343,44 @@ function createSession(deps) {
     // whole life so a "has dropped" statement can answer even between pickups.
     const drops = [];
     let closed = false;
-    const dropWatchers = [];
+
+    // A subscriber registry: drops and aura frames share one implementation, including the
+    // rule that a watcher removed mid-dispatch is not called after its release.
+    function createWatchers(label) {
+        const listeners = [];
+        return {
+            on: function (handler) {
+                if (typeof handler !== 'function') return function () {};
+                listeners.push(handler);
+                return function () {
+                    const at = listeners.indexOf(handler);
+                    if (at !== -1) listeners.splice(at, 1);
+                };
+            },
+            notify: function (payload, only) {
+                const watchers = (only || listeners).slice();
+                watchers.forEach(function (watch) {
+                    if (listeners.indexOf(watch) === -1) return;
+                    try {
+                        watch(payload);
+                    } catch (error) {
+                        log(label + ' refused a frame: ' + message(error));
+                    }
+                });
+            },
+            snapshot: function () { return listeners.slice(); },
+            clear: function () { listeners.length = 0; }
+        };
+    }
+
+    const dropWatchers = createWatchers('a drop handler');
+    // The aura watchers the strip subscribes while the game page runs Auto Attack: a frame that
+    // changed the cache hands the page one snapshot instead of the page polling the bridge.
+    const auraWatchers = createWatchers('an aura handler');
+
+    function notifyAuras() {
+        auraWatchers.notify();
+    }
 
     function isDropFrame(frame) {
         const body = require('./auras.js').frameText(frame && frame.data);
@@ -370,19 +402,11 @@ function createSession(deps) {
         })) {
             drops.push(drop);
         }
-        const watchers = (observers || dropWatchers).slice();
-        watchers.forEach(function (watch) {
-            if (dropWatchers.indexOf(watch) === -1) return;
-            try {
-                watch(drop);
-            } catch (error) {
-                log('a drop handler refused a frame: ' + message(error));
-            }
-        });
+        dropWatchers.notify(drop, observers);
     }
 
     async function resolveDrop(drop) {
-        const watchers = dropWatchers.slice();
+        const watchers = dropWatchers.snapshot();
         // Grimlite InventoryItem.Name falls back to World.ItemTree for ID-only packets.
         for (let attempt = 0; attempt < 20 && !closed; attempt++) {
             const tree = await listFrom('GetItemTree', loaderCall('GetItemTree'));
@@ -428,7 +452,7 @@ function createSession(deps) {
     if (deps.packets && typeof deps.packets.on === 'function') {
         try {
             release = deps.packets.on('frame', function (frame) {
-                auras.observe(frame);
+                if (auras.observe(frame)) notifyAuras();
                 observeDrop(frame);
             });
         } catch (error) {
@@ -462,11 +486,11 @@ function createSession(deps) {
         if (!answer || answer.ok !== true) {
             throw refusal((answer && answer.error) || ('the bridge did not answer ' + path));
         }
-        const value = decode(answer.value);
-        if (value && typeof value === 'object' && typeof value.error === 'string') {
-            throw refusal(value.error);
+        try {
+            return decode(answer.value);
+        } catch (error) {
+            throw refusal(message(error));
         }
-        return value;
     }
 
     /**
@@ -498,15 +522,11 @@ function createSession(deps) {
      */
     function numberFrom(name, promise) {
         return promise.then(function (value) {
-            if (value === null || value === undefined || value === '') {
-                throw refusal(name + ' answered nothing, so the game has no number there yet');
+            try {
+                return contract.numberValue(name, value);
+            } catch (error) {
+                throw refusal(message(error));
             }
-            const number = Number(value);
-            if (!isFinite(number)) {
-                throw refusal(name + ' is not a number the game answered (' +
-                    JSON.stringify(value) + ')');
-            }
-            return number;
         });
     }
 
@@ -574,19 +594,23 @@ function createSession(deps) {
         return text;
     }
 
+    // The Auto Attack read surface the page runner shares (auto-attack-contract.js): the session
+    // supplies the transport on top of the loader surface, the tap and this window's log.
+    const reads = contract.createReads({
+        helper: function (name, args) { return loaderCall(name, args); },
+        getPath: readPath,
+        callMany: bridge && typeof bridge.callMany === 'function'
+            ? function (calls) { return bridge.callMany(calls); }
+            : undefined,
+        auraReady: function () { tapped(); },
+        auraValue: function (tInf, name) { return tapped().value(tInf, name); },
+        onSelfId: function (id) { if (!tapFailure) auras.setSelf(contract.selfAuraKey(id)); },
+        log: log
+    });
+
     const session = {
         /** Player.IsLoggedIn's own body: a live socket. A missing socket is a no, not an error. */
-        signedIn: function () {
-            return loaderCall('IsLoggedIn').then(function (value) {
-                // The loader writes the game's own booleans as true/false; anything the game
-                // answers that is not a live connection is a no, and a path that did not resolve
-                // is a no too (walk answers null for a missing socket).
-                return value === true || value === 1 || value === 'true';
-            }, function (error) {
-                if (error && error.windowGone === true) throw error;
-                throw error;
-            });
-        },
+        signedIn: function () { return reads.signedIn(); },
 
         /** IsAlive is Health > 0, and Health is myAvatar.dataLeaf.intHP. */
         alive: function () {
@@ -620,10 +644,10 @@ function createSession(deps) {
             });
         },
 
-        health: function () { return numberFrom('Health', loaderCall('Health')); },
-        healthMax: function () { return numberFrom('HealthMax', loaderCall('HealthMax')); },
-        mana: function () { return numberFrom('Mana', loaderCall('Mana')); },
-        manaMax: function () { return numberFrom('ManaMax', loaderCall('ManaMax')); },
+        health: function () { return reads.health(); },
+        healthMax: function () { return reads.healthMax(); },
+        mana: function () { return reads.mana(); },
+        manaMax: function () { return reads.manaMax(); },
 
         // ---------------------------------------------------------------- the state the
         // statements read (#41). One row of the loader surface each, asked for by the name the
@@ -709,14 +733,7 @@ function createSession(deps) {
         dropStack: function () { return Promise.resolve(drops.slice()); },
 
         /** One handler for each drop frame while a bot runs; returns the release. */
-        onDrop: function (handler) {
-            if (typeof handler !== 'function') return function () {};
-            dropWatchers.push(handler);
-            return function () {
-                const at = dropWatchers.indexOf(handler);
-                if (at !== -1) dropWatchers.splice(at, 1);
-            };
-        },
+        onDrop: function (handler) { return dropWatchers.on(handler); },
 
         /** Env:RoomId, which a getDrop frame needs. */
         roomId: function () {
@@ -752,14 +769,7 @@ function createSession(deps) {
          * An unreadable target is that same no rather than a refusal: HasTarget is a question with
          * a false answer, where Health's silence is a death (see numberFrom above).
          */
-        hasTarget: function () {
-            return loaderCall('HasTarget').then(function (value) {
-                return value === true || value === 1 || value === 'true';
-            }, function (error) {
-                if (error && error.windowGone === true) throw error;
-                return false;
-            });
-        },
+        hasTarget: function () { return reads.hasTarget(); },
 
         targetHealth: function () { return numberFrom('GetTargetHealth', loaderCall('GetTargetHealth')); },
 
@@ -777,23 +787,18 @@ function createSession(deps) {
             } catch (error) {
                 log('cmd cancel target: the self-target check is not available (' + message(error) + ')');
             }
-            return loaderCall('CancelAutoAttack');
+            return loaderCall(contract.HELPERS.cancelAutoAttack);
         },
 
         /** Milliseconds until this skill can be used, the loader's own arithmetic. */
-        skillAvailable: function (index) {
-            return loaderCall('SkillAvailable', [String(index)]).then(function (value) {
-                const number = Number(value);
-                return isFinite(number) ? number : 0;
-            }, function (error) {
-                if (error && error.windowGone === true) throw error;
-                // A skill row that cannot be read is nothing to wait for, which is how the
-                // reference treats an action it cannot measure (its IsSkillReady walks an object
-                // that may be absent). The wait is on the server's own answer either way.
-                log('skill ' + index + ' could not be measured (' + message(error) + ')');
-                return 0;
-            });
-        },
+        skillAvailable: function (index) { return reads.skillAvailable(index); },
+
+        /**
+         * The same SkillAvailable arithmetic for several slots in one bridge hop: the raw fields
+         * are read with `callMany` and the loader's formula is applied here. Null means the batch
+         * could not be read, which a caller treats as "no readiness", not as "all ready".
+         */
+        skillsAvailable: function (slots) { return reads.skillsAvailable(slots); },
 
         allSkillsAvailable: function () {
             return numberFrom('AllSkillsAvailable', loaderCall('AllSkillsAvailable'));
@@ -815,18 +820,13 @@ function createSession(deps) {
          * Point the avatar at a monster. The name is what the loader's own signature takes; the
          * movie resolves the live Avatar it names and hands it to world.setTarget (ticket #49).
          */
-        attackMonster: function (name, basicAttack) { return loaderCall('AttackMonster', basicAttack === false ? [String(name), false] : [String(name)]); },
+        attackMonster: function (name, basicAttack) { return reads.attackMonster(name, basicAttack); },
         attackMonsterByMonMapId: function (id, basicAttack) {
             return loaderCall('AttackMonsterByMonMapId',
                 basicAttack === false ? [String(id), false] : [String(id)]);
         },
-        useSkill: function (index, basicAttack, confirm) {
-            return loaderCall('UseSkill', confirm === true ? [String(index), basicAttack !== false, true] :
-                (basicAttack === false ? [String(index), false] : [String(index)]));
-        },
-        forceUseSkill: function (index, confirm) {
-            return loaderCall('ForceUseSkill', confirm === true ? [String(index), true] : [String(index)]);
-        },
+        useSkill: function (index, basicAttack, confirm) { return reads.useSkill(index, basicAttack, confirm); },
+        forceUseSkill: function (index, confirm) { return reads.forceUseSkill(index, confirm); },
 
         /** Where the avatar stands, as the loader's own Position (a two-number array). */
         position: function () { return loaderCall('Position'); },
@@ -868,13 +868,9 @@ function createSession(deps) {
         goTo: function (name) { return loaderCall('GoTo', [String(name)]); },
 
         /** The equipped class name, which decides how a skill is cast (Chrono Shadow). */
-        className: function () {
-            return loaderCall('Class').then(function (value) {
-                return value === null || value === undefined ? '' : String(value);
-            });
-        },
+        className: function () { return reads.className(); },
 
-        cancelAutoAttack: function () { return loaderCall('CancelAutoAttack'); },
+        cancelAutoAttack: function () { return reads.cancelAutoAttack(); },
 
         // Each of these is one row of the loader surface, asked for by the reference's own name.
         setSpawnPoint: function () { return loaderCall('SetSpawnPoint'); },
@@ -889,17 +885,7 @@ function createSession(deps) {
          * and 0 is a MonMapID a monster could have, so reading it as a number would key the aura
          * cache on a monster that is not there. A value that is not a number is a refusal.
          */
-        targetId: function () {
-            return readPath(PATHS.targetId).then(function (value) {
-                if (value === null || value === undefined) return null;
-                const number = Number(value);
-                if (!isFinite(number)) {
-                    throw refusal('CurrentTargetId is not a number the game answered (' +
-                        JSON.stringify(value) + ')');
-                }
-                return number;
-            });
-        },
+        targetId: function () { return reads.targetId(); },
 
         /**
          * The loader's UserID: the id an aura frame's `p:` prefix is compared with, and the one
@@ -907,13 +893,7 @@ function createSession(deps) {
          * cache, so a `p:` frame for anybody else is dropped rather than kept under a key nothing
          * will ever look up.
          */
-        selfId: async function () {
-            const id = await numberFrom('UserID', loaderCall('UserID'));
-            // A session with no tap has no cache to key, and that gap is the aura reads' refusal
-            // to make rather than this one's: the id itself was read all the same.
-            if (!tapFailure) auras.setSelf('p:' + id);
-            return id;
-        },
+        selfId: function () { return reads.selfId(); },
 
         /**
          * Player.GetAuras(true, name), which is two sources and not one: the tapped cache for a
@@ -924,29 +904,26 @@ function createSession(deps) {
          * is not there is a refusal naming what is missing, never a zero - zero is what "the stack
          * is gone" reads as.
          */
-        selfAura: async function (name) {
-            const wanted = name === undefined || name === null ? '' : String(name);
-            if (wanted.toLowerCase().indexOf('locked') !== -1) {
-                // The C# argument is `isSelf.ToString()`, which the loader's own body reads back
-                // as the string "True"; the name is handed on as written, spaces and all.
-                return loaderCall('GetAurasValue', ['True', wanted]);
-            }
-            const store = tapped();
-            const id = await session.selfId();
-            return store.value('p:' + id, wanted);
-        },
+        selfAura: function (name) { return reads.selfAura(name); },
 
         /**
          * Player.GetAuras(false, name) - the target's stacks, from the same cache, keyed by the
          * target's own MonMapID. With nothing targeted the answer is 0, which is exactly what the
          * reference's GetAurasValue returns in that case rather than an error.
          */
-        targetAura: async function (name) {
-            const store = tapped();
-            if (!(await session.hasTarget())) return 0;
-            const id = await session.targetId();
-            if (id === null || id === undefined) return 0;
-            return store.value('m:' + id, name);
+        targetAura: function (name) { return reads.targetAura(name); },
+
+        /**
+         * A tap frame changed the aura cache. The game page's loop subscribes while it runs; the
+         * handler is called after the cache is updated, so one snapshot is enough.
+         * @returns {Function} release
+         */
+        onAura: function (handler) { return auraWatchers.on(handler); },
+
+        /** Every live stack keyed by tInf: what the page loop keeps beside its own reads. */
+        auraSnapshot: function () {
+            if (tapFailure) return { error: tapFailure, map: {} };
+            return { map: auras.snapshot() };
         },
 
         /**
@@ -1000,7 +977,8 @@ function createSession(deps) {
                 release = null;
                 off();
             }
-            dropWatchers.length = 0;
+            dropWatchers.clear();
+            auraWatchers.clear();
         },
 
         /** The loader's bodies, exposed so the window and the tests can name their source. */

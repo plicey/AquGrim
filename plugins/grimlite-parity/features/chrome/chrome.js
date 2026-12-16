@@ -58,6 +58,9 @@ function message(error) {
  * @param {object|Function} [deps.messages] locale strings, or a getter read at draw time (the
  *        platform merges a plugin's catalog after activate(), so the getter is what a translated
  *        build needs)
+ * @param {object} [deps.gamePage] host.gamePage: when it is there, Auto Attack runs in the game
+ *        page beside the movie (features/auto-attack/page-agent.js) and this module only starts,
+ *        configures and reports it. Without it the same runner runs here as the fallback.
  * @param {object} [deps.timers] setInterval/clearInterval, injected so tests need no wall clock
  */
 function createChrome(deps) {
@@ -140,12 +143,119 @@ function createChrome(deps) {
         now: deps.now
     });
 
+    // When the page channel is there, the loop runs in the game page beside the movie (the same
+    // runner engine, local calls); the main-process runner above is the fallback. One session
+    // object owns the page handshake, epochs, aura feed and reason so every lifecycle branch
+    // consults the same state machine.
+    const pageSession = {
+        driven: false,
+        reason: null,
+        request: 0,
+        preparing: 0,
+        epoch: 0,
+        activeEpoch: null,
+        pending: null,
+        auraToken: null,
+        releaseAuras: null,
+
+        /** New request token: later operations of an older request own nothing. */
+        begin: function () { return ++this.request; },
+        enter: function () { this.preparing++; },
+        leave: function () { this.preparing--; },
+        isPreparing: function () { return this.preparing > 0; },
+        /**
+         * Open one `start` handshake: resolves true only when the page answers with this epoch
+         * and request, false on timeout/cancel/failed send.
+         */
+        open: function (token, timeoutMs, onTimeout) {
+            const session = this;
+            const epoch = ++this.epoch;
+            const pending = { epoch: epoch, token: token, timer: null, settle: null };
+            const promise = new Promise(function (resolve) {
+                pending.settle = function (started) {
+                    if (session.pending !== pending) return;
+                    if (pending.timer) clearTimeout(pending.timer);
+                    session.pending = null;
+                    resolve(started);
+                };
+                pending.timer = setTimeout(function () {
+                    if (session.pending !== pending) return;
+                    onTimeout();
+                    pending.settle(false);
+                }, timeoutMs);
+            });
+            this.pending = pending;
+            return {
+                epoch: epoch,
+                promise: promise,
+                fail: function () { pending.settle(false); }
+            };
+        },
+        /** Resolve any live handshake false; optionally tell the page to stop too. */
+        cancel: function (notifyPage) {
+            const pending = this.pending;
+            if (!pending) return false;
+            pending.settle(false);
+            if (notifyPage) pageSend({ type: 'stop' });
+            return true;
+        },
+        ownsEpoch: function (epoch, token) {
+            return !!this.pending && this.pending.epoch === epoch &&
+                (token === undefined || this.pending.token === token);
+        },
+        /** Accept a `started` reply only from the current handshake (epoch and request). */
+        acceptStarted: function (epoch) {
+            const pending = this.pending;
+            if (!pending || epoch !== pending.epoch || pending.token !== this.request) return false;
+            this.driven = true;
+            this.activeEpoch = epoch;
+            this.reason = null;
+            pending.settle(true);
+            return true;
+        },
+        acceptStatus: function (epoch, reason) {
+            if (!this.driven) return false;
+            if (epoch !== undefined && epoch !== this.activeEpoch) return false;
+            this.reason = reason;
+            return true;
+        },
+        acceptStopped: function (epoch) {
+            if (this.pending && epoch !== undefined && epoch === this.pending.epoch) {
+                this.pending.settle(false);
+            }
+            if (!this.driven) return false;
+            if (epoch !== undefined && epoch !== this.activeEpoch) return false;
+            return true;
+        },
+        reset: function () {
+            this.driven = false;
+            this.activeEpoch = null;
+            this.reason = null;
+            this.auraToken = null;
+            this.releaseAuras = null;
+        }
+    };
+
+    /**
+     * The rotation's own reason: the page's live report while it drives, else the main runner's
+     * reason, else a reason the page left behind when it stopped itself.
+     */
+    function loopReason() {
+        if (pageSession.driven) return pageSession.reason;
+        const reason = autoAttack.reason();
+        return reason !== null ? reason : pageSession.reason;
+    }
+
+    function loopRunning() {
+        return pageSession.driven || autoAttack.running();
+    }
+
     /**
      * The strip's aggregate reason, in the page's own order: row/cast reasons, then the
      * signed-in refusal, then the cell and pad reads. `state()` and `status()` share this rule.
      */
     function reasonFrom(alive, cell, pad) {
-        const reason = autoAttack.reason();
+        const reason = loopReason();
         if (reason) return reason;
         if (alive && alive.ok !== true) return alive.error || null;
         if (cell && cell.error) return cell.error;
@@ -194,11 +304,11 @@ function createChrome(deps) {
 
     async function state() {
         const alive = await signedIn();
-        const valuesReason = autoAttack.reason();
+        const valuesReason = loopReason();
         const reason = reasonFrom(alive);
         const values = {
             startBot: botState(),
-            autoAttack: autoAttack.running(),
+            autoAttack: loopRunning(),
             autoAttackError: valuesReason,
             cell: '',
             pad: ''
@@ -266,36 +376,246 @@ function createChrome(deps) {
         return draft && Array.isArray(draft.skills) ? draft.skills : [];
     }
 
+    // ------------------------------------------------- the game page's local loop (page agent)
+
+    /** One message to the game page; a page that is not wired is a refusal, not a throw. */
+    function pageSend(payload) {
+        if (!deps.gamePage || typeof deps.gamePage.send !== 'function') {
+            return { ok: false, error: 'this build has no game page channel' };
+        }
+        try {
+            return deps.gamePage.send(payload) || { ok: false, error: 'the game page did not take it' };
+        } catch (error) {
+            return { ok: false, error: message(error) };
+        }
+    }
+
+    /**
+     * Hand the rotation to the game page, which runs it beside the movie: every read and cast is
+     * then local. False means the page is not there, and the caller keeps the main-process loop.
+     */
+    async function startPageLoop(skills, token) {
+        if (!deps.gamePage || typeof deps.gamePage.send !== 'function') return false;
+        pageSession.enter();
+        try {
+            if (typeof deps.gamePage.attach === 'function') {
+                const attached = await deps.gamePage.attach();
+                if (token !== pageSession.request) return false;
+                if (!attached || attached.ok !== true) return false;
+            }
+            // The aura cache keys this character's `p:` frames by UserID. The page loop shares
+            // that cache, so a failed identity read fails the page start and the main fallback
+            // (which retries the read per aura lookup) takes over.
+            const game = session();
+            if (game && typeof game.selfId === 'function') {
+                try {
+                    await game.selfId();
+                } catch (error) {
+                    if (token !== pageSession.request) return false;
+                    log('page loop: ' + message(error));
+                    return false;
+                }
+                if (token !== pageSession.request) return false;
+            }
+            // Auras before start: the loop's first pass may test an If-aura, and a missing
+            // snapshot must not read as "the aura is gone".
+            pageSession.reason = null;
+            subscribeAuras(token);
+            const handshake = pageSession.open(token, 500, function () {
+                // The page was slow or never took it: do not leave a second loop behind.
+                pageSend({ type: 'stop' });
+            });
+            const sent = pageSend({
+                type: 'start',
+                epoch: handshake.epoch,
+                rotation: skills,
+                automaticBasicAttack: basicAttackEnabled()
+            });
+            if (!sent || sent.ok !== true) handshake.fail();
+            return await handshake.promise;
+        } catch (error) {
+            log('page loop: ' + message(error));
+            return false;
+        } finally {
+            pageSession.leave();
+        }
+    }
+
+    /** Tear down every page-loop resource (or a main fallback loop) and clear its reason. */
+    function clearPageLoop() {
+        autoAttack.stop();
+        unsubscribeAuras();
+        pageSession.reset();
+    }
+
+    /** Release the aura feed only if it still belongs to this request. */
+    function releaseAuraFeed(token) {
+        if (pageSession.auraToken !== token) return;
+        unsubscribeAuras();
+    }
+
+    function stopPageLoop() {
+        // Snapshot the handshake before cancel clears it: stopping while the page is still
+        // answering `start` must still tell it to stop, or it starts an untracked loop.
+        const active = pageSession.driven || !!pageSession.pending;
+        pageSession.cancel(false);
+        if (active) pageSend({ type: 'stop' });
+        clearPageLoop();
+    }
+
+    /**
+     * Aura state comes from the packet tap, which lives in main (bot/auras.js). The page gets the
+     * live map on every aura-bearing frame, so its If-aura conditions do not need a bridge read.
+     */
+    function subscribeAuras(token) {
+        unsubscribeAuras();
+        const game = session();
+        if (!game || typeof game.onAura !== 'function' || typeof game.auraSnapshot !== 'function') {
+            pageSend({ type: 'aurasUnavailable',
+                error: 'this window has no packet tap, so aura conditions cannot be read' });
+            return;
+        }
+        pageSession.releaseAuras = game.onAura(pushAuras);
+        pageSession.auraToken = token;
+        pushAuras();
+    }
+
+    function unsubscribeAuras() {
+        if (typeof pageSession.releaseAuras === 'function') {
+            const release = pageSession.releaseAuras;
+            pageSession.releaseAuras = null;
+            release();
+        }
+        pageSession.releaseAuras = null;
+        pageSession.auraToken = null;
+    }
+
+    function pushAuras() {
+        const game = session();
+        if (!game || typeof game.auraSnapshot !== 'function') return;
+        try {
+            const snapshot = game.auraSnapshot();
+            if (snapshot && snapshot.error) {
+                pageSend({ type: 'aurasUnavailable', error: snapshot.error });
+                return;
+            }
+            pageSend({ type: 'auras', map: (snapshot && snapshot.map) || {} });
+        } catch (error) {
+            pageSend({ type: 'aurasUnavailable', error: message(error) });
+        }
+    }
+
+    /** What the page agent reports: a fresh page, a live reason, or that it stopped itself. */
+    function pageMessage(input) {
+        const told = input && typeof input === 'object' ? input : {};
+        if (told.type === 'hello') {
+            // A page being attached (or a start handshake) posts its own hello; that is the page
+            // we are about to start, not a reload. A hello with no start in flight is a fresh
+            // page: reset only a page-driven loop, never the main-process fallback (which does
+            // not depend on the page), and do not bump an idle runner's revision.
+            if (pageSession.pending || pageSession.isPreparing()) return;
+            if (pageSession.driven) clearPageLoop();
+            else pageSession.reason = null;
+            return;
+        }
+        if (told.type === 'unloading') {
+            // Navigation/reload destroys the page (and any loop there): invalidate in-flight
+            // starts, cancel the handshake and reset the strip, main fallback included.
+            pageSession.begin();
+            pageSession.cancel(false);
+            clearPageLoop();
+            return;
+        }
+        if (told.type === 'started') {
+            // A start whose wait already expired or was superseded is a page we told to stop;
+            // only the current handshake's own epoch and request may take the loop over.
+            if (!pageSession.ownsEpoch(told.epoch, pageSession.request)) return;
+            pageSession.acceptStarted(told.epoch);
+            return;
+        }
+        if (told.type === 'status') {
+            // A status after the page was stopped or from an earlier loop is not this strip's.
+            pageSession.acceptStatus(told.epoch, told.reason ? String(told.reason) : null);
+            return;
+        }
+        if (told.type === 'stopped') {
+            // A stop from an earlier loop must not cancel the handshake of the new one.
+            if (!pageSession.acceptStopped(told.epoch)) return;
+            // Keep the page's own stop reason visible after the loop is gone (status()/state()
+            // read it through loopReason while the main runner has no reason of its own).
+            const reason = told.reason ? String(told.reason) : null;
+            clearPageLoop();
+            pageSession.reason = reason;
+        }
+    }
+
     // A toggle that awaits the game can be overtaken by a stop, a rotation change or a later
     // toggle. Every one of those bumps the runner's revision; taking a fresh one here is what
-    // makes the latest request win.
+    // makes the latest request win. The page request token additionally scopes page teardown to
+    // the request that owns it.
     async function autoAttackToggle(checked) {
         const requested = autoAttack.invalidate();
+        const token = pageSession.begin();
         if (checked !== true) {
-            autoAttack.stop();
+            stopPageLoop();
             return { ok: true, error: null };
         }
+        // A previous enable still waiting for its started reply is superseded by this one.
+        pageSession.cancel(true);
         // chkAutoAttack_CheckedChanged's own two refusals: the bot is running, or nobody is signed
         // in. Both come from the engine's vocabulary so the strip and the editor say one thing.
         if (botState()) return { ok: false, error: engine.ERRORS.alreadyRunning };
         const alive = await signedIn();
+        if (token !== pageSession.request || autoAttack.revision() !== requested) {
+            return { ok: false, error: 'Auto Attack selection changed.' };
+        }
         if (alive.ok !== true) return { ok: false, error: alive.error || engine.ERRORS.notSignedIn };
-        if (autoAttack.revision() !== requested) return { ok: false, error: 'Auto Attack selection changed.' };
         const preset = await rotationForClass();
-        if (autoAttack.revision() !== requested) return { ok: false, error: 'Auto Attack selection changed.' };
-        autoAttack.start(preset);
+        if (token !== pageSession.request || autoAttack.revision() !== requested) {
+            return { ok: false, error: 'Auto Attack selection changed.' };
+        }
+        // Stop whatever loop is already running (page or main fallback) before starting the
+        // selected host, so a repeated enable or host switch never leaves two loops casting.
+        stopPageLoop();
+        const activeRequested = autoAttack.invalidate();
+        const page = await startPageLoop(preset, token);
+        if (token !== pageSession.request) {
+            releaseAuraFeed(token);
+            return { ok: false, error: 'Auto Attack selection changed.' };
+        }
+        if (autoAttack.revision() !== activeRequested) {
+            stopPageLoop();
+            return { ok: false, error: 'Auto Attack selection changed.' };
+        }
+        if (!page) {
+            // The page did not take it: the main-process loop runs, and the page gets no more
+            // aura pushes or stale page reason.
+            pageSession.reason = null;
+            unsubscribeAuras();
+            autoAttack.start(preset);
+        }
         return { ok: true, error: null };
     }
 
     /** A preset was selected in the editor: use it now, before Auto Attack is re-enabled. */
     function useSkillText(text, automaticBasicAttack) {
         if (automaticBasicAttack !== undefined) activeBasicAttack = automaticBasicAttack !== false;
-        return autoAttack.use(text);
+        const rows = autoAttack.use(text);
+        if (pageSession.driven) {
+            pageSend({
+                type: 'config',
+                // '' is Default: the page parses the text itself, so the Default/custom
+                // distinction survives and the class combos are not skipped.
+                text: typeof text === 'string' ? text : '',
+                automaticBasicAttack: basicAttackEnabled()
+            });
+        }
+        return rows;
     }
 
     /** The hotkey action: tick or untick the same box the strip draws. */
     async function toggleAutoAttack() {
-        return action('autoAttack', { checked: !autoAttack.running() });
+        return action('autoAttack', { checked: !loopRunning() });
     }
 
     // -------------------------------------------------------- the cell and pad pickers
@@ -432,11 +752,16 @@ function createChrome(deps) {
         action: action,
         /** One pass of the Auto Attack loop, the seam the tests drive. */
         tick: function () { return autoAttack.tick(); },
-        /** Give the loop back: a plugin that stops must not leave a timer ticking. */
-        stop: function () { autoAttack.stop(); },
-        autoAttack: function () { return autoAttack.running(); },
+        /** Give the loop back: a plugin that stops must not leave a timer or a page loop running. */
+        stop: function () {
+            pageSession.begin();
+            stopPageLoop();
+        },
+        autoAttack: function () { return loopRunning(); },
         toggleAutoAttack: toggleAutoAttack,
         useSkillText: useSkillText,
+        /** What the game page's own loop reports (start, config, status, stopped). */
+        pageMessage: pageMessage,
         /** One Auto Attack rotation, for the tests and for a window that wants to show it. */
         rotation: function () { return autoAttack.rows(); },
         /** @internal test seam */
@@ -476,6 +801,7 @@ function createFromHost(host, deps) {
         log: deps.log || function (line) { host.log('chrome: ' + line); },
         presets: deps.presets,
         openAutoSkillSet: deps.openAutoSkillSet,
+        gamePage: deps.gamePage,
         sleep: deps.sleep,
         timers: deps.timers
     });

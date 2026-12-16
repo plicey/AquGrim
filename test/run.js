@@ -20,6 +20,7 @@ global.test = function (name, fn) {
   './unit/game-chrome.test.js',
   './unit/game-timing.test.js',
   './unit/grimlite-chrome.test.js',
+  './unit/grimlite-auto-attack-page.test.js',
   './unit/menu-isolation.test.js',
   './unit/inventory-locales.test.js',
   './unit/plugin-locales.test.js',

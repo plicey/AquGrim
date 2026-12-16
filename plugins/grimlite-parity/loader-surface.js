@@ -33,6 +33,16 @@
 // Provenance: `/var/tmp/aq48/out-loader/scripts/grimoire/` (the reference's loader, decompiled)
 // and `/var/tmp/grimlite-src` (its C# call sites). Paths were checked against the decompressed
 // stock game SWF by exact string-pool run match, not substring.
+//
+// UMD: the game page's Auto Attack agent calls the same helper names through a local transport
+// (features/auto-attack/page-bundle.js), so this table is injected there too rather than copied.
+(function (root, factory) {
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = factory(require('./bot/auto-attack-contract.js'));
+    } else {
+        root.grimliteLoaderSurface = factory(root.autoAttackContract);
+    }
+})(typeof self !== 'undefined' ? self : this, function (contract) {
 
 /** A read that should answer a boolean rather than the loader's "True"/"False" string. */
 function truthy(value) {
@@ -1001,20 +1011,11 @@ function shopItem(ctx, rawName) {
  * both scaled by the avatar's haste. Two paths feed it, and the skill's own needs a third read.
  */
 function skillReady(ctx, slot) {
-    const at = 'world.actions.active.' + index(slot);
-    return Promise.all([
-        ctx.get(at + '.cd'),
-        ctx.get(at + '.ts'),
-        ctx.get('world.GCD'),
-        ctx.get('world.GCDTS'),
-        ctx.get('world.myAvatar.dataLeaf.sta.$tha')
-    ]).then(function (v) {
-        const haste = 1 - Math.min(Math.max(Number(v[4]), -1), 0.5);
-        const now = Date.now();
-        const cooldown = Math.round(Number(v[0]) * haste) - (now - Number(v[1]));
-        const global = Number(v[2]) - (now - Number(v[3]));
-        return Math.max(global < 0 ? 0 : global, cooldown < 0 ? 0 : cooldown);
-    });
+    const paths = contract.skillReadPaths([slot]);
+    return Promise.all(paths.map(function (path) { return ctx.get(path); }))
+        .then(function (v) {
+            return contract.readinessFromValues([slot], v, Date.now())[0];
+        });
 }
 
 /** Every name this module answers, whether by doing the work or by explaining why not. */
@@ -1138,9 +1139,11 @@ function value_default(p) {
     return p.length > 1 ? p[1] : p[0];
 }
 
-module.exports = {
+return {
     SURFACE: SURFACE,
     createLoaderSurface: createLoaderSurface,
     names: names,
     implemented: implemented
 };
+
+});

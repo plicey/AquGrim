@@ -21,6 +21,17 @@ contextBridge.exposeInMainWorld("aquastarChrome", {
   }
 });
 
+// The plugin's page agent (host.gamePage) talks to its main-process half through this channel;
+// the platform routes it to the active plugin's gamePage.onMessage and nowhere else.
+contextBridge.exposeInMainWorld("aquastarGamePage", {
+  post: function (message) { ipcRenderer.send("gamePageMessage", message); },
+  on: function (listener) {
+    const wrapped = function (_event, message) { listener(message); };
+    ipcRenderer.on("gamePageMessage", wrapped);
+    return function off() { ipcRenderer.removeListener("gamePageMessage", wrapped); };
+  }
+});
+
 let mediaRecorder;
 let captureStream;
 let currentExtension = 'webm';
