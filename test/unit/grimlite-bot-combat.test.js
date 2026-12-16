@@ -470,6 +470,132 @@ test('CmdSkillSet sets the label the rotation starts from, the way BotData carri
     assert.deepStrictEqual(session.asked('useSkill').length, 1, 'the rotation does reach a skill');
 });
 
+test('a plain rotation pressures the first ready skill in one readiness batch', async () => {
+    // Auto Attack's plain run picks the first ready skill in one batched read (#85); the Bot
+    // Manager rotation does the same instead of blind-pressing the cursor row.
+    const session = fakeSession({});
+    const batches = [];
+    session.skillsAvailable = function (slots) {
+        batches.push(slots.slice());
+        return Promise.resolve([5000, 0, 5000]);
+    };
+    const made = engine({ session: session });
+    const skills = [
+        { $type: 'Grimoire.Game.Data.Skill, Grimoire', Text: '1', Index: '1' },
+        { $type: 'Grimoire.Game.Data.Skill, Grimoire', Text: '2', Index: '2' },
+        { $type: 'Grimoire.Game.Data.Skill, Grimoire', Text: '4', Index: '4' }
+    ];
+    await made.start({
+        Commands: [command('CmdAttack', { Monster: '*', UseSkill: true })],
+        Skills: skills
+    });
+    await made.tick();
+    assert.deepStrictEqual(batches, [['1', '2', '4']], 'one batch for the whole plain run');
+    assert.deepStrictEqual(session.asked('skillAvailable'), [], 'no per-slot readiness read');
+    assert.deepStrictEqual(session.asked('useSkill').map(function (one) { return one.args[0]; }), ['2'],
+        'the ready off-cursor skill is cast');
+
+    session.skillsAvailable = function (slots) {
+        batches.push(slots.slice());
+        return Promise.resolve([0, 0, 0]);
+    };
+    await made.tick();
+    assert.deepStrictEqual(session.asked('useSkill').map(function (one) { return one.args[0]; }),
+        ['2', '4'], 'the cursor moves past the skill it cast, not past the old cursor row');
+});
+
+test('a readable plain rotation with nothing ready waits instead of blind-pressing', async () => {
+    const session = fakeSession({});
+    session.skillsAvailable = function () {
+        return Promise.resolve([5000, 5000, 5000]);
+    };
+    const made = engine({ session: session });
+    await made.start({
+        Commands: [command('CmdAttack', { Monster: '*', UseSkill: true })],
+        Skills: [
+            { $type: 'Grimoire.Game.Data.Skill, Grimoire', Text: '1', Index: '1' },
+            { $type: 'Grimoire.Game.Data.Skill, Grimoire', Text: '2', Index: '2' },
+            { $type: 'Grimoire.Game.Data.Skill, Grimoire', Text: '4', Index: '4' }
+        ]
+    });
+    await made.tick();
+    assert.deepStrictEqual(session.asked('useSkill'), [], 'the game would refuse a blind press');
+    session.skillsAvailable = function (slots) {
+        return Promise.resolve(slots.map(function (slot) { return slot === '2' ? 0 : 5000; }));
+    };
+    await made.tick();
+    assert.deepStrictEqual(session.asked('useSkill')[0].args, ['2'],
+        'the first pass after readiness casts the ready skill');
+});
+
+test('an unreadable readiness batch keeps the reference blind press on the cursor', async () => {
+    const session = fakeSession({});
+    session.skillsAvailable = function () {
+        return Promise.resolve(null);
+    };
+    const made = engine({ session: session });
+    await made.start({
+        Commands: [command('CmdAttack', { Monster: '*', UseSkill: true })],
+        Skills: [
+            { $type: 'Grimoire.Game.Data.Skill, Grimoire', Text: '1', Index: '1' },
+            { $type: 'Grimoire.Game.Data.Skill, Grimoire', Text: '2', Index: '2' }
+        ]
+    });
+    await made.tick();
+    assert.deepStrictEqual(session.asked('useSkill')[0].args, ['1'],
+        'an unreadable run keeps the cursor row rather than treating it as ready');
+});
+
+test('WaitForSkill keeps its ordered cooldown wait even when another skill is ready', async () => {
+    // CmdKill.cs waits the cursor skill's cooldown under WaitForSkill; the look-ahead belongs to
+    // the blind rotation path and must not override the option.
+    const session = fakeSession({});
+    session.skillAvailable = function (index) {
+        session.calls.push({ name: 'skillAvailable', args: [index] });
+        return Promise.resolve(index === '1' ? 400 : 0);
+    };
+    session.skillsAvailable = function () {
+        session.calls.push({ name: 'skillsAvailable', args: [] });
+        return Promise.resolve([0, 0]);
+    };
+    session.useSkill = function (index) {
+        session.calls.push({ name: 'useSkill', args: [index] });
+        session.snapshot.hasTarget = false;
+        return Promise.resolve();
+    };
+    const made = engine({ session: session });
+    await made.start({
+        Commands: [command('CmdKill', { Monster: '*' })],
+        Skills: [
+            { $type: 'Grimoire.Game.Data.Skill, Grimoire', Text: '1', Index: '1' },
+            { $type: 'Grimoire.Game.Data.Skill, Grimoire', Text: '2', Index: '2' }
+        ],
+        WaitForSkill: true
+    });
+    await made.tick();
+    assert.deepStrictEqual(session.asked('skillsAvailable'), [], 'the look-ahead is not used');
+    assert.ok(made.waited.indexOf(400) !== -1, 'the cursor skill cooldown is waited: ' + made.waited);
+    assert.deepStrictEqual(session.asked('useSkill')[0].args, ['1'], 'the cursor row is cast');
+});
+
+test('a Safe skill that is cooling is not blind-cast', async () => {
+    const session = fakeSession({ health: 40, healthMax: 100, skillAvailable: 500 });
+    const made = engine({ session: session });
+    const safe = {
+        $type: 'Grimoire.Game.Data.Skill, Grimoire', Text: 'Heal', Index: '3',
+        Type: 1, SType: 0, SafeValue: 50
+    };
+    await made.start({
+        Commands: [command('CmdAttack', { Monster: '*', UseSkill: true })],
+        Skills: [safe]
+    });
+    await made.tick();
+    assert.deepStrictEqual(session.asked('useSkill'), [], 'the threshold holds but the skill is cooling');
+    session.snapshot.skillAvailable = 0;
+    await made.tick();
+    assert.deepStrictEqual(session.asked('useSkill')[0].args, ['3'], 'it casts once ready');
+});
+
 test('a death during the kill rotation stops it instead of running to the round cap', async () => {
     // CmdKill.cs checks `if (!Player.IsAlive) return;` inside its rotation, so a death ends the
     // pass at once and the next tick's death block takes over, however healthy the target is.

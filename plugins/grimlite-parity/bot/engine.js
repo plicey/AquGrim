@@ -1240,28 +1240,82 @@ function createEngine(deps) {
         return found === undefined ? 0 : found + 1;
     }
 
+    /** A finite readiness number, or null when the game did not answer one. */
+    function finiteReadiness(value) {
+        if (value === null || value === undefined || value === '') return null;
+        const number = Number(value);
+        return isFinite(number) ? number : null;
+    }
+
+    /** The loader's SkillAvailable answer: a finite number at or below zero means ready. */
+    function isReady(value) {
+        const number = finiteReadiness(value);
+        return number !== null && number <= 0;
+    }
+
+    /**
+     * The loader's SkillAvailable arithmetic for a set of slots: one `skillsAvailable` bridge
+     * hop when the session offers the batch, otherwise one slot at a time. Null means the set
+     * could not be read, in which case the caller keeps the reference's blind press.
+     */
+    async function readReadiness(slots) {
+        const list = (Array.isArray(slots) ? slots : []).map(String);
+        if (!list.length) return [];
+        if (session && typeof session.skillsAvailable === 'function') {
+            try {
+                const values = await session.skillsAvailable(list);
+                if (!Array.isArray(values) || values.length !== list.length ||
+                    !values.every(function (value) { return finiteReadiness(value) !== null; })) {
+                    return null;
+                }
+                return values.map(Number);
+            } catch (error) {
+                return null;
+            }
+        }
+        const out = [];
+        for (let i = 0; i < list.length; i++) {
+            const answer = await read1('skillAvailable', list[i]);
+            const number = answer.ok ? finiteReadiness(answer.value) : null;
+            if (number === null) return null;
+            out.push(number);
+        }
+        return out;
+    }
+
+    /** Skill.ExecuteSkill's threshold half: a Safe row casts only inside its HP/MP threshold. */
+    async function safeAllows(entry) {
+        if (!entry || Number(entry.Type) !== 1) return { ok: true, allowed: true };
+        const want = Number(entry.SafeValue) || 0;
+        const isMp = entry.IsSafeMp === true || entry.IsSafeMp === 'True';
+        const now = await read(isMp ? 'mana' : 'health');
+        const max = await read(isMp ? 'manaMax' : 'healthMax');
+        if (!now.ok || !max.ok || !Number(max.value)) {
+            return { ok: false, error: now.ok ? 'no maximum to compare against' : now.error };
+        }
+        const percent = Number(now.value) / Number(max.value) * 100;
+        const type = Number(entry.SType) || 0;
+        const passes = type === 0 ? percent <= want : (type === 1 ? percent >= want : percent === want);
+        return { ok: true, allowed: passes };
+    }
+
+    /** Skill.ExecuteSkill's cast half: the equipped class decides which cast goes out. */
+    async function castEntry(entry) {
+        const klass = await read('className');
+        const forced = klass.ok && String(klass.value).toLowerCase() === 'chrono shadow';
+        return castSkill(entry && entry.Index, forced);
+    }
+
     /**
      * Skill.ExecuteSkill: a Safe row casts only while its own HP (or MP) threshold holds, and the
      * equipped class decides how the cast goes - Skill.cs forces for a Chrono Shadow and walks
      * into range otherwise.
      */
     async function executeSkill(entry) {
-        if (entry && Number(entry.Type) === 1) {
-            const want = Number(entry.SafeValue) || 0;
-            const isMp = entry.IsSafeMp === true || entry.IsSafeMp === 'True';
-            const now = await read(isMp ? 'mana' : 'health');
-            const max = await read(isMp ? 'manaMax' : 'healthMax');
-            if (!now.ok || !max.ok || !Number(max.value)) {
-                return { ok: false, error: now.ok ? 'no maximum to compare against' : now.error };
-            }
-            const percent = Number(now.value) / Number(max.value) * 100;
-            const type = Number(entry.SType) || 0;
-            const passes = type === 0 ? percent <= want : (type === 1 ? percent >= want : percent === want);
-            if (!passes) return { ok: true, skipped: true };
-        }
-        const klass = await read('className');
-        const forced = klass.ok && String(klass.value).toLowerCase() === 'chrono shadow';
-        return castSkill(entry && entry.Index, forced);
+        const safe = await safeAllows(entry);
+        if (!safe.ok) return { ok: false, error: safe.error };
+        if (!safe.allowed) return { ok: true, skipped: true };
+        return castEntry(entry);
     }
 
     /**
@@ -1315,10 +1369,55 @@ function createEngine(deps) {
         return count !== wanted;
     }
 
+    /** The rotation cursor for one of the reference's two sets. */
+    function cursorOf(which) {
+        return which === 'kill' ? skill.kill : skill.attack;
+    }
+
+    function setCursor(which, value) {
+        if (which === 'kill') skill.kill = value;
+        else skill.attack = value;
+    }
+
+    /** The cursor after one row: the next row, wrapping back to the active label's start. */
+    function afterRow(at, count, start) {
+        return at < count ? at + 1 : start;
+    }
+
     /** Move the rotation's cursor the way the reference does at the end of one cast. */
     function advance(which, count, start) {
-        if (which === 'kill') skill.kill = skill.kill < count ? skill.kill + 1 : start;
-        else skill.attack = skill.attack < count ? skill.attack + 1 : start;
+        setCursor(which, afterRow(cursorOf(which), count, start));
+    }
+
+    /** A plain skill row: no label, Safe threshold, aura condition or Wait row. */
+    function isPlainSkill(entry) {
+        if (!entry) return false;
+        const type = Number(entry.Type) || 0;
+        if (type === 1 || type === 2) return false;
+        if (entry.waitCd) return false;
+        return !(entry.aura !== undefined && entry.aura !== null && String(entry.aura).trim());
+    }
+
+    /** The contiguous plain skills starting at `from`, in rotation order, wrapping once. */
+    function plainRun(from, list, count, start) {
+        const rows = [];
+        const seen = {};
+        let at = from;
+        for (let step = 0; step < list.length; step++) {
+            if (seen[at]) break;
+            seen[at] = true;
+            const row = list[at];
+            if (!isPlainSkill(row)) break;
+            rows.push({ at: at, index: row.Index });
+            at = afterRow(at, count, start);
+        }
+        return rows;
+    }
+
+    function reportCast(entry, cast) {
+        if (cast.ok) return;
+        reportOnce('skill:' + String(entry.Index) + ':' + cast.error,
+            'skill ' + entry.Index + ' could not be cast: ' + cast.error);
     }
 
     /**
@@ -1326,6 +1425,11 @@ function createEngine(deps) {
      * cursors: kill's survives across runs and only resets when the skill set changes, the label
      * row sends the cursor back to the set's start, and a row whose aura condition is not met is
      * skipped when it is not a wait-cd row.
+     *
+     * When WaitForSkill is off, a contiguous run of plain rows picks the first ready skill in
+     * one batched readiness read instead of blind-pressing the cursor's row; a readable run with
+     * nothing ready moves on without pressing (the game would refuse it). Wait and WaitForSkill
+     * rows keep the reference's own ordered cooldown wait.
      */
     async function rotateSkills(which, options) {
         const opts = options || {};
@@ -1342,13 +1446,37 @@ function createEngine(deps) {
         } else if (skill.attack > count || skill.attack < start) {
             skill.attack = start;
         }
-        const entry = list[which === 'kill' ? skill.kill : skill.attack];
+        let at = cursorOf(which);
+        let entry = list[at];
         if (!entry) return;
         if (Number(entry.Type) === 2) {
-            if (which === 'kill') skill.kill = start;
-            else skill.attack = start;
+            setCursor(which, start);
             return;
         }
+
+        if (!opts.waitForSkill && isPlainSkill(entry)) {
+            const run = plainRun(at, list, count, start);
+            const readiness = await readReadiness(run.map(function (row) { return row.index; }));
+            if (readiness) {
+                let found = -1;
+                for (let i = 0; i < readiness.length; i++) {
+                    if (isReady(readiness[i])) { found = i; break; }
+                }
+                if (found === -1) {
+                    advance(which, count, start);
+                    return;
+                }
+                if (found > 0) {
+                    at = run[found].at;
+                    entry = list[at];
+                }
+            }
+            const cast = await castEntry(entry);
+            reportCast(entry, cast);
+            setCursor(which, afterRow(at, count, start));
+            return;
+        }
+
         if (!(await hasAura(entry)) && !entry.waitCd) {
             advance(which, count, start);
             return;
@@ -1356,13 +1484,31 @@ function createEngine(deps) {
         if (opts.waitForSkill || entry.waitCd) {
             const ready = await read1('skillAvailable', String(entry.Index));
             if (ready.ok) await sleep(Math.max(0, Number(ready.value) || 0));
+            const cast = await executeSkill(entry);
+            reportCast(entry, cast);
+            if (entry.waitCd && !(await hasAura(entry))) await sleep(200);
+            advance(which, count, start);
+            return;
         }
-        const cast = await executeSkill(entry);
-        if (!cast.ok) {
-            reportOnce('skill:' + String(entry.Index) + ':' + cast.error,
-                'skill ' + entry.Index + ' could not be cast: ' + cast.error);
+        // A conditional (Safe/aura) row that is not on the wait path is checked before it is
+        // pressed too: a held-back threshold or a cooling skill is skipped like an unmet aura.
+        const safe = await safeAllows(entry);
+        if (!safe.ok) {
+            reportCast(entry, safe);
+            advance(which, count, start);
+            return;
         }
-        if (entry.waitCd && !(await hasAura(entry))) await sleep(200);
+        if (!safe.allowed) {
+            advance(which, count, start);
+            return;
+        }
+        const readiness = await readReadiness([entry.Index]);
+        if (readiness && !isReady(readiness[0])) {
+            advance(which, count, start);
+            return;
+        }
+        const cast = await castEntry(entry);
+        reportCast(entry, cast);
         advance(which, count, start);
     }
 
@@ -1529,8 +1675,9 @@ function createEngine(deps) {
             if (ready.ok) await sleep(Math.max(0, Number(ready.value) || 0));
         }
         if (!running) return 'the bot stopped';
-        const alive = await read('alive');
-        const signed = await read('signedIn');
+        const initial = await Promise.all([read('alive'), read('signedIn')]);
+        const alive = initial[0];
+        const signed = initial[1];
         if (!(alive.ok && alive.value === true) || !(signed.ok && signed.value === true)) {
             return 'there is no living, signed-in character to attack with';
         }
@@ -1576,9 +1723,14 @@ function createEngine(deps) {
                         countered = true;
                         break;
                     }
-                    const signedNow = await read('signedIn');
-                    const target = await read('hasTarget');
-                    const hp = await read('targetHealth');
+                    // Independent reads go out together: one bridge wait instead of three
+                    // serial round trips inside the rotation loop.
+                    const state = await Promise.all([
+                        read('signedIn'), read('hasTarget'), read('targetHealth')
+                    ]);
+                    const signedNow = state[0];
+                    const target = state[1];
+                    const hp = state[2];
                     if (!(signedNow.ok && signedNow.value === true)) break;
                     if (!(target.ok && target.value === true)) break;
                     if (!hp.ok || !(Number(hp.value) > 0)) break;
