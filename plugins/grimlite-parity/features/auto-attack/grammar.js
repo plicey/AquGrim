@@ -163,24 +163,37 @@
     var TIMED_SPAM = new RegExp('^spam\\s+' + SLOT_CAPTURE + '\\s+(\\d+)ms$', 'i');
     var COOLDOWN_SLOT = new RegExp('^' + SLOT_PATTERN + '$');
 
-    /** Split an If predicate on `&&` outside double quotes; a quoted name's `&&` stays in its clause. */
-    function splitConjunction(text) {
-        var parts = [];
+    /**
+     * Split text on unquoted separators. `separator(source, at, current)` answers the separator
+     * string at `at` or ''. Returns `[chunk, separator, chunk, ...]` with empty chunks included.
+     */
+    function splitOutsideQuotes(text, separator) {
+        var pieces = [];
         var current = '';
         var quoted = false;
         for (var i = 0; i < text.length; i++) {
             var character = text.charAt(i);
-            if (character === '"') quoted = !quoted;
-            if (!quoted && character === '&' && text.charAt(i + 1) === '&') {
-                parts.push(current);
+            if (character === '"') { quoted = !quoted; current += character; continue; }
+            var found = quoted ? '' : separator(text, i, current);
+            if (found) {
+                pieces.push(current);
+                pieces.push(found);
                 current = '';
-                i++;
+                i += found.length - 1;
                 continue;
             }
             current += character;
         }
-        parts.push(current);
-        return parts.map(function (part) { return part.trim(); });
+        pieces.push(current);
+        return pieces;
+    }
+
+    /** Split an If predicate on `&&` outside double quotes; a quoted name's `&&` stays in its clause. */
+    function splitConjunction(text) {
+        return splitOutsideQuotes(text, function (source, at) {
+            return source.charAt(at) === '&' && source.charAt(at + 1) === '&' ? '&&' : '';
+        }).filter(function (piece, index) { return index % 2 === 0; })
+            .map(function (part) { return part.trim(); });
     }
 
     /**
@@ -241,29 +254,38 @@
         return skills;
     }
 
-    /** Split on the syntax's separators without cutting through a quoted aura name. */
+    /**
+     * Split on the syntax's separators without cutting through a quoted aura name or an If
+     * predicate (an unquoted aura name may still contain parentheses).
+     */
     function splitParts(text) {
-        var parts = [];
-        var current = '';
-        var quoted = false;
-        function push() {
-            var trimmed = current.trim();
-            if (trimmed) parts.push(trimmed);
-            current = '';
-        }
-        for (var i = 0; i < text.length; i++) {
-            var character = text.charAt(i);
-            if (character === '"') { quoted = !quoted; current += character; continue; }
-            if (!quoted && '{}();,\r\n'.indexOf(character) !== -1) {
-                push();
-                if (character === '{' || character === '}' || character === '(' || character === ')') {
-                    parts.push(character);
-                }
-                continue;
+        var inIfHeader = false;
+        var pieces = splitOutsideQuotes(text, function (source, at, current) {
+            var character = source.charAt(at);
+            if (!inIfHeader && current.trim() === '' && /^if\s+/i.test(source.slice(at))) {
+                inIfHeader = true;
             }
-            current += character;
-        }
-        push();
+            if (character === '{') {
+                inIfHeader = false;
+                return character;
+            }
+            if (character === '}' || character === ';' || character === ',' ||
+                character === '\r' || character === '\n') {
+                inIfHeader = false;
+                return character;
+            }
+            if (!inIfHeader && (character === '(' || character === ')')) return character;
+            return '';
+        });
+        var parts = [];
+        pieces.forEach(function (piece, index) {
+            if (index % 2 === 1) {
+                if (piece === '{' || piece === '}' || piece === '(' || piece === ')') parts.push(piece);
+                return;
+            }
+            var trimmed = piece.trim();
+            if (trimmed) parts.push(trimmed);
+        });
         return parts;
     }
 

@@ -97,7 +97,6 @@ test('a bracket group checks all its skills first and casts them in order', asyn
     hasTarget: true,
     className: 'Shaman',
     useSkill: true,
-    skillAvailable: 0,
     skillsAvailable: function (slots) {
       return slots.map(function () { return 0; });
     }
@@ -117,13 +116,13 @@ test('a bracket group checks all its skills first and casts them in order', asyn
 
 test('a bracket group waits out the cooldown before pressing its next skill', async () => {
   let cooling = 500;
+  let firstCast = false;
   const fake = session({
     hasTarget: true,
     className: 'Shaman',
-    useSkill: true,
-    skillAvailable: function () { return cooling; },
+    useSkill: function (index) { if (index === '3') firstCast = true; return true; },
     skillsAvailable: function (slots) {
-      return slots.map(function () { return 0; });
+      return slots.map(function (slot) { return firstCast && slot === '2' ? cooling : 0; });
     }
   });
   const runner = runnerFor(fake);
@@ -145,7 +144,6 @@ test('a bracket group presses nothing when one of its skills is cooling', async 
     hasTarget: true,
     className: 'Shaman',
     useSkill: true,
-    skillAvailable: 0,
     skillsAvailable: function (slots) {
       return slots.map(function (slot) { return slot === '2' ? 5000 : 0; });
     }

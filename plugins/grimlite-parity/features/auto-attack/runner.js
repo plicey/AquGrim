@@ -353,6 +353,18 @@ function createRunner(deps) {
         return values ? values.map(readiness.readyValue) : null;
     }
 
+    /**
+     * One bracket-group step: read readiness for the remaining members (including the global
+     * cooldown a previous cast started) and cast the first when all are ready. Returns the
+     * remaining members, or null while a member is still cooling.
+     */
+    async function castGroup(members, version, checked) {
+        const ready = await runReady(members, version, checked);
+        if (ready && ready.indexOf(false) !== -1) return null;
+        await checked(cast(members[0].index, version));
+        return members.slice(1);
+    }
+
     async function attackTick(version) {
         async function checked(promise) {
             const value = await promise;
@@ -382,15 +394,10 @@ function createRunner(deps) {
             return;
         }
         // A started bracket group keeps casting its remaining skills in written order before the
-        // rotation resumes at the next position. The skill's own readiness (including the global
-        // cooldown the first cast just started) gates each press, but no other skill cuts in.
+        // rotation resumes at the next position; no other skill cuts in.
         if (pendingGroup) {
-            const next = pendingGroup[0];
-            const ready = await checked(read('skillAvailable', [next.index]));
-            if (!isReady(ready)) return;
-            pendingGroup.shift();
-            if (!pendingGroup.length) pendingGroup = null;
-            await checked(cast(next.index, version));
+            const remaining = await castGroup(pendingGroup, version, checked);
+            if (remaining) pendingGroup = remaining.length ? remaining : null;
             return;
         }
         // A single-skill conditional wins over the rotation and any hold.
@@ -458,15 +465,13 @@ function createRunner(deps) {
                 continue;
             }
             if (skill.type === 'group') {
-                const members = skill.skills;
-                // Check every skill first; one cooling member holds the whole group this pass.
-                const ready = await runReady(members, version, checked);
                 pendingWait = null;
                 autoStep = (autoStep + 1) % rotation.length;
-                if (ready && ready.indexOf(false) !== -1) return;
+                // Check every skill first; one cooling member holds the whole group this pass.
+                const remaining = await castGroup(skill.skills, version, checked);
+                if (remaining === null) return;
                 specialCombo = null;
-                if (members.length > 1) pendingGroup = members.slice(1);
-                await checked(cast(members[0].index, version));
+                pendingGroup = remaining.length ? remaining : null;
                 return;
             }
             if (skill.type === 'spam') {

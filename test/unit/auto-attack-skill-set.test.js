@@ -554,6 +554,10 @@ test('aura blocks parse for self and target and the builder generates them', () 
   ]);
   assert.deepStrictEqual(presets.parsePreset('if aura "Arcane Flux" >= 2 { 3 }')[0],
     { type: 'if', aura: 'Arcane Flux', op: '>=', value: 2, priority: true, skip: 2 });
+  assert.deepStrictEqual(presets.parsePreset('if aura Foo(1) >= 2 { 3 }'), [
+    { type: 'if', aura: 'Foo(1)', op: '>=', value: 2, priority: true, skip: 2 },
+    { index: '3', safe: false, wait: false }
+  ]);
   assert.deepStrictEqual(presets.parsePreset('if target aura "Chi"<=0 { 1 }')[0],
     { type: 'if', aura: 'Chi', target: true, op: '<=', value: 0, priority: true, skip: 2 });
   assert.strictEqual(presets.parsePreset('if aura "X">=1 {3;4}')[0].priority, undefined,
