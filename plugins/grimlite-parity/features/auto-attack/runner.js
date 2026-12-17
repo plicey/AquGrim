@@ -104,6 +104,7 @@ function createRunner(deps) {
     let generation = 0;
     const cancelled = {};
     let pendingWait = null;
+    let pendingGroup = null;
     let specialCombo = null;
     let specialPauseUntil = 0;
     let cooldownStep = 0;
@@ -380,6 +381,18 @@ function createRunner(deps) {
             autoAttackError = stopped.error;
             return;
         }
+        // A started bracket group keeps casting its remaining skills in written order before the
+        // rotation resumes at the next position. The skill's own readiness (including the global
+        // cooldown the first cast just started) gates each press, but no other skill cuts in.
+        if (pendingGroup) {
+            const next = pendingGroup[0];
+            const ready = await checked(read('skillAvailable', [next.index]));
+            if (!isReady(ready)) return;
+            pendingGroup.shift();
+            if (!pendingGroup.length) pendingGroup = null;
+            await checked(cast(next.index, version));
+            return;
+        }
         // A single-skill conditional wins over the rotation and any hold.
         if (await priorityConditional(version, checked)) return;
         const cooldowns = rotation.filter(function (row) { return row.type === 'cooldown'; });
@@ -443,6 +456,18 @@ function createRunner(deps) {
             if (skill.type === 'cooldown') {
                 autoStep = (autoStep + 1) % rotation.length;
                 continue;
+            }
+            if (skill.type === 'group') {
+                const members = skill.skills;
+                // Check every skill first; one cooling member holds the whole group this pass.
+                const ready = await runReady(members, version, checked);
+                pendingWait = null;
+                autoStep = (autoStep + 1) % rotation.length;
+                if (ready && ready.indexOf(false) !== -1) return;
+                specialCombo = null;
+                if (members.length > 1) pendingGroup = members.slice(1);
+                await checked(cast(members[0].index, version));
+                return;
             }
             if (skill.type === 'spam') {
                 if (!pendingWait) pendingWait = { until: now() + skill.ms };
@@ -553,6 +578,7 @@ function createRunner(deps) {
         specialCombo = null;
         specialPauseUntil = 0;
         pendingWait = null;
+        pendingGroup = null;
         cooldownStep = 0;
         cooldownTurn = true;
         return rotation.map(function (skill) { return Object.assign({}, skill); });

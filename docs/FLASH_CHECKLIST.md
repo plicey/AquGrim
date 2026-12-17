@@ -1269,6 +1269,9 @@ What needs a real client: everything below.
 - [ ] On a plain rotation (`1;2;4`), a ready later skill is pressed ahead of an earlier one that
       is still cooling down; a run with nothing ready makes no press at all (the game would
       refuse it), which is the one deliberate difference from the reference's blind round-robin
+- [ ] A bracket group (`1;(3;4);2`) checks every skill in the group first and casts them in
+      written order only when all are ready, waiting out the global cooldown between casts; if
+      one is cooling down, nothing in the group is pressed and the rotation moves on
 - [ ] Aura If blocks keep working from the packet tap: gaining a stack enables the cast on the
       next page tick, and an aura that expires between frames reads 0 without a frame
 - [ ] Reloading the game page (F5) leaves the strip's Auto Attack unchecked and the loop stopped,
