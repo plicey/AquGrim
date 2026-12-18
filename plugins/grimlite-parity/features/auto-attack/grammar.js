@@ -6,7 +6,9 @@
 //
 // Skills are separated by ';' (the reference's form) or ',' (common in hand-written configs).
 // One safe condition may follow a skill: `3:SH>60` or `2:SM<30`. `wait` makes every normal skill
-// wait out its own cooldown. Blocks: `if SH<50 { 2;3 }`, aura stacks:
+// wait out its own cooldown. Bracket groups: `(3;4)` is one rotation position whose skills are
+// all checked first and then cast in the written order only when every skill is ready.
+// Blocks: `if SH<50 { 2;3 }`, aura stacks:
 // `if aura "Arcane Flux">=2 { 3;4 }`, `if target aura "Chi"=0 { 1 }`, and conjunctions:
 // `if aura "A"=0 && aura "B"=0 { 1 }` (every condition must hold), optional casts:
 // `cooldown { 4 }`. Aura names are matched case-insensitively by the game's own aura cache;
@@ -161,24 +163,37 @@
     var TIMED_SPAM = new RegExp('^spam\\s+' + SLOT_CAPTURE + '\\s+(\\d+)ms$', 'i');
     var COOLDOWN_SLOT = new RegExp('^' + SLOT_PATTERN + '$');
 
-    /** Split an If predicate on `&&` outside double quotes; a quoted name's `&&` stays in its clause. */
-    function splitConjunction(text) {
-        var parts = [];
+    /**
+     * Split text on unquoted separators. `separator(source, at, current)` answers the separator
+     * string at `at` or ''. Returns `[chunk, separator, chunk, ...]` with empty chunks included.
+     */
+    function splitOutsideQuotes(text, separator) {
+        var pieces = [];
         var current = '';
         var quoted = false;
         for (var i = 0; i < text.length; i++) {
             var character = text.charAt(i);
-            if (character === '"') quoted = !quoted;
-            if (!quoted && character === '&' && text.charAt(i + 1) === '&') {
-                parts.push(current);
+            if (character === '"') { quoted = !quoted; current += character; continue; }
+            var found = quoted ? '' : separator(text, i, current);
+            if (found) {
+                pieces.push(current);
+                pieces.push(found);
                 current = '';
-                i++;
+                i += found.length - 1;
                 continue;
             }
             current += character;
         }
-        parts.push(current);
-        return parts.map(function (part) { return part.trim(); });
+        pieces.push(current);
+        return pieces;
+    }
+
+    /** Split an If predicate on `&&` outside double quotes; a quoted name's `&&` stays in its clause. */
+    function splitConjunction(text) {
+        return splitOutsideQuotes(text, function (source, at) {
+            return source.charAt(at) === '&' && source.charAt(at + 1) === '&' ? '&&' : '';
+        }).filter(function (piece, index) { return index % 2 === 0; })
+            .map(function (part) { return part.trim(); });
     }
 
     /**
@@ -239,17 +254,73 @@
         return skills;
     }
 
+    /**
+     * Split on the syntax's separators without cutting through a quoted aura name or an If
+     * predicate (an unquoted aura name may still contain parentheses).
+     */
+    function splitParts(text) {
+        var inIfHeader = false;
+        var pieces = splitOutsideQuotes(text, function (source, at, current) {
+            var character = source.charAt(at);
+            if (!inIfHeader && current.trim() === '' && /^if\s+/i.test(source.slice(at))) {
+                inIfHeader = true;
+            }
+            if (character === '{') {
+                inIfHeader = false;
+                return character;
+            }
+            if (character === '}' || character === ';' || character === ',' ||
+                character === '\r' || character === '\n') {
+                inIfHeader = false;
+                return character;
+            }
+            if (!inIfHeader && (character === '(' || character === ')')) return character;
+            return '';
+        });
+        var parts = [];
+        pieces.forEach(function (piece, index) {
+            if (index % 2 === 1) {
+                if (piece === '{' || piece === '}' || piece === '(' || piece === ')') parts.push(piece);
+                return;
+            }
+            var trimmed = piece.trim();
+            if (trimmed) parts.push(trimmed);
+        });
+        return parts;
+    }
+
     /** Blocks are deliberately non-nested; legacy rotations keep their original parser. */
     function parse(value) {
         var text = String(value === null || value === undefined ? '' : value);
-        if (!/[{}]|\b(if|else|cooldown|ready|await|spam)\b|\bwait\s+[^;,\s]/i.test(text)) return parseLegacy(text);
+        if (!/[{}()]|\b(if|else|cooldown|ready|await|spam)\b|\bwait\s+[^;,\s]/i.test(text)) return parseLegacy(text);
         var rows = [];
-        var parts = text.split(/([{};,\r\n])/).map(function (part) { return part.trim(); })
-            .filter(function (part) { return part && !/^[;,]$/.test(part); });
+        var parts = splitParts(text);
         var blockRow = null;
+        var group = null;
         var globalWait = false;
         for (var i = 0; i < parts.length; i++) {
             var token = parts[i];
+            if (group) {
+                if (token === ')') {
+                    if (!group.length) throw new Error('Empty bracket group.');
+                    rows.push({ type: 'group', skills: group });
+                    group = null;
+                } else if (token === '(') {
+                    throw new Error('Brackets cannot be nested.');
+                } else {
+                    if (!COOLDOWN_SLOT.test(token)) {
+                        throw new Error('Bracket groups contain only skills ' + SLOT_RANGE + '.');
+                    }
+                    group.push({ index: token });
+                }
+                continue;
+            }
+            if (token === '(') {
+                if (blockRow && !blockRow.row) throw new Error('Cooldown blocks contain only skills ' + SLOT_RANGE + '.');
+                group = [];
+                continue;
+            }
+            if (token === ')') throw new Error('Unexpected closing bracket.');
             if (token === '}') {
                 if (!blockRow || rows.length === blockRow.start) throw new Error('Unexpected or empty block.');
                 if (blockRow.row) {
@@ -324,6 +395,7 @@
                 rows.push(skill);
             }
         }
+        if (group) throw new Error('Missing closing bracket.');
         if (blockRow) throw new Error('Missing closing brace.');
         if (globalWait) rows.forEach(function (row) { if (!row.type && !row.safe) row.wait = true; });
         return rows;
