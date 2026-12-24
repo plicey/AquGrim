@@ -35,6 +35,7 @@ const path     = require('path')
 const fs       = require('fs');
 
 const flash         = require('./res/flash.js');
+const permissionPolicy = require('./res/permission-policy.js');
 const keyb          = require('./res/keybindings.js');
 // The game window's chrome strip IPC (ticket #45): the platform's own wrapper page asks for the
 // strip it must draw and reports the controls the user pressed. Bare, like this module: it
@@ -157,6 +158,8 @@ function activatePlugins() {
 flash.appendPerformanceSwitches(app);
 
 async function createWindow () {
+    session.defaultSession.setPermissionRequestHandler(permissionPolicy.createPermissionRequestHandler());
+
     // Keybindings now in keybindings.js
     const finalkeyb = keyb.addKeybinding();
 

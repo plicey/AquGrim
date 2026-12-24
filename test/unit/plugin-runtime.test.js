@@ -309,7 +309,6 @@ test('instances.js and const.js ask the active plugin about games and know no ga
   const fs = require('fs');
   const instancesSrc = fs.readFileSync(path.join(__dirname, '../../res/instances.js'), 'utf8');
   const constSrc = fs.readFileSync(path.join(__dirname, '../../res/const.js'), 'utf8');
-  const mainSrc = fs.readFileSync(path.join(__dirname, '../../main.js'), 'utf8');
 
   assert.ok(instancesSrc.indexOf("require('./platform').pluginRuntime") !== -1);
   assert.ok(instancesSrc.indexOf('runtime.findGameEntry(url)') !== -1);
@@ -321,6 +320,16 @@ test('instances.js and const.js ask the active plugin about games and know no ga
   assert.strictEqual(instancesSrc.indexOf('constant.mainPath'), -1);
   assert.strictEqual(constSrc.indexOf('aqwUrls'), -1);
   assert.strictEqual(constSrc.indexOf('plugins/adventure-quest-worlds'), -1);
+});
+
+test('renderer permission requests are denied by default', () => {
+  const policy = require('../../res/permission-policy.js');
+  const handler = policy.createPermissionRequestHandler();
+  const answers = [];
+  ['media', 'display-capture', 'notifications', 'geolocation'].forEach(function (permission) {
+    handler({}, permission, function (allowed) { answers.push(allowed); });
+  });
+  assert.deepStrictEqual(answers, [false, false, false, false]);
 });
 
 test('plugin-runtime isGameUrl drives eligibility for adopted primary and launches', () => {
