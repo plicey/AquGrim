@@ -1603,6 +1603,21 @@ function createEngine(deps) {
         return undefined;
     }
 
+    /**
+     * CmdKillFor.cs's own last line, `if (Player.HasTarget) Player.CancelTarget();`, shared by
+     * every command that drops a live target. A monster that respawns in the same cell can leave
+     * the character auto-attacking after the item is already held. `targeted` says whether one
+     * was there; an unreadable state or refused cancel is a reason, never treated as no target.
+     */
+    async function dropTarget() {
+        const target = await read('hasTarget');
+        if (!target.ok) return { ok: false, error: 'could not read whether a target is up: ' + target.error };
+        if (target.value !== true) return { ok: true, targeted: false };
+        const cancelled = await read('cancelTargets');
+        if (!cancelled.ok) return { ok: false, error: 'could not drop the target: ' + cancelled.error };
+        return { ok: true, targeted: true };
+    }
+
     /** CmdKill's KillPriority: the first name on the list that is in the cell wins. */
     async function killPriority(list) {
         const wanted = String(list || '').split(',').map(function (part) { return part.trim(); })
@@ -1653,7 +1668,8 @@ function createEngine(deps) {
     async function killOnce(options) {
         const opts = options || {};
         if (config && config.SkipAttack) {
-            if ((await read('hasTarget')).value === true) await read('cancelTargets');
+            const dropped = await dropTarget();
+            if (!dropped.ok) return dropped.error;
             return 'SkipAttack is on: the target was dropped instead of attacked';
         }
 
@@ -1743,9 +1759,9 @@ function createEngine(deps) {
                 const target = await read('hasTarget');
                 return !(target.ok && target.value === true);
             }, { timeout: 40 });
-            const still = await read('hasTarget');
-            if (still.ok && still.value === true) {
-                await read('cancelTargets');
+            const dropped = await dropTarget();
+            if (!dropped.ok) return dropped.error;
+            if (dropped.targeted) {
                 return 'the target did not die, so it was dropped for the next command';
             }
             return undefined;
@@ -1988,7 +2004,8 @@ function createEngine(deps) {
             // CmdAttack.cs. SkipAttack short-circuits into a cancel; otherwise the attack is sent
             // while running/alive/signed in, and a "*" only fires when nothing is targeted yet.
             if (config && config.SkipAttack) {
-                if ((await read('hasTarget')).value === true) await read('cancelTargets');
+                const dropped = await dropTarget();
+                if (!dropped.ok) return dropped.error;
                 return 'SkipAttack is on: the target was dropped instead of attacked';
             }
             const alive = await read('alive');
@@ -2088,7 +2105,8 @@ function createEngine(deps) {
             // leaves; then the optional cooldown wait; then the cast, forced for a Chrono Shadow.
             const monster = varOf(command.Monster === undefined ? '*' : command.Monster);
             if (config && config.SkipAttack) {
-                if ((await read('hasTarget')).value === true) await read('cancelTargets');
+                const dropped = await dropTarget();
+                if (!dropped.ok) return dropped.error;
                 const index = String(resolve(command.Index));
                 // `if (Skill.isBuff(Index)) Player.ForceUseSkill(Index);` - only a buff can be
                 // cast without a target in this branch.
@@ -2367,16 +2385,30 @@ function createEngine(deps) {
             const quantities = varOf(command.Quantity);
             const start = await collected(names, quantities, itemType);
             if (!start.ok) return 'could not read the inventory: ' + start.error;
-            if (start.value) return undefined;
-            for (let round = 0; round < HUNT_SAFETY_ROUNDS && running; round++) {
-                const reason = await killOnce(killOptions);
-                if (reason) return reason;
-                await sleep(delayAfter);
-                const now = await collected(names, quantities, itemType);
-                if (!now.ok) return 'could not read the inventory: ' + now.error;
-                if (now.value) return undefined;
+            let done = start.value;
+            if (!done) {
+                for (let round = 0; round < HUNT_SAFETY_ROUNDS && running; round++) {
+                    const reason = await killOnce(killOptions);
+                    if (reason) return reason;
+                    await sleep(delayAfter);
+                    const now = await collected(names, quantities, itemType);
+                    if (!now.ok) return 'could not read the inventory: ' + now.error;
+                    if (now.value) {
+                        done = true;
+                        break;
+                    }
+                }
+                if (!done) {
+                    return 'stopped after ' + HUNT_SAFETY_ROUNDS + ' kill(s) without ' +
+                        names + ' ' + quantities + 'x';
+                }
             }
-            return 'stopped after ' + HUNT_SAFETY_ROUNDS + ' kill(s) without ' + names + ' ' + quantities + 'x';
+            // The reference's own closing pair for both inventory branches: drop the target the
+            // fight left behind, then give the game its 500 ms before the next command.
+            const dropped = await dropTarget();
+            if (!dropped.ok) return dropped.error;
+            await sleep(500);
+            return undefined;
         },
 
         CmdShortHunt: async function (ctx, command) {
