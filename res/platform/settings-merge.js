@@ -1,11 +1,9 @@
 // aquagrim.json read/save compatibility. Top-level values are canonical; the old nested
-// plugins["grimlite-parity"] block is read only as a fallback for client keys absent at top
+// plugins[<legacyClientId>] block is read only as a fallback for client keys absent at top
 // level. Platform keys always come from top level/defaults, and saves write flat top-level
 // keys only while preserving the existing plugins block untouched.
 const fs = require('fs');
 const { PLATFORM_RESERVED_KEYBIND_IDS } = require('./keybind-dispatcher.js');
-
-const LEGACY_CLIENT_ID = 'grimlite-parity';
 
 const LEGACY_PLUGIN_FLAG_KEYS = {
     activePluginId: true,
@@ -67,7 +65,7 @@ function isPlainObject(value) {
 }
 
 /**
- * Merge defaults, top-level settings and the legacy plugins["grimlite-parity"] fallback.
+ * Merge defaults, top-level settings and the legacy nested client plugin slice fallback.
  * Order: platformDefaults -> clientDefaults -> top-level file -> legacy nested slice only for
  * client keys absent at top level. Platform keys in the nested slice are always ignored.
  */
@@ -79,7 +77,8 @@ function mergeLoadedSettings(opts) {
     const plugins = isPlainObject(opts.plugins)
         ? opts.plugins
         : (isPlainObject(topLevel.plugins) ? topLevel.plugins : {});
-    const legacySlice = isPlainObject(plugins[LEGACY_CLIENT_ID]) ? plugins[LEGACY_CLIENT_ID] : {};
+    const legacyId = typeof opts.legacyClientId === 'string' ? opts.legacyClientId : null;
+    const legacySlice = legacyId && isPlainObject(plugins[legacyId]) ? plugins[legacyId] : {};
     const ignored = ignoredMap(opts.ignoredKeys);
 
     const merged = {};
@@ -132,7 +131,6 @@ function readSettingsObject(candidates) {
 }
 
 module.exports = {
-    LEGACY_CLIENT_ID: LEGACY_CLIENT_ID,
     PLATFORM_OPTION_KEYS: PLATFORM_OPTION_KEYS,
     isPlatformKey: isPlatformKey,
     isRemovedSettingKey: isRemovedSettingKey,

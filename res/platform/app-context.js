@@ -21,7 +21,6 @@ function createAppContext(options) {
         gameChrome: null,
         gamePage: null,
         gameOrigin: null,
-        sessionRules: [],
         packetSteering: [],
         featureWindows: [],
         keybindDefaults: {},
@@ -201,19 +200,6 @@ function createAppContext(options) {
                 }
                 assertUniqueIds(state.featureWindows, winDef, 'feature window');
                 state.featureWindows.push(winDef);
-            });
-        },
-
-        registerSessionRules: function (rules) {
-            if (!Array.isArray(rules)) {
-                throw new Error('registerSessionRules expects an array');
-            }
-            rules.forEach(function (rule) {
-                if (!rule || typeof rule.id !== 'string') {
-                    throw new Error('session rule requires id');
-                }
-                assertUniqueIds(state.sessionRules, rule, 'session rule');
-                state.sessionRules.push(rule);
             });
         },
 

@@ -4,6 +4,7 @@ const clientIgnoredKeys = require('../../src/client/legacy-settings.js');
 
 test('mergeLoadedSettings: top-level wins and legacy nested slice is fallback only', () => {
   const merged = merge.mergeLoadedSettings({
+    legacyClientId: 'grimlite-parity',
     activePluginId: 'adventure-quest-worlds',
     platformDefaults: {
       settings: 'Alt+9',
@@ -52,6 +53,7 @@ test('mergeLoadedSettings: top-level wins and legacy nested slice is fallback on
 
 test('mergeLoadedSettings falls back to nested client keys when absent at top level', () => {
   const merged = merge.mergeLoadedSettings({
+    legacyClientId: 'grimlite-parity',
     platformDefaults: { fullscreen: 'F11', appLanguage: 'system' },
     clientDefaults: { grimliteMaidStopAttack: 'Alt+Shift+X' },
     topLevel: { plugins: { 'grimlite-parity': { grimliteMaidStopAttack: 'Alt+Shift+Y' } } }
@@ -95,6 +97,7 @@ test('legacy plugin flags, AQW keys and old keybind ids are ignored on read', ()
     }
   };
   const merged = merge.mergeLoadedSettings({
+    legacyClientId: 'grimlite-parity',
     platformDefaults: { fullscreen: 'F11' },
     clientDefaults: { grimliteMaidUnfollow: 'Alt+Shift+U' },
     topLevel: existing,

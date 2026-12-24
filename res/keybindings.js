@@ -74,6 +74,7 @@ function customKeybinds() {
     }
 
     finalKeybinds = platform.settingsMerge.mergeLoadedSettings({
+        legacyClientId: platform.runtime.getClientId(),
         platformDefaults: platformDefaults,
         clientDefaults: clientDefaults,
         topLevel: topLevel,

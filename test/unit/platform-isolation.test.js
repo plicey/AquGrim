@@ -33,6 +33,7 @@ const GAME_SPECIFIC = new RegExp(
 
 // The legacy custom-SWF filename is a data-compatibility constant, not game logic.
 const LEGACY_COMPATIBILITY = /aqlite_old\.swf/g;
+const CLIENT_IDENTITY = /grimlite-parity/i;
 
 function shellFiles(rootDir) {
   const base = rootDir || root;
@@ -66,6 +67,20 @@ function scanGameNames(entries) {
       .split(/\r?\n/)
       .forEach(function (line, i) {
         if (GAME_SPECIFIC.test(line.replace(LEGACY_COMPATIBILITY, ''))) {
+          offenders.push((entry.file || 'synthetic') + ':' + (i + 1) + ': ' + line.trim().slice(0, 100));
+        }
+      });
+  });
+  return offenders;
+}
+
+function scanClientIdentities(entries) {
+  const offenders = [];
+  entries.forEach(function (entry) {
+    String(entry.source || '')
+      .split(/\r?\n/)
+      .forEach(function (line, i) {
+        if (CLIENT_IDENTITY.test(line)) {
           offenders.push((entry.file || 'synthetic') + ':' + (i + 1) + ': ' + line.trim().slice(0, 100));
         }
       });
@@ -156,6 +171,19 @@ test('the generic shell scanner still catches injected game names, with the lega
   );
 });
 
+test('the generic shell names no client identity', () => {
+  const entries = shellFiles(root).map(function (file) {
+    return { file: path.relative(root, file), source: fs.readFileSync(file, 'utf8') };
+  });
+  const offenders = scanClientIdentities(entries);
+  assert.deepStrictEqual(offenders, [], 'client identity leaked into the shell:\n' + offenders.join('\n'));
+  assert.deepStrictEqual(
+    scanClientIdentities([{ file: 'injected.js', source: "const id = 'grimlite-parity';\n" }]),
+    ["injected.js:1: const id = 'grimlite-parity';"],
+    'an injected client identity must be caught'
+  );
+});
+
 test('only src/app/index.js imports the client module among production code', () => {
   const violations = scanDirectClientImports(root);
   assert.deepStrictEqual(
@@ -206,6 +234,7 @@ module.exports = {
   GAME_SPECIFIC: GAME_SPECIFIC,
   shellFiles: shellFiles,
   scanGameNames: scanGameNames,
+  scanClientIdentities: scanClientIdentities,
   productionJsFiles: productionJsFiles,
   findDirectClientImports: findDirectClientImports,
   scanDirectClientImports: scanDirectClientImports

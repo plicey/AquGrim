@@ -17,6 +17,7 @@ let gameOriginProxy = null;
 let gameOriginBaseUrl = '';
 let ignoredSettingKeys = [];
 let customUrlProvider = null;
+let clientId = '';
 
 function clear() {
     appState = null;
@@ -24,6 +25,16 @@ function clear() {
     gameOriginBaseUrl = '';
     ignoredSettingKeys = [];
     customUrlProvider = null;
+    clientId = '';
+}
+
+function setClientId(id) {
+    clientId = typeof id === 'string' ? id : '';
+    return clientId;
+}
+
+function getClientId() {
+    return clientId;
 }
 
 function setIgnoredSettingKeys(keys) {
@@ -394,6 +405,8 @@ function getGameWindow() {
 module.exports = {
     clear: clear,
     setDependencies: setDependencies,
+    setClientId: setClientId,
+    getClientId: getClientId,
     setIgnoredSettingKeys: setIgnoredSettingKeys,
     getIgnoredSettingKeys: getIgnoredSettingKeys,
     setState: setState,

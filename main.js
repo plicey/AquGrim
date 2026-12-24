@@ -42,7 +42,6 @@ const packetLayer = require('./res/platform/packet-layer.js');
 
 const bootSettings = platform.settingsMerge.readSettingsObject([constant.appdataJsonPath]);
 
-let activeBoot = null;
 let packetLayerState = null;
 // One tap per app session: the relay hands it every frame it carries, and the client
 // subscribes to it (res/platform/packet-tap.js). The listener is the platform's.
@@ -77,7 +76,6 @@ function activateApp() {
         log: function (msg) { console.log('[AquGrim] ' + msg); },
         deps: platform.runtime.createWindowDeps()
     }).then(function (booted) {
-        activeBoot = booted;
         const state = booted.context.getState();
         if (state.locales) {
             locale.mergeClientLocales(state.locales);
@@ -182,7 +180,6 @@ async function applySessionRules() {
     }
 
     const appState = platform.runtime.getState() || {};
-    const clientRules = appState.sessionRules || [];
 
     // Packet steering (res/platform/packet-layer.js): the client declares where it takes its
     // server list, and the layer returns rules plus the loopback body service those rules route to.
@@ -216,7 +213,7 @@ async function applySessionRules() {
 
     platform.applySessionRules(
         session.defaultSession,
-        platform.createPlatformSessionRules().concat(clientRules).concat(packetRules),
+        platform.createPlatformSessionRules().concat(packetRules),
         {
             defaultUserAgent: session.defaultSession.getUserAgent(),
             settings: { swfLog: constant.isSwfLogEnabled },
@@ -265,7 +262,6 @@ app.on('will-quit', () => {
   keyb.unregisterGlobalShortcuts();
   // No-op if a Ruffle-mode window never started it.
   socketProxy.stop();
-  if (activeBoot) activeBoot = null;
 })
 app.on('quit', instanceSession.cleanup)
 app.on('window-all-closed', () => {

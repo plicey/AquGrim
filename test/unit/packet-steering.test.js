@@ -382,10 +382,8 @@ test('the boot path merges steering into its single session-rule registration', 
     'boot never registers a webRequest listener itself'
   );
   assert.ok(
-    /platform\.createPlatformSessionRules\(\)[\s\S]{0,120}concat\(clientRules\)[\s\S]{0,120}concat\(packetRules\)/.test(
-      main
-    ),
-    'platform + client + steering rules share the one listener'
+    /platform\.createPlatformSessionRules\(\)[\s\S]{0,120}concat\(packetRules\)/.test(main),
+    'platform + steering rules share the one listener'
   );
   assert.ok(/\.packetSteering \|\| \[\]/.test(main), 'the boot path reads the client declarations');
   assert.ok(/await applySessionRules\(\)/.test(main), 'steering may bind a listener, so the window waits for it');
