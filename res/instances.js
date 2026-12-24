@@ -165,7 +165,7 @@ function applyWindowMenu(win, originalPath) {
         !!entry && !entry.standalone && (entry === primary || _looksLikeSwfUrl(originalPath));
     var menuTemplate = showGameMenu
         ? windowsMenu.getGameMenu(keybinds.keybinds || {})
-        : windowsMenu.getMenu(keybinds.keybinds || {}, takeSS, false);
+        : windowsMenu.getMenu(keybinds.keybinds || {}, false);
     if (menuTemplate && menuTemplate.length) {
         win.setMenu(Menu.buildFromTemplate(menuTemplate));
         win.setMenuBarVisibility(true);
@@ -342,15 +342,6 @@ function takeSS(focusedWin, ret = null, destroyWindow = false){
         });
 }
 
-function getSavedTitle(targetWin) {
-    if (!targetWin) return '';
-    if (winNames[targetWin.id]) return winNames[targetWin.id];
-    const title = targetWin.getTitle();
-    const bang = title.indexOf('!');
-    if (bang !== -1) return title.slice(bang + 1).trim();
-    return title;
-}
-
 function _notifyWindow(targetWin, notif, resetAfter = true){
     if (!targetWin || notif == null || notif === undefined) return;
 
@@ -409,7 +400,6 @@ exports.executeOnFocused    = executeOnFocused;
 exports.takeSS              = takeSS;
 exports.notifyWin           = _notifyWindow;
 exports.executeJavaScriptSafely = _executeJavaScriptSafely;
-exports.getSavedTitle       = getSavedTitle;
 exports.mkdir               = _mkdir;
 exports.setNavigationHooks  = function (hooks) { navigationHooks = hooks || null; };
 exports.getNavigationHooks  = function () { return navigationHooks; };

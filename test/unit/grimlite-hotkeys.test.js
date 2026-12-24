@@ -237,10 +237,10 @@ test('the actions this port can already do reach the game or the window they nam
 });
 
 test('a key the app or the game plugin already uses is refused, not taken', () => {
-  const run = createHotkeys({ takenKeys: [{ key: 'F2', owner: 'the app (Screenshot)' }] });
-  const refused = run.feature.bind('F2', 1);
+  const run = createHotkeys({ takenKeys: [{ key: 'F11', owner: 'the app (Fullscreen)' }] });
+  const refused = run.feature.bind('F11', 1);
   assert.strictEqual(refused.ok, false);
-  assert.ok(/Screenshot/.test(refused.error), refused.error);
+  assert.ok(/Fullscreen/.test(refused.error), refused.error);
   assert.deepStrictEqual(run.feature.list(), []);
   assert.deepStrictEqual(run.local.keys(), []);
 

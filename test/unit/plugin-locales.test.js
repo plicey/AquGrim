@@ -21,9 +21,9 @@ test('AQW plugin locale catalogs export feature message namespaces', () => {
 test('platform locale catalogs keep chrome and omit moved AQW feature namespaces', () => {
   ['en-US', 'pt-BR'].forEach((code) => {
     const platform = require(path.join(__dirname, '../../res/po', code + '.js'));
-    assert.ok(platform.titleMessages && platform.titleMessages.recording);
+    assert.ok(platform.titleMessages && platform.titleMessages.doneSavedAs);
     assert.ok(platform.dialogMessages && platform.dialogMessages.aboutTitle);
-    assert.ok(platform.settingsMessages && platform.settingsMessages.optionLabels.recordingFormat);
+    assert.ok(platform.settingsMessages && platform.settingsMessages.optionLabels.gameQuality);
     assert.ok(platform.settingsMessages.optionLabels.renderMode);
     assert.ok(platform.settingsMessages.labels.settings);
     assert.strictEqual(platform.remindersMessages, undefined);
@@ -44,8 +44,6 @@ test('mergePluginLocales applies plugin keys without clobbering platformMessages
     settings: 'Alt+9',
     about: 'Alt+F1',
     fullscreen: 'F11',
-    sshot: 'F2',
-    record: 'Ctrl+J',
     reload: 'F5',
     reloadCache: 'Ctrl+F5',
     wiki: 'Alt+W',
@@ -63,7 +61,7 @@ test('mergePluginLocales applies plugin keys without clobbering platformMessages
   });
 
   assert.ok(locale.strings.remindersMessages.title.indexOf('Reminders') !== -1);
-  assert.ok(locale.strings.settingsMessages.optionLabels.recordingFormat);
+  assert.ok(locale.strings.settingsMessages.optionLabels.gameQuality);
   assert.ok(locale.strings.settingsMessages.labels.wiki);
   assert.ok(locale.strings.settingsMessages.labels.settings);
   assert.ok(locale.strings.menuMessages.menuSettings);

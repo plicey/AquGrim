@@ -400,8 +400,7 @@
       if (view) view.values = Object.assign({}, view.values, selected);
       current = view;
       statusReason = (view && view.error) || '';
-      // The strip is hidden and the surface keeps the whole page: that is the no-chrome mode the
-      // screenshot and recording paths size their capture from.
+      // The strip is hidden and the surface keeps the whole page.
       strip.style.display = view && view.enabled ? 'flex' : 'none';
       strip.style.height = view && view.enabled ? (view.height + 'px') : '0';
       if (view && view.renderScale !== undefined) applyRenderScale(view.renderScale);

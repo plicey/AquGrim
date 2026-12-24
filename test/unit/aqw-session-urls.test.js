@@ -6,7 +6,7 @@ const { applySessionRules } = require('../../res/platform/session-rules.js');
 
 test('the loader is recognised on whichever origin serves it', () => {
   // In local-origin mode the same loader arrives as http://127.0.0.1:<port>/game/... .
-  // Window classification, the Ruffle path and the capture permission all key off this.
+  // Window classification and the Ruffle path key off this.
   assert.strictEqual(urls.isLoaderUrl('http://127.0.0.1:40000/game/gamefiles/Loader4.swf?ver=b'), true);
   assert.strictEqual(urls.isLoaderUrl('http://127.0.0.1:40000/game/gamefiles/Loader_Spider.swf?ver=1'), true);
   assert.strictEqual(urls.isLoaderUrl('https://game.aq.com/game/gamefiles/Loader4.swf?ver=b'), true);

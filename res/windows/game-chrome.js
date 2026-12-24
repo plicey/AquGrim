@@ -160,8 +160,7 @@ function createGameChrome(deps) {
 
     /**
      * Show or hide the strip and move the window to match, keeping the game surface's own size:
-     * off is the plain content size this app's screenshot and recording paths assume, on is the
-     * size the window had while the strip was last up.
+     * off is the plain content size, on is the size the window had while the strip was last up.
      * @returns {{enabled: boolean, height: number}}
      */
     function setEnabled(win, enabled) {

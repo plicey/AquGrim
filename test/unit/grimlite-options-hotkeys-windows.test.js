@@ -115,9 +115,9 @@ test('the Options and Hotkeys windows are registered in the app\'s own window co
   });
 });
 
-// The reference has a top-level Options menu and keeps Hotkeys under Tools. The platform already
-// has a Tools menu, so Hotkeys stays under this plugin's Grimlite menu. Both must open a registered
-// window; the window ids are deliberately not listed here.
+// The reference has a top-level Options menu and keeps Hotkeys under Tools. This port keeps
+// Options as its own menu and Hotkeys under its Client menu. Both must open a registered window;
+// the window ids are deliberately not listed here.
 test('the menus open the Options and Hotkeys windows, and only registered ones', async () => {
   const opened = [];
   const activated = await activateParity({
@@ -217,8 +217,8 @@ test('the plugin contributes no default accelerators and takes nothing from the 
   const activated = await activateParity();
   const defaults = activated.host._getState().keybindDefaults;
   const platformKeys = platformKeybindValues();
-  assert.ok(platformKeys.indexOf('F2') !== -1, 'the app\'s own keys must be found: ' + platformKeys.join(', '));
-  assert.ok(platformKeys.indexOf('Ctrl+J') !== -1, 'the app\'s own keys must be found');
+  assert.ok(platformKeys.indexOf('F11') !== -1, 'the app\'s own keys must be found: ' + platformKeys.join(', '));
+  assert.ok(platformKeys.indexOf('Alt+9') !== -1, 'the app\'s own keys must be found');
   // Grimlite ships no global hotkeys; the two Maid form keys are the safe Electron adaptation.
   assert.deepStrictEqual(defaults, {
     grimliteMaidUnfollow: 'Alt+Shift+U',

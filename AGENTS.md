@@ -40,7 +40,6 @@ The test workflow runs `npm test` on pull requests and packages the Windows app 
 | `res/keybindings.js` | Registers app keybinds; Settings IPC for `aquastar.json` |
 | `res/windows/config.js` | `BrowserWindow` configs for the platform's own windows (settings, game, browser). Plugins define their feature windows themselves (`host.registerFeatureWindows`) |
 | `res/windows/menu.js` | Builds the app/context menu; Useful Pages prefer plugin menu registry when present |
-| `res/ipc/recording.js` | Screen-recording IPC (platform-owned) |
 | `res/customSwf.js` | Local SWF override (neutral file `custom-game.swf`; a plugin's manifest `customSwfAliases` adds older names) |
 | `res/platform/helper-process.js` | Generic helper Electron processes: `host.windows.spawnHelperProcess` runs a bundled-plugin script via `--aquastar-helper=<path>` |
 | `res/platform/session-rules.js`, `platform-rules.js` | One webRequest listener per event, shared by platform rules (ad blocking) and plugin rules |
@@ -68,9 +67,8 @@ The platform (`main.js`, `res/`, shared tooling in `scripts/`) names no game. An
 
 - Game SWFs are loaded through **`res/swf_wrapper.html`** with `wmode=direct` (GPU direct-to-screen). Set `"useDirectWmode": false` in `aquastar.json` to disable the wrapper.
 - **Background throttling is disabled** via Chromium flags in `res/flash.js` and `backgroundThrottling: false` on game/main windows.
-- **F2 / Ctrl+J** use `globalShortcut` because Flash PPAPI consumes keyboard events before `before-input-event`.
+- **Reload + clear cache** (CmdOrCtrl+Shift+F5) uses `globalShortcut` because Flash PPAPI consumes keyboard events before `before-input-event`.
 - **WikiView's hover-preview image** is fetched from the main process (`plugins/adventure-quest-worlds/features/wikiview/wikiFetch.js`), not the renderer - a page-side `fetch()` to aqwwiki.wikidot.com from an account.aq.com window would be blocked by CORS.
-- **Screen recording** saves WebM (VP8 preferred). Native MP4 is not supported on Chromium 87; upgrading to Electron 12+ drops Flash.
 - **User-Agent** for `*.aq.com` requests is an AQW plugin policy (`plugins/adventure-quest-worlds/user-agent.js`, applied by its `artix-ua` session rule): it matches what Artix Game Launcher 2.2.0 actually sends, `... (KHTML, like Gecko) Safari/537.36` with no `Chrome/`, `Electron/` or app-name tokens (the launcher's `replace(/Artix.*\s/, '')` eats them), plus an `artixmode: launcher` header. The platform only passes the browser's own UA to rules as `ctx.defaultUserAgent`.
 - **Ad blocking** blocks known ad domains only (aq.com traffic is not filtered). It is a platform-owned session rule (`res/platform/platform-rules.js`). All session rules, platform and plugin, go through `res/platform/session-rules.js`, which registers one listener per webRequest event, because Electron keeps only one and a second registration silently replaces the first.
 - **Char Page Studio** runs in a second Electron process, launched by the AQW plugin through `host.windows.spawnHelperProcess` (platform side: `res/platform/helper-process.js`; only scripts inside the bundled `plugins/` tree may run that way). Its scripts live under `plugins/adventure-quest-worlds/processes/`.
@@ -79,7 +77,7 @@ The platform (`main.js`, `res/`, shared tooling in `scripts/`) names no game. An
 
 Automated: `npm test` and `npm run smoke:plugins`.
 
-**Manual PPAPI / UI:** follow and tick boxes in [`docs/FLASH_CHECKLIST.md`](docs/FLASH_CHECKLIST.md) (Example, AQW, F2/Ctrl+J/Alt+K, language, local plugins, pack).
+**Manual PPAPI / UI:** follow and tick boxes in [`docs/FLASH_CHECKLIST.md`](docs/FLASH_CHECKLIST.md) (Example, AQW, Alt+K, language, local plugins, pack).
 
 ## Build artifacts
 

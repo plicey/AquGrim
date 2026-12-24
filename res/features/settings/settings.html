@@ -189,7 +189,6 @@
     appLanguage:       'select',
     customUrl:         'text',
     localOrigin:       'boolean',
-    recordingFormat:   'select',
     gameQuality:       'select',
     adaptiveResolution: 'boolean',
     ruffleUpdateChannel: 'select',
@@ -204,10 +203,7 @@
   // Rendered inside the primary-game override section instead of the generic options loop.
   const CUSTOM_SWF_SECTION_KEYS = new Set(['customUrl']);
 
-  const PLATFORM_RESERVED_KEYBIND_IDS = new Set([
-    'settings', 'fullscreen', 'sshot', 'record', 'reload', 'reloadCache',
-    'help', 'about', 'forward', 'backward'
-  ]);
+  let PLATFORM_RESERVED_KEYBIND_IDS = new Set();
 
   // Boolean options that need an explicit confirm before flipping on.
   const WARN_ON_ENABLE_KEYS = new Set(['enableDevTools']);
@@ -1098,6 +1094,7 @@
     defaults = kb.defaults;
     options = kb.options || {};
     messages = msgs;
+    PLATFORM_RESERVED_KEYBIND_IDS = new Set(kb.reservedKeybindIds || []);
 
     document.title = messages.title;
     document.getElementById('heading').textContent = messages.heading || 'Settings';
@@ -1124,7 +1121,6 @@
         const localized = messages.languageChoiceLabels && messages.languageChoiceLabels[c.id];
         return { id: c.id, label: localized || c.label };
       }),
-      recordingFormat: kb.recordingFormatChoices || [],
       renderMode:      kb.renderModeChoices || [],
       gameQuality:     kb.gameQualityChoices || []
     };

@@ -80,8 +80,6 @@ test('locale resolveLangFile maps pt to pt-BR', () => {
     settings: 'Alt+9',
     about: 'F9',
     fullscreen: 'F11',
-    sshot: 'F2',
-    record: 'Ctrl+J',
     reload: 'F5',
     reloadCache: 'Ctrl+F5',
     forward: 'Alt+F',

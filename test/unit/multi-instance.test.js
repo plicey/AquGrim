@@ -162,8 +162,7 @@ test('child sessions inherit live Ruffle saves across different origins once', (
 
 test('the game preload restores inherited saves before the player starts', () => {
   const vm = require('vm');
-  const source = fs.readFileSync(path.join(__dirname, '../../res/features/capture/preload_capture.js'), 'utf8')
-    .split('let mediaRecorder;')[0];
+  const source = fs.readFileSync(path.join(__dirname, '../../res/features/capture/preload_capture.js'), 'utf8');
   const restored = new Map();
   vm.runInNewContext(source, {
     require: () => ({

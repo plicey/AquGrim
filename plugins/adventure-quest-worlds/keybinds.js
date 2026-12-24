@@ -1,6 +1,6 @@
 // AQW plugin keybind defaults + actions (PR 6).
 // Page-opening actions use new-window (newBrowserWindow), matching keybindings.js.
-// Platform-reserved ids (settings, fullscreen, sshot, record, reload, …) stay on the host.
+// Platform-reserved ids (settings, fullscreen, reload, …) stay on the host.
 
 const path = require('path');
 

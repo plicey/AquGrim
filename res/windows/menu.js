@@ -171,21 +171,7 @@ function platformAquaStarMenu(menuMessages, keybinds) {
     };
 }
 
-function platformToolsMenu(menuMessages, keybinds) {
-    return {
-        label: menuMessages.menuTools || 'Tools',
-        submenu: [
-            command(menuMessages.menuTakeGameShot || 'Screenshot', 'sshot', keybinds.sshot),
-            command(menuMessages.menuRecord || 'Record', 'record', keybinds.record),
-            { type: 'separator' },
-            command(menuMessages.menuReloadPage || 'Reload', 'reload', keybinds.reload),
-            command(menuMessages.menuReloadCache || 'Reload + clear cache', 'reloadCache', keybinds.reloadCache),
-            command(menuMessages.menuFullscreen || 'Fullscreen', 'fullscreen', keybinds.fullscreen)
-        ]
-    };
-}
-
-exports.getMenu = (keybinds, funcTakeSS, isContext) => {
+exports.getMenu = (keybinds, isContext) => {
     if (isContext == false && process.platform == 'darwin') return null;
 
     const menuMessages = locale.strings.menuMessages || {};
@@ -242,21 +228,6 @@ exports.getMenu = (keybinds, funcTakeSS, isContext) => {
         }
     }
 
-    template.push({
-        label: menuMessages.menuTools || 'Tools',
-        submenu: [
-            {
-                label: menuMessages.menuTakeShot || 'Screenshot',
-                accelerator: keybinds.sshot,
-                click: function () {
-                    if (typeof funcTakeSS === 'function') funcTakeSS();
-                    else runAction('sshot');
-                }
-            },
-            command(menuMessages.menuSettings || 'Settings', 'settings', keybinds.settings)
-        ]
-    });
-
     // Plugin-registered top-level menus (Game / Features / Example / …)
     pluginContributorMenus(keybinds).forEach(function (item) {
         template.push(item);
@@ -270,8 +241,7 @@ exports.getMenu = (keybinds, funcTakeSS, isContext) => {
 exports.getGameMenu = (keybinds) => {
     const menuMessages = locale.strings.menuMessages || {};
     const template = [
-        platformAquaStarMenu(menuMessages, keybinds),
-        platformToolsMenu(menuMessages, keybinds)
+        platformAquaStarMenu(menuMessages, keybinds)
     ];
 
     if (menuRegistry.hasGameMenuPages && menuRegistry.hasGameMenuPages()) {
@@ -303,8 +273,7 @@ function showHelpMessage(win){
         buttons: ['Ok'],
         title:   dialogMessages.helpTitle,
         message: dialogMessages.helpMessage,
-        detail:  dialogMessages.helpDetail + "\n\n" +
-            dialogMessages.helpScreenshot + constant.sshotPath
+        detail:  dialogMessages.helpDetail
     };
     require('electron').dialog.showMessageBox(win,dialog_options);
 }

@@ -48,7 +48,6 @@ if (fs.existsSync(restoreBundledRuffleMarker)) {
 /// Pictures save location.
 const sshotPath   = path.join(app.getPath("pictures"),"AquGrim Screenshots");
 const iconPath    = path.join(appRoot, 'Icon', (isDebugBuild)? 'Icondeb_1024.png' : 'Icon_1024.png');
-const iconRedPath = path.join(appRoot, 'Icon', 'Iconred_1024.png');
 
 const githubPage   = "https://github.com/plicey/AquGrim/releases";
 
@@ -66,11 +65,7 @@ exports.persistentAppDataDirectory = persistentAppDataDirectory;
 exports.sshotPath        = sshotPath;
 
 /// Icon Stuff
-const nativeImage = require('electron').nativeImage.createFromPath(iconPath)
-    nativeImage.setTemplateImage(true);
 exports.iconPath = iconPath;
-exports.nativeImageIcon    = nativeImage;
-exports.nativeImageRedIcon = require('electron').nativeImage.createFromPath(iconRedPath);
 
 // Fixing file:// urls
 function _getFileUrl(path) {
@@ -167,7 +162,6 @@ exports.wrapRuffleUrl = function(swfUrl, ruffleOpts, quality, adaptiveResolution
 const originalKeybinds = {
     about:       "F9",
     fullscreen:  "F11",
-    sshot:       "F2",
     reload:      [
         "CmdOrCtrl+F5",
         "CmdOrCtrl+R"
@@ -180,35 +174,9 @@ const originalKeybinds = {
         "CmdOrCtrl+H",
         "F1"
     ],
-    settings: "Alt+9",
-    record:   "Ctrl+J"
+    settings: "Alt+9"
 }
 exports.originalKeybinds = originalKeybinds;
-
-// Screen recording (Ctrl+J) format choices, shown as a <select> in Settings.
-// Verified against this Electron's bundled Chromium via MediaRecorder.isTypeSupported() -
-// real "video/mp4" muxing isn't available (would need a much newer Chromium than the one
-// bundled here, which would drop PPAPI Flash support - see flash.js). H.264/MKV is kept
-// as the default since H.264 is by far the most widely compatible codec of the three.
-// audioMimeType is used when the capture stream actually got an audio track (desktop
-// audio loopback - Windows only, see res/features/capture/preload_capture.js) - Opus muxes fine into both containers.
-const recordingFormats = {
-    'h264-mkv': { mimeType: 'video/x-matroska;codecs=avc1', audioMimeType: 'video/x-matroska;codecs=avc1,opus', extension: 'mkv',  label: 'MKV (H.264)' },
-    'vp9-webm': { mimeType: 'video/webm;codecs=vp9',        audioMimeType: 'video/webm;codecs=vp9,opus',        extension: 'webm', label: 'WebM (VP9)'  },
-    'vp8-webm': { mimeType: 'video/webm;codecs=vp8',        audioMimeType: 'video/webm;codecs=vp8,opus',        extension: 'webm', label: 'WebM (VP8)'  }
-}
-exports.recordingFormats = recordingFormats;
-exports.defaultRecordingFormat = 'h264-mkv';
-exports.recordingFormatChoices = Object.keys(recordingFormats).map((id) => (
-    { id: id, label: recordingFormats[id].label }
-));
-exports.resolveRecordingFormat = function(id, hasAudio) {
-    var fmt = recordingFormats[id] || recordingFormats[exports.defaultRecordingFormat];
-    return {
-        mimeType:  (hasAudio && fmt.audioMimeType) ? fmt.audioMimeType : fmt.mimeType,
-        extension: fmt.extension
-    };
-}
 
 const renderModes = {
     'ruffle': { label: 'Ruffle' }
@@ -258,7 +226,6 @@ const originalOptions = {
     // page embedding the game and the SWF share one origin. Off by default: on, every game
     // request goes through the app, which is a different default path for existing users.
     localOrigin:       false,
-    recordingFormat:   exports.defaultRecordingFormat,
     renderMode:        exports.defaultRenderMode,
     gameQuality:       exports.defaultGameQuality,
     adaptiveResolution: false,

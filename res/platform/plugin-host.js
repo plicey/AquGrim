@@ -9,8 +9,6 @@ const schema = require('./manifest-schema.js');
 const PLATFORM_RESERVED_KEYBIND_IDS = {
     settings: true,
     fullscreen: true,
-    sshot: true,
-    record: true,
     reload: true,
     reloadCache: true,
     help: true,

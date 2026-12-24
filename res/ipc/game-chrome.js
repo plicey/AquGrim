@@ -1,7 +1,7 @@
 // The chrome strip's IPC: the game window's page reads the strip it must draw and reports the
 // controls the user pressed. Both ends are the platform's - the page is the platform's wrapper
-// and the strip's contents come from the active plugin through the Host - so this lives beside
-// the recording IPC rather than inside any plugin.
+// and the strip's contents come from the active plugin through the Host - so this lives in the
+// platform's IPC layer rather than inside any plugin.
 const { ipcMain, BrowserWindow } = require('electron');
 const { gameChrome } = require('../windows/game-chrome.js');
 

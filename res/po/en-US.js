@@ -1,9 +1,7 @@
 function expand (keyb) {if(Array.isArray(keyb)) return keyb.join(', '); else return keyb;};
 
 exports.titleMessages = {
-    doneSavedAs: "Done! Saved as ",
-    recording: "RECORDING",
-    alreadyRecording: "You are already recording another window!"
+    doneSavedAs: "Done! Saved as "
 }
 
 exports.dialogMessages = {
@@ -14,14 +12,11 @@ exports.dialogMessages = {
         expand(k.settings)  + ' - Opens Settings (General / active plugin / Keybinds).\n' +
         expand(k.about)     + ' - About AquGrim.\n' +
         expand(k.fullscreen)+ ' - Toggles fullscreen.\n' +
-        expand(k.sshot)     + ' - Saves a screenshot of the focused game window.\n' +
-        expand(k.record)    + ' - Record the game screen. Use it again to stop.\n' +
         expand(k.reload)    + ' - Reloads the current page.\n' +
         expand(k.reloadCache)+' - Clears cache/data for the page, then reloads.\n' +
         expand(k.forward)   + ' / ' + expand(k.backward) + ' - Navigate history in browser windows.\n\n' +
         'Active-plugin shortcuts (if any) are listed below.';
     },
-    helpScreenshot     : "Screenshot folder: ",
     helpAppDataPath     : "AppData folder for aquastar.json and optional local SWF override (can change if the user moves the app): ",
     helpCustomKeyPath  : "",
 
@@ -41,10 +36,6 @@ exports.menuMessages = {
     menuCopyURL: "Copy this page's URL",
     menuReloadPage: "Reload this page",
     menuSettings: "Settings",
-    menuTakeGameShot: "Save Game Screenshot",
-    menuRecord: "Record Game Screen",
-    menuReloadCache: "Reload and Clear Cache",
-    menuFullscreen: "Fullscreen",
     menuHelp: "Help",
     menuAbout: "About AquGrim"
 }
@@ -53,7 +44,7 @@ exports.settingsMessages = {
     title: "AquGrim - Settings",
     heading: "Settings",
     description: "Configure AquGrim and the active plugin. Changes are saved to the file shown below; some options need a restart to take effect.",
-    descriptionGeneral: "Plugin selection, primary game override, recording, and runtime options.",
+    descriptionGeneral: "Plugin selection, primary game override, and runtime options.",
     descriptionPlugin: "Options provided by the active plugin.",
     descriptionKeybinds: "Click \"Record\" and press a new key combination to change a shortcut. Restart AquGrim to apply keybind changes.",
     saveLocationLabel: "Saving to: ",
@@ -69,14 +60,12 @@ exports.settingsMessages = {
     labels: {
         about: "About AquGrim",
         fullscreen: "Toggle Fullscreen",
-        sshot: "Screenshot Game Window",
         reload: "Reload Page",
         reloadCache: "Reload and Clear Cache",
         forward: "Go Forward",
         backward: "Go Backward",
         help: "Show Help",
-        settings: "Open Settings (this screen)",
-        record: "Record Game Screen"
+        settings: "Open Settings (this screen)"
     },
     tabGeneral: "General",
     tabKeybinds: "Keybinds",
@@ -89,7 +78,6 @@ exports.settingsMessages = {
         appLanguage: "Language",
         customUrl: "Custom game URL",
         localOrigin: "Local game origin",
-        recordingFormat: "Recording Format",
         renderMode: "Flash Renderer",
         gameQuality: "Game quality",
         adaptiveResolution: "Lower resolution when slow",
@@ -102,13 +90,12 @@ exports.settingsMessages = {
         appLanguage: "UI language for AquGrim and the active plugin. Restart required after changing.",
         customUrl: "Loads a different SWF URL instead of the active plugin's primary game. Leave empty for the plugin default. Ignored if a local SWF file (below) is active.",
         localOrigin: "Serves the active plugin's game files from a local address (127.0.0.1) instead of the live servers. Turn it off to load from the live URLs. Restart required after changing.",
-        recordingFormat: "File format used when recording the game screen (Ctrl+J). MP4 isn't available on this Electron version.",
         renderMode: "Which Flash runtime loads game windows from the active plugin. Takes effect after restart when switching to Ruffle.",
         gameQuality: "Flash render quality. High keeps smoothing with less work than Best; Low is fastest and roughest. Reload the game window to apply.",
         adaptiveResolution: "Temporarily lowers render resolution when the game runs slowly, then restores it when performance recovers.",
         ruffleUpdateChannel: "Latest uses Ruffle's most recent stable release. Nightly includes newer experimental changes. To apply a channel change, fully close AquGrim and open it again; do not use only the Restart button.",
         ruffleAutoUpdate: "Checks the selected channel in the background every time AquGrim opens. A download is applied after restart.",
-        showGameMenu: "Shows a menu bar above game windows with the same commands as the shortcuts. Turn it off for keyboard-only controls.",
+        showGameMenu: "Shows a menu bar above game windows with the app and plugin menus. Turn it off for keyboard-only controls.",
         enableDevTools: "Opens the DevTools console automatically on startup."
     },
     languageChoiceLabels: {

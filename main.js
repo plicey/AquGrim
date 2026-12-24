@@ -35,9 +35,8 @@ const path     = require('path')
 const fs       = require('fs');
 
 const flash         = require('./res/flash.js');
+const permissionPolicy = require('./res/permission-policy.js');
 const keyb          = require('./res/keybindings.js');
-// Platform IPC (always registered from main — never by plugins).
-const ipcRecording  = require('./res/ipc/recording.js');
 // The game window's chrome strip IPC (ticket #45): the platform's own wrapper page asks for the
 // strip it must draw and reports the controls the user pressed. Bare, like this module: it
 // registers its handlers on require and nothing here calls it afterwards.
@@ -159,14 +158,7 @@ function activatePlugins() {
 flash.appendPerformanceSwitches(app);
 
 async function createWindow () {
-    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-        // Screen capture is needed only by AquaStar's own game windows.  Normal
-        // browser windows load remote account/wiki pages and must not inherit it.
-        const win = BrowserWindow.fromWebContents(webContents);
-        const swfUrl = win && win.aquaStarSwfUrl;
-        const isGameWindow = typeof swfUrl === 'string' && constant.isRuffleEligible(swfUrl);
-        callback(isGameWindow && (permission === 'media' || permission === 'display-capture'));
-    });
+    session.defaultSession.setPermissionRequestHandler(permissionPolicy.createPermissionRequestHandler());
 
     // Keybindings now in keybindings.js
     const finalkeyb = keyb.addKeybinding();

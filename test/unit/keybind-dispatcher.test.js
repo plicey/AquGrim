@@ -8,8 +8,8 @@ test('keybind dispatcher runs platform reserved before plugin', () => {
       settings: function () {
         calls.push('platform-settings');
       },
-      sshot: function () {
-        calls.push('platform-sshot');
+      fullscreen: function () {
+        calls.push('platform-fullscreen');
       }
     },
     pluginBindings: [
@@ -29,8 +29,8 @@ test('keybind dispatcher runs platform reserved before plugin', () => {
   });
   d.run('settings');
   d.run('newAqw');
-  d.run('sshot');
-  assert.deepStrictEqual(calls, ['platform-settings', 'plugin-newAqw', 'platform-sshot']);
+  d.run('fullscreen');
+  assert.deepStrictEqual(calls, ['platform-settings', 'plugin-newAqw', 'platform-fullscreen']);
   assert.ok(PLATFORM_RESERVED.settings);
   assert.ok(d.listPluginIds().indexOf('newAqw') !== -1);
   assert.ok(d.listPluginIds().indexOf('settings') === -1);

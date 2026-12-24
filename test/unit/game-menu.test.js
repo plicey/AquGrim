@@ -11,7 +11,7 @@ test('game menu is optional by default and keeps platform AquaStar chrome', () =
   assert.ok(settings.indexOf("showGameMenu:      'boolean'") !== -1);
   assert.ok(menu.indexOf('exports.getGameMenu') !== -1);
   assert.ok(menu.indexOf('platformAquaStarMenu') !== -1);
-  assert.ok(menu.indexOf('platformToolsMenu') !== -1);
+  assert.ok(menu.indexOf('platformToolsMenu') === -1);
   assert.ok(menu.indexOf('pluginContributorMenus') !== -1);
   // Must not hardcode AQW feature entries anymore.
   assert.ok(menu.indexOf('command(menuMessages.menuReminders') === -1);

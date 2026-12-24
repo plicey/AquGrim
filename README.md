@@ -43,7 +43,6 @@ While this project was made to be an AQLite launcher, the project evolved to be 
 As after version 1.2 AQLite is a part of vanilla game, what we offer is support for older platforms, and custom features the official launcher doesnt offer.
 
 ## Just some new features on AquGrim:
- - Screenshot button that grabs the game part only.
  - Keybindings for game windows
  - Even more Keybindings for Wiki, design notes, and char pages
  - Support to use an older aqlite file if desired (or any custom flash file, as flash is... you know, dead).
@@ -51,7 +50,6 @@ As after version 1.2 AQLite is a part of vanilla game, what we offer is support 
     - Colour customization is shown in char page when its saved.
  - And also a keybinding to save your char page!
  - Settings screen! Use the in-app Settings screen (Alt+9) to record and save keybinds and other features.
- - Record the game screen! Ctrl + J for default.
  - (For those looking at your childhood) Load a custom URL into the launcher for old flash games/content! Set it in the "Custom SWF File" section of the Settings screen (Alt+9), which also lets you pick a local .swf file directly.
  - Reminders (Alt+9's neighbor, Alt+T)! A per-character tracker for daily/weekly/seasonal in-game tasks (ultra bosses, class farming, seasonal events...), with a "time until reset" countdown synced to the game's server clock.
  - TODO list (Tasks) (Alt + Y). Write down what you need the most, and do when you feel like it.
@@ -98,8 +96,8 @@ PS: DO NOT run ./build.sh as it will build EVERY supported version at the same t
 - Some Keybindings only work in some places. Most can only be used in the game window.
 - The only ones that work on HTML, are Alt+B e Alt+F. The rest are AQW game windows exclusives.
 
-### I dont know where my screenshot/recordings are.
-- Check the F1 menu, and see the path the system takes to save. By default it should be the images folder.
+### I dont know where my char page screenshots are.
+- They are saved in your Pictures/AquGrim Screenshots folder.
 
 ### I need to reinstall it everytime i need to open the game?
 - On windows, we do have a setup and a portable version. If you just want to double click an .exe instead of having it on your search menu, prefer the Portable version of it.
