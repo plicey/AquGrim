@@ -25,7 +25,8 @@ test('Settings UI exposes only General and Keybinds, with no plugin management s
 
 test('platform locales omit plugin UI strings and copy that mentions plugins', () => {
   ['en-US', 'pt-BR'].forEach((code) => {
-    const catalog = require(path.join(repoRoot, 'res/po', code + '.js'));
+    const sourcePath = path.join(repoRoot, 'res/po', code + '.js');
+    const catalog = require(sourcePath);
     const messages = catalog.settingsMessages;
     assert.ok(messages.tabGeneral);
     assert.ok(messages.tabKeybinds);
@@ -53,7 +54,11 @@ test('platform locales omit plugin UI strings and copy that mentions plugins', (
     ].forEach((key) => {
       assert.strictEqual(messages[key], undefined, code + ' must not define ' + key);
     });
-    assert.strictEqual(/plugin/i.test(JSON.stringify(catalog)), false, code + ' catalog must not mention plugins');
+    assert.strictEqual(
+      /plugin/i.test(fs.readFileSync(sourcePath, 'utf8')),
+      false,
+      code + ' catalog source must not mention plugins'
+    );
   });
 });
 
