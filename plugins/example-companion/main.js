@@ -32,8 +32,7 @@ function activate(host) {
                 (candidate.indexOf('boxmover.swf') !== -1 ||
                     candidate.indexOf('rectangle.swf') !== -1);
         },
-        wrap: { preferDirectWmode: true, ruffleEligible: true },
-        flashTrust: true
+        wrap: { preferDirectWmode: true, ruffleEligible: true }
     });
 
     host.registerLaunches([
@@ -43,12 +42,10 @@ function activate(host) {
             title: function () {
                 return windowTitle('staticRect', 'AquGrim - Static rectangle.swf');
             },
-            wrap: { preferDirectWmode: true, ruffleEligible: true },
-            flashTrust: true
+            wrap: { preferDirectWmode: true, ruffleEligible: true }
         }
     ]);
 
-    host.trustFlashUrls([boxmoverSwf, rectangleSwf]);
     host.registerSessionRules(session.createSessionRules());
     host.registerNavigationHooks(navigation.createNavigationHooks(host));
 

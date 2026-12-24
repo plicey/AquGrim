@@ -48,13 +48,13 @@ test('the legacy unprefixed IPC names stay exactly what apiVersion 1 sees', () =
         }
       }
     });
-    host.ipc.handle('getReminders', function () {
+    host.ipc.handle('legacyPing', function () {
       return {};
     });
     return recorded[0];
   }
 
-  assert.strictEqual(channelsFor(1), 'getReminders');
+  assert.strictEqual(channelsFor(1), 'legacyPing');
   // apiVersion 2 is a newer generation: the back-compat channel names are not part of it.
-  assert.strictEqual(channelsFor(2), 'plugin:versioned-plugin:getReminders');
+  assert.strictEqual(channelsFor(2), 'plugin:versioned-plugin:legacyPing');
 });

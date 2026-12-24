@@ -3,70 +3,68 @@ const merge = require('../../res/platform/settings-merge.js');
 
 test('mergeLoadedSettings: plugin slice overlays plugin keys; platform top-level wins', () => {
   const merged = merge.mergeLoadedSettings({
-    activePluginId: 'adventure-quest-worlds',
+    activePluginId: 'grimlite-parity',
     platformDefaults: {
       settings: 'Alt+9',
-      fullscreen: 'F11',
-      newAqw: 'Alt+N'
+      fullscreen: 'F11'
     },
     pluginDefaults: {
-      newAqw: 'Alt+N',
-      playerCharacter: '',
-      autoSync: false
+      grimliteMaidUnfollow: 'Alt+Shift+U',
+      grimliteMaidStopAttack: 'Alt+Shift+X'
     },
     topLevel: {
       settings: 'Alt+0',
-      newAqw: 'Alt+N',
-      playerCharacter: 'LegacyHero',
+      grimliteMaidUnfollow: 'Alt+Shift+U',
+      grimliteMaidStopAttack: 'LegacyStop',
       plugins: {
-        'adventure-quest-worlds': {
-          newAqw: 'Alt+Shift+N',
-          playerCharacter: 'PluginHero',
+        'grimlite-parity': {
+          grimliteMaidUnfollow: 'Alt+Shift+N',
+          grimliteMaidStopAttack: 'PluginStop',
           settings: 'SHOULD_IGNORE'
         }
       }
     },
     plugins: {
-      'adventure-quest-worlds': {
-        newAqw: 'Alt+Shift+N',
-        playerCharacter: 'PluginHero',
+      'grimlite-parity': {
+        grimliteMaidUnfollow: 'Alt+Shift+N',
+        grimliteMaidStopAttack: 'PluginStop',
         settings: 'SHOULD_IGNORE'
       }
     }
   });
   assert.strictEqual(merged.settings, 'Alt+0');
-  assert.strictEqual(merged.newAqw, 'Alt+Shift+N');
-  assert.strictEqual(merged.playerCharacter, 'PluginHero');
+  assert.strictEqual(merged.grimliteMaidUnfollow, 'Alt+Shift+N');
+  assert.strictEqual(merged.grimliteMaidStopAttack, 'PluginStop');
   assert.strictEqual(merged.fullscreen, 'F11');
 });
 
 test('mergeLoadedSettings falls back to top-level plugin keys when slice empty', () => {
   const merged = merge.mergeLoadedSettings({
-    activePluginId: 'adventure-quest-worlds',
+    activePluginId: 'grimlite-parity',
     platformDefaults: { fullscreen: 'F11' },
-    pluginDefaults: { playerCharacter: '' },
-    topLevel: { playerCharacter: 'OnlyTop' },
+    pluginDefaults: { grimliteMaidStopAttack: 'Alt+Shift+X' },
+    topLevel: { grimliteMaidStopAttack: 'OnlyTop' },
     plugins: {}
   });
-  assert.strictEqual(merged.playerCharacter, 'OnlyTop');
+  assert.strictEqual(merged.grimliteMaidStopAttack, 'OnlyTop');
 });
 
 test('splitSavePatch dual-writes plugin keys and keeps platform top-level', () => {
   const next = merge.splitSavePatch(
     {
       settings: 'Alt+0',
-      playerCharacter: 'Hero',
-      newAqw: 'Alt+N'
+      grimliteMaidUnfollow: 'Alt+Shift+Y',
+      grimliteMaidStopAttack: 'Alt+Shift+N'
     },
-    'adventure-quest-worlds',
+    'grimlite-parity',
     {
       settings: 'Alt+9',
-      playerCharacter: 'Old'
+      grimliteMaidUnfollow: 'Old'
     }
   );
   assert.strictEqual(next.settings, 'Alt+0');
-  assert.strictEqual(next.playerCharacter, 'Hero');
-  assert.strictEqual(next.plugins['adventure-quest-worlds'].playerCharacter, 'Hero');
-  assert.strictEqual(next.plugins['adventure-quest-worlds'].newAqw, 'Alt+N');
-  assert.strictEqual(next.plugins['adventure-quest-worlds'].settings, undefined);
+  assert.strictEqual(next.grimliteMaidUnfollow, 'Alt+Shift+Y');
+  assert.strictEqual(next.plugins['grimlite-parity'].grimliteMaidUnfollow, 'Alt+Shift+Y');
+  assert.strictEqual(next.plugins['grimlite-parity'].grimliteMaidStopAttack, 'Alt+Shift+N');
+  assert.strictEqual(next.plugins['grimlite-parity'].settings, undefined);
 });

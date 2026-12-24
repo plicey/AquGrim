@@ -9,7 +9,6 @@ const root = path.join(__dirname, '../..');
 function platformFiles() {
   const files = [
     path.join(root, 'main.js'),
-    path.join(root, 'scripts', 'build-web.js'),
     path.join(root, 'scripts', 'make-locale-templates.js')
   ];
   (function walk(dir) {
@@ -52,11 +51,13 @@ const GAME_SPECIFIC = new RegExp(
 
 test('the platform (main.js, res/, shared build tooling) names no game, host or feature of a plugin', () => {
   const offenders = [];
+  // The legacy custom-SWF filename is a data-compatibility constant, not game logic.
+  const LEGACY_COMPATIBILITY = /aqlite_old\.swf/g;
   platformFiles().forEach(function (file) {
     fs.readFileSync(file, 'utf8')
       .split(/\r?\n/)
       .forEach(function (line, i) {
-        if (GAME_SPECIFIC.test(line)) {
+        if (GAME_SPECIFIC.test(line.replace(LEGACY_COMPATIBILITY, ''))) {
           offenders.push(path.relative(root, file) + ':' + (i + 1) + ': ' + line.trim().slice(0, 100));
         }
       });

@@ -6,10 +6,10 @@ const repoRoot = path.join(__dirname, '../..');
 const distRoot = path.join(repoRoot, 'dist');
 
 const REQUIRED_REL = [
-  'plugins/adventure-quest-worlds/plugin.json',
-  'plugins/adventure-quest-worlds/main.js',
-  'plugins/adventure-quest-worlds/features/reminders/reminders.js',
-  'plugins/adventure-quest-worlds/processes/charpage-studio-process.js'
+  'plugins/grimlite-parity/plugin.json',
+  'plugins/grimlite-parity/main.js',
+  'plugins/grimlite-parity/assets/aqua-bridge.swf',
+  'plugins/grimlite-parity/features/bot-manager/bot-manager.html'
 ];
 
 function assertFilesUnder(root, label) {
@@ -56,25 +56,25 @@ function listCandidateAppRoots() {
   return roots.filter((root, i, all) => all.indexOf(root) === i);
 }
 
-test('source tree includes bundled AQW plugin files', () => {
+test('source tree includes bundled AquGrim client plugin files', () => {
   assertFilesUnder(repoRoot, 'source tree');
 });
 
-test('pack output includes bundled AQW plugin files when dist exists', () => {
+test('pack output includes bundled AquGrim client plugin files when dist exists', () => {
   const requirePack = process.env.AQUASTAR_ASSERT_PACK === '1';
   const appRoots = listCandidateAppRoots();
   const packedRoots = appRoots.filter((root) =>
-    fs.existsSync(path.join(root, 'plugins/adventure-quest-worlds/plugin.json'))
+    fs.existsSync(path.join(root, 'plugins/grimlite-parity/plugin.json'))
   );
 
   if (packedRoots.length === 0) {
     if (requirePack) {
       assert.fail(
-        'AQUASTAR_ASSERT_PACK=1 but plugins/adventure-quest-worlds/plugin.json not found under dist/**/resources/app'
+        'AQUASTAR_ASSERT_PACK=1 but plugins/grimlite-parity/plugin.json not found under dist/**/resources/app'
       );
     }
     console.log(
-      '  (skip pack assert: no packed AQW plugin under dist/; pack is expensive — CI asserts after npm run pack)'
+      '  (skip pack assert: no packed client plugin under dist/; pack is expensive — CI asserts after npm run pack)'
     );
     return;
   }

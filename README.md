@@ -1,7 +1,7 @@
 # AquGrim
 ![AquGrimLogo](Icon/Icon_1024.png)
 
-AquGrim is a Flash-capable companion launcher (Electron 11 + PPAPI). It ships with an **Adventure Quest Worlds** plugin and can be extended for other Flash games.
+AquGrim is a Flash-capable companion launcher (Electron 11 + PPAPI). Its default plugin is the **AquGrim** client (`plugins/grimlite-parity/`), and it can be extended for other Flash games.
 
 **Writing a plugin:** full guide in [`docs/PLUGINS.md`](docs/PLUGINS.md). Worked example: [`plugins/example-companion/`](plugins/example-companion/) (stage + Flash, GitHub keybinds, dashboard). Empty stub: [`plugins/_template/`](plugins/_template/). Design: [`docs/design/plugin-architecture.md`](docs/design/plugin-architecture.md).
 
@@ -44,17 +44,9 @@ As after version 1.2 AQLite is a part of vanilla game, what we offer is support 
 
 ## Just some new features on AquGrim:
  - Keybindings for game windows
- - Even more Keybindings for Wiki, design notes, and char pages
- - Support to use an older aqlite file if desired (or any custom flash file, as flash is... you know, dead).
- - Saving your character from flash character page with high resolution (as high as you monitor can render) into a .png in your pc!
-    - Colour customization is shown in char page when its saved.
- - And also a keybinding to save your char page!
+ - Support to use an older custom flash file if desired (including the legacy `aqlite_old.swf` name).
  - Settings screen! Use the in-app Settings screen (Alt+9) to record and save keybinds and other features.
  - (For those looking at your childhood) Load a custom URL into the launcher for old flash games/content! Set it in the "Custom SWF File" section of the Settings screen (Alt+9), which also lets you pick a local .swf file directly.
- - Reminders (Alt+9's neighbor, Alt+T)! A per-character tracker for daily/weekly/seasonal in-game tasks (ultra bosses, class farming, seasonal events...), with a "time until reset" countdown synced to the game's server clock.
- - TODO list (Tasks) (Alt + Y). Write down what you need the most, and do when you feel like it.
- - Sync inventory (Alt + I). Browse your inventory and check what you have or not.
-    - They also show on wiki. Which also tells you if you have the item or not!
  - Ruffle runs the game and AquGrim bridge. Low quality is the default for speed; there is no Flash fallback. Ruffle updates are available in Settings.
  - And maybe something I forgot
 
@@ -94,10 +86,7 @@ PS: DO NOT run ./build.sh as it will build EVERY supported version at the same t
 
 ### Keybindings dont work
 - Some Keybindings only work in some places. Most can only be used in the game window.
-- The only ones that work on HTML, are Alt+B e Alt+F. The rest are AQW game windows exclusives.
-
-### I dont know where my char page screenshots are.
-- They are saved in your Pictures/AquGrim Screenshots folder.
+- The only ones that work on HTML, are Alt+B e Alt+F. The rest are game window exclusives.
 
 ### I need to reinstall it everytime i need to open the game?
 - On windows, we do have a setup and a portable version. If you just want to double click an .exe instead of having it on your search menu, prefer the Portable version of it.

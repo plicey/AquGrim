@@ -5,7 +5,7 @@ let hostRef = null;
 
 function attach(host) {
     hostRef = host;
-    // Namespaced automatically for non-AQW plugins: plugin:example-companion:…
+    // Namespaced automatically for third-party plugins: plugin:example-companion:…
     host.ipc.handle('getDashboardState', function () {
         const store = host.getStore('demo');
         return store.readOrCreate(function () {

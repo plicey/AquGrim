@@ -4,19 +4,15 @@ const windowsMenu            = require('./windows/menu.js');
 const keybinds               = require('./keybindings.js');
 const socketProxy            = require('./socketProxy.js');
 const createFeatureWindowController = require('./windows/feature-window-controller.js');
-const { gameChrome, captureRect } = require('./windows/game-chrome.js');
+const { gameChrome } = require('./windows/game-chrome.js');
 const {BrowserWindow, Menu}  = require('electron');
 
 let usedAltPagesNumbers = [];
 
 const fs       = require('fs');
-const path     = require('path');
 // Plugin navigation hooks (PR 5). When set, did-finish-load delegates to the plugin.
 let navigationHooks = null;
 
-// For notify Window's original names.
-let winTimeRef = {};
-let winNames   = {}; // Fake dictionary
 let lastFocusedWindow = null;
 
 // A navigation can replace the renderer between did-finish-load and Electron actually
@@ -288,84 +284,6 @@ function _isGameWindow(target, considerDF = true){
     return true;
 }
 
-// Take a screenshot of the screen. 
-// Optional rect / destroyWindow let callers (e.g. plugins) screenshot a specific window area.
-function takeSS(focusedWin, ret = null, destroyWindow = false){
-    // If ret is passed, we figure how to take the SS.
-    // Format is the rectangle one;
-    var rect = null;
-    if (ret == null || ret == undefined){
-        // A game window may carry a chrome strip above the Flash surface; a screenshot is of the
-        // game, so the strip is excluded (res/windows/game-chrome.js). With no strip up this is
-        // the whole content area, which is what this path captured before ticket #45.
-        rect = captureRect(focusedWin.getContentSize(),
-            gameChrome().stripHeight(focusedWin));
-    }
-    else { rect = ret;}
-    return focusedWin.webContents.capturePage(rect)
-        .then((sshot) => {
-            console.log("Screenshotting it...");
-            var ssfolder = constant.sshotPath;
-            if (!_mkdir(ssfolder)) return null;
-
-            var today = new Date();
-            var pre_name = "Screenshot-" +
-                today.getFullYear() + "-" +
-                (today.getMonth() + 1) + "-" +
-                today.getDate() + "_";
-
-            var extraNumberName = 1;
-            for (;;extraNumberName++){
-                if (fs.existsSync(path.join(ssfolder, pre_name + extraNumberName + ".png"))){
-                    if (extraNumberName === 10000) {
-                        console.log("10000 prints per day...? wow! Thats a lot!");
-                    }
-                    continue;
-                }
-                else break;
-            }
-            var sshotFileName = pre_name + extraNumberName + ".png";
-            var savePath = path.join(ssfolder, sshotFileName);
-            fs.writeFileSync(savePath, sshot.toPNG());
-            console.log(constant.titleMessages.doneSavedAs + savePath);
-            if (!destroyWindow){
-                _notifyWindow(focusedWin, constant.titleMessages.doneSavedAs + savePath);
-            }
-            else {
-                focusedWin.close();
-            }
-            return savePath;
-        })
-        .catch((err) => {
-            console.log("[AquGrim] Screenshot error:", err);
-            return null;
-        });
-}
-
-function _notifyWindow(targetWin, notif, resetAfter = true){
-    if (!targetWin || notif == null || notif === undefined) return;
-
-    if (winNames[targetWin.id] == null ||
-        winNames[targetWin.id] == undefined) {
-            winNames[targetWin.id] = targetWin.getTitle();
-    }
-
-    targetWin.setTitle(String(notif));
-
-    if (resetAfter) {
-        targetWin.once('close',() => {
-            // Cancel the reset. avoid the error when there is no window anymore (closed)!
-            clearTimeout(winTimeRef[targetWin.id]);
-            targetWin = null; // default kinda deal
-        });
-        // Reset timer, as each SS needs to have a time to show
-        clearTimeout(winTimeRef[targetWin.id]);
-        winTimeRef[targetWin.id] = setTimeout(() => {
-            targetWin.setTitle(winNames[targetWin.id]);
-        },3200);
-    }
-}
-
 const featureWindows = createFeatureWindowController(windowConfig.featureWindows, BrowserWindow);
 function openFeatureWindow(featureId) {
     try {
@@ -397,8 +315,6 @@ exports.openFeatureWindow   = openFeatureWindow;
 exports.applyWindowMenu     = applyWindowMenu;
 
 exports.executeOnFocused    = executeOnFocused;
-exports.takeSS              = takeSS;
-exports.notifyWin           = _notifyWindow;
 exports.executeJavaScriptSafely = _executeJavaScriptSafely;
 exports.mkdir               = _mkdir;
 exports.setNavigationHooks  = function (hooks) { navigationHooks = hooks || null; };

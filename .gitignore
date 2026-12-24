@@ -1,7 +1,5 @@
 node_modules/*
 node_modules
-AquaStar Screenshots
-AquaStar Screenshots/*
 aqlite_old*.swf
 custom-game*.swf
 # If it's necessary in the future:
@@ -10,10 +8,8 @@ work/
 dist/
 test/tmp-plugin-data/
 squashfs-root/
-web-dist/
 *.webm
 
 # dont ask... just personal stuff
 launch.sh
 TEMP-*.txt
-swf2png-master

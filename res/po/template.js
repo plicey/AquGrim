@@ -3,10 +3,6 @@
 
 function expand (keyb) {if(Array.isArray(keyb)) return keyb.join(', '); else return keyb;};
 
-exports.titleMessages = {
-    doneSavedAs: ""
-};
-
 exports.dialogMessages = {
     helpTitle: "",
     helpMessage: "",
@@ -77,7 +73,6 @@ exports.settingsMessages = {
     optionLabels: {
         appLanguage: "",
         customUrl: "",
-        localOrigin: "",
         renderMode: "",
         gameQuality: "",
         adaptiveResolution: "",
@@ -89,7 +84,6 @@ exports.settingsMessages = {
     optionHints: {
         appLanguage: "",
         customUrl: "",
-        localOrigin: "",
         renderMode: "",
         gameQuality: "",
         adaptiveResolution: "",

@@ -46,7 +46,6 @@ function createPluginHost(options) {
         packetSteering: [],
         navigationHooks: null,
         featureWindows: [],
-        browserPreload: null,
         keybindDefaults: {},
         keybinds: [],
         menus: [],
@@ -54,7 +53,6 @@ function createPluginHost(options) {
         locales: {},
         settingsSections: [],
         optionDefaults: {},
-        trustedFlashUrls: [],
         ipcHandlers: [],
         ipcListeners: [],
         stores: {}
@@ -167,23 +165,6 @@ function createPluginHost(options) {
             }
         }
         return false;
-    }
-
-    function hostPathInsidePlugin(relativePath) {
-        if (schema.hasPathEscape(relativePath)) {
-            throw new Error(
-                '[AquGrim:plugins] scriptRelativePath must stay inside the plugin root'
-            );
-        }
-        const resolved = path.resolve(options.pluginRoot, relativePath);
-        const rootResolved = path.resolve(options.pluginRoot);
-        const prefix = rootResolved.endsWith(path.sep) ? rootResolved : rootResolved + path.sep;
-        if (resolved !== rootResolved && resolved.indexOf(prefix) !== 0) {
-            throw new Error(
-                '[AquGrim:plugins] scriptRelativePath escaped plugin root'
-            );
-        }
-        return resolved;
     }
 
     // docs/PLUGINS.md §4.3: navigation hooks run only for hosts the manifest names
@@ -347,19 +328,6 @@ function createPluginHost(options) {
                 assertUniqueIds(state.featureWindows, winDef, 'feature window');
                 state.featureWindows.push(winDef);
             });
-        },
-
-        /**
-         * Preload script for the platform's browser windows (the pages a plugin links to, such
-         * as a wiki). Path is relative to the plugin root. Runs in sandboxed renderers, so it
-         * may only require('electron'). Requires permission inject-scripts.
-         */
-        registerBrowserPreload: function (relativePath) {
-            requirePermission('registerBrowserPreload', 'inject-scripts');
-            if (typeof relativePath !== 'string' || !relativePath) {
-                throw new Error('[AquGrim:plugins] registerBrowserPreload expects a relative path');
-            }
-            state.browserPreload = hostPathInsidePlugin(relativePath);
         },
 
         registerSessionRules: function (rules) {
@@ -558,17 +526,6 @@ function createPluginHost(options) {
                     state.gameOrigin.baseUrl = baseUrl;
                     return baseUrl;
                 });
-        },
-
-        trustFlashUrls: function (urls) {
-            requirePermission('trustFlashUrls', 'flash-trust');
-            if (!Array.isArray(urls)) {
-                throw new Error('[AquGrim:plugins] trustFlashUrls expects an array');
-            }
-            state.trustedFlashUrls = state.trustedFlashUrls.concat(urls);
-            if (typeof deps.trustFlashUrls === 'function') {
-                deps.trustFlashUrls(urls);
-            }
         },
 
         registerLocales: function (catalog) {
@@ -878,22 +835,6 @@ function createPluginHost(options) {
                 } catch (e) {
                     throw new Error('[AquGrim:plugins] windows.openExternal not wired');
                 }
-            },
-            spawnHelperProcess: function (spawnOpts) {
-                requirePermission('windows.spawnHelperProcess', 'spawn-helper-process');
-                if (!spawnOpts || !spawnOpts.scriptRelativePath) {
-                    throw new Error(
-                        '[AquGrim:plugins] spawnHelperProcess requires scriptRelativePath'
-                    );
-                }
-                const scriptPath = hostPathInsidePlugin(spawnOpts.scriptRelativePath);
-                if (typeof deps.spawnHelperProcess === 'function') {
-                    return deps.spawnHelperProcess({
-                        scriptPath: scriptPath,
-                        args: spawnOpts.args
-                    });
-                }
-                return { scriptPath: scriptPath, stub: true };
             }
         },
 

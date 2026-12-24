@@ -6,23 +6,9 @@
 // over a wmode=direct surface.
 //
 // What the platform owns is the geometry: how tall the strip is, what the window's content size
-// is with it up and without it, what region a screenshot captures, and how the page is told to
-// draw it. The controls themselves are the active plugin's data, handed over through the Host
-// (registerGameChrome), because this platform names no game.
-
-/**
- * The region a screenshot of a window captures: everything below the strip. With no strip up it
- * is the whole content area, which is what the screenshot path assumed before this ticket.
- * @param {number[]|{width: number, height: number}} size Electron's getContentSize, or the same
- *        numbers
- * @param {number} strip the strip's height, 0 when there is none
- */
-function captureRect(size, strip) {
-    const width = Number(size && (size.width !== undefined ? size.width : size[0])) || 0;
-    const height = Number(size && (size.height !== undefined ? size.height : size[1])) || 0;
-    const top = Math.max(0, Math.min(Number(strip) || 0, height));
-    return { x: 0, y: top, width: width, height: Math.max(0, height - top) };
-}
+// is with it up and without it, and how the page is told to draw it. The controls themselves are
+// the active plugin's data, handed over through the Host (registerGameChrome), because this
+// platform names no game.
 
 /**
  * @param {object} deps
@@ -80,9 +66,7 @@ function createGameChrome(deps) {
         if (!available() || !win) return false;
         // Only a window res/instances.js marked as the wrapper's own host may carry a strip. A
         // plugin's feature windows are built straight from BrowserWindow and never pass through
-        // there, so they carry no marker: reading that as "a strip until told otherwise" would
-        // hand every one of them a 27 px capture cut (the screenshot path runs on the focused
-        // window, whichever it is).
+        // there, so they carry no marker and read as "no strip".
         if (win.aquaStarChromeHost !== true) return false;
         return win.aquaStarChromeEnabled !== false;
     }
@@ -276,6 +260,5 @@ function gameChrome() {
 
 module.exports = {
     createGameChrome: createGameChrome,
-    captureRect: captureRect,
     gameChrome: gameChrome
 };

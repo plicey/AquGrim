@@ -1,9 +1,5 @@
 function expand (keyb) {if(Array.isArray(keyb)) return keyb.join(', '); else return keyb;};
 
-exports.titleMessages = {
-    doneSavedAs: "Done! Saved as "
-}
-
 exports.dialogMessages = {
     helpTitle   :"Help:",
     helpMessage :"AquGrim shortcuts and features.",
@@ -77,7 +73,6 @@ exports.settingsMessages = {
     optionLabels: {
         appLanguage: "Language",
         customUrl: "Custom game URL",
-        localOrigin: "Local game origin",
         renderMode: "Flash Renderer",
         gameQuality: "Game quality",
         adaptiveResolution: "Lower resolution when slow",
@@ -89,7 +84,6 @@ exports.settingsMessages = {
     optionHints: {
         appLanguage: "UI language for AquGrim and the active plugin. Restart required after changing.",
         customUrl: "Loads a different SWF URL instead of the active plugin's primary game. Leave empty for the plugin default. Ignored if a local SWF file (below) is active.",
-        localOrigin: "Serves the active plugin's game files from a local address (127.0.0.1) instead of the live servers. Turn it off to load from the live URLs. Restart required after changing.",
         renderMode: "Which Flash runtime loads game windows from the active plugin. Takes effect after restart when switching to Ruffle.",
         gameQuality: "Flash render quality. High keeps smoothing with less work than Best; Low is fastest and roughest. Reload the game window to apply.",
         adaptiveResolution: "Temporarily lowers render resolution when the game runs slowly, then restores it when performance recovers.",

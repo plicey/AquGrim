@@ -54,7 +54,7 @@ function _mergeNamespace(target, source, ns) {
 
 /**
  * Merge active-plugin locale catalogs into the loaded platform strings.
- * Catalog shape: { 'en-US': { remindersMessages: {...}, ... }, 'pt-BR': {...} }
+ * Catalog shape: { 'en-US': { settingsMessages: {...}, ... }, 'pt-BR': {...} }
  * Reserved platformMessages from a plugin are ignored with a warning.
  */
 function mergePluginLocales(catalog) {

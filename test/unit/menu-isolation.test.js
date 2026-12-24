@@ -9,11 +9,11 @@ test('menu registry clears previous plugin pages on adopt', () => {
     menus: [],
     menuProviders: {
       appUsefulPages: function () {
-        return [{ label: 'Wiki', url: 'https://aqwwiki.wikidot.com/', openMode: 'in-place' }];
+        return [{ label: 'Docs', url: 'https://example.com/docs', openMode: 'in-place' }];
       }
     }
   });
-  assert.strictEqual(menuRegistry.getAppUsefulPages({})[0].label, 'Wiki');
+  assert.strictEqual(menuRegistry.getAppUsefulPages({})[0].label, 'Docs');
 
   menuRegistry.adoptHostState({
     menus: [
@@ -31,20 +31,16 @@ test('menu registry clears previous plugin pages on adopt', () => {
     }
   });
   assert.strictEqual(menuRegistry.getAppUsefulPages({})[0].label, 'GitHub');
-  assert.ok(menuRegistry.getAppUsefulPages({})[0].label !== 'Wiki');
+  assert.ok(menuRegistry.getAppUsefulPages({})[0].label !== 'Docs');
   assert.strictEqual(menuRegistry.getGameMenuPages({})[0].label, 'Releases');
   assert.strictEqual(menuRegistry.getContributors().length, 1);
   menuRegistry.clear();
 });
 
-test('menu.js source no longer embeds AQW catalog fallback', () => {
+test('menu.js builds pages from the menu registry and keeps the platform contribution', () => {
   const menuSrc = fs.readFileSync(path.join(__dirname, '../../res/windows/menu.js'), 'utf8');
   assert.ok(menuSrc.indexOf('platformAquaStarMenu') !== -1);
-  assert.ok(menuSrc.indexOf('constant.wikiReleases') === -1);
-  assert.ok(menuSrc.indexOf('constant.accountAq') === -1);
-  assert.ok(menuSrc.indexOf('command(menuMessages.menuReminders') === -1);
-  assert.ok(menuSrc.indexOf('command(menuMessages.menuNewAqw') === -1);
-  assert.ok(
-    menuSrc.indexOf('never fall back to the AQW catalog') !== -1 || menuSrc.indexOf('Plugin Useful Pages only') !== -1
-  );
+  assert.ok(menuSrc.indexOf('pluginContributorMenus') !== -1);
+  assert.ok(menuSrc.indexOf('menuRegistry.hasAppUsefulPages') !== -1);
+  assert.ok(menuSrc.indexOf('menuRegistry.hasGameMenuPages') !== -1);
 });

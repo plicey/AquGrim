@@ -22,14 +22,12 @@ function ok(cond, msg) {
   }
 }
 
-const aqw = path.join(root, 'plugins', 'adventure-quest-worlds');
 const example = path.join(root, 'plugins', 'example-companion');
 const parity = path.join(root, 'plugins', 'grimlite-parity');
 // The real app version: a bundled plugin that declares a newer apiVersion or a higher
 // minAppVersion must be discoverable by the build it ships in.
 const appVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 
-ok(fs.existsSync(path.join(aqw, 'plugin.json')), 'AQW plugin.json');
 ok(fs.existsSync(path.join(example, 'plugin.json')), 'example plugin.json');
 ok(fs.existsSync(path.join(example, 'assets', 'boxmover.swf')), 'example boxmover.swf');
 ok(fs.statSync(path.join(example, 'assets', 'boxmover.swf')).size > 500, 'boxmover.swf size');
@@ -150,7 +148,6 @@ const discovered = platform.discoverPlugins({
   log: function () {}
 });
 const ids = discovered.plugins.map(function (p) { return p.manifest.id; });
-ok(ids.indexOf('adventure-quest-worlds') !== -1, 'discover AQW');
 ok(ids.indexOf('example-companion') !== -1, 'discover example-companion');
 ok(ids.indexOf('grimlite-parity') !== -1, 'discover grimlite-parity');
 ok(ids.indexOf('my-flash-game') === -1, 'skip _template');
@@ -173,11 +170,6 @@ const preload = fs.readFileSync(
 ok(preload.indexOf('preload-bridge') === -1, 'dashboard preload is sandboxed-self-contained');
 ok(preload.indexOf("require('electron')") !== -1, 'dashboard preload requires electron only');
 
-const aqwHelp = fs.readFileSync(path.join(aqw, 'locales', 'en-US.js'), 'utf8');
-ok(aqwHelp.indexOf('helpDetailExtra') !== -1, 'AQW help uses helpDetailExtra');
-ok(aqwHelp.indexOf('helpDetail:') === -1 || aqwHelp.indexOf('helpDetailExtra') !== -1,
-  'AQW does not replace platform helpDetail wholesale');
-
 const exHelp = fs.readFileSync(path.join(example, 'locales', 'en-US.js'), 'utf8');
 ok(exHelp.indexOf('helpDetailExtra') !== -1, 'example help uses helpDetailExtra');
 ok(exHelp.indexOf('exampleNewBoxMover') !== -1, 'example menuMessages include New BoxMover');
@@ -193,7 +185,6 @@ ok(localeSrc.indexOf('resolveLangFile') !== -1, 'locale.js has language fallback
 
 const platformHelp = fs.readFileSync(path.join(root, 'res', 'po', 'en-US.js'), 'utf8');
 ok(platformHelp.indexOf('Active-plugin shortcuts') !== -1, 'platform help is plugin-aware');
-ok(platformHelp.indexOf('AQW Wiki') === -1, 'platform help has no AQW wiki line');
 ok(platformHelp.indexOf('appLanguage') !== -1, 'platform settings expose appLanguage');
 
 const mainSrc = fs.readFileSync(path.join(root, 'main.js'), 'utf8');

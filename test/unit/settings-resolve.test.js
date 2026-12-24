@@ -5,14 +5,14 @@ test('resolveOption prefers top-level settings over plugins[id]', () => {
   const settings = {
     customUrl: 'https://top.example/swf',
     plugins: {
-      'adventure-quest-worlds': {
+      'grimlite-parity': {
         customUrl: 'https://nested.example/swf',
-        autoSync: true
+        grimliteBank: 'Alt+B'
       }
     }
   };
-  assert.strictEqual(resolveOption(settings, 'customUrl', 'adventure-quest-worlds'), 'https://top.example/swf');
-  assert.strictEqual(resolveOption(settings, 'autoSync', 'adventure-quest-worlds'), true);
+  assert.strictEqual(resolveOption(settings, 'customUrl', 'grimlite-parity'), 'https://top.example/swf');
+  assert.strictEqual(resolveOption(settings, 'grimliteBank', 'grimlite-parity'), 'Alt+B');
 });
 
 test('resolveOption falls back to nested plugin options when top-level missing', () => {
@@ -32,12 +32,12 @@ test('resolveOption treats explicit top-level undefined as a win', () => {
   const settings = {
     customUrl: undefined,
     plugins: {
-      'adventure-quest-worlds': {
+      'grimlite-parity': {
         customUrl: 'https://nested.example/swf'
       }
     }
   };
-  assert.strictEqual(resolveOption(settings, 'customUrl', 'adventure-quest-worlds'), undefined);
+  assert.strictEqual(resolveOption(settings, 'customUrl', 'grimlite-parity'), undefined);
 });
 
 test('resolveOption tolerates null or non-object settings', () => {

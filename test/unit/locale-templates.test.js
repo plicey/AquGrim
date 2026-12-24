@@ -56,27 +56,20 @@ test('a checked-in template equals what the generator would write today', () => 
 
 test('the platform template carries no plugin strings and vice versa', () => {
   const platformKeys = Object.keys(flatten(maker.loadCatalog(require.resolve('../../res/po/template.js')), '', {}));
-  assert.ok(
-    platformKeys.some(function (k) {
-      return k.indexOf('titleMessages.doneSavedAs') === 0;
-    })
-  );
+  assert.ok(platformKeys.indexOf('dialogMessages.helpTitle') !== -1);
   assert.ok(
     !platformKeys.some(function (k) {
       return /remindersMessages|todoMessages|charPageStudio|wikiMessages/.test(k);
     })
   );
-  const aqwKeys = Object.keys(
-    flatten(maker.loadCatalog(require.resolve('../../plugins/adventure-quest-worlds/locales/template.js')), '', {})
+  const clientKeys = Object.keys(
+    flatten(maker.loadCatalog(require.resolve('../../plugins/grimlite-parity/locales/template.js')), '', {})
   );
+  assert.ok(clientKeys.indexOf('logsMessages.title') !== -1);
+  assert.ok(clientKeys.indexOf('dialogMessages.helpDetailExtra') !== -1);
   assert.ok(
-    aqwKeys.some(function (k) {
-      return k.indexOf('remindersMessages.') === 0;
-    })
-  );
-  assert.ok(
-    aqwKeys.some(function (k) {
-      return k === 'charpageMessages.done';
+    !clientKeys.some(function (k) {
+      return /remindersMessages|todoMessages|charPageStudio|wikiMessages/.test(k);
     })
   );
 });
