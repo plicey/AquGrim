@@ -53,13 +53,6 @@ function createAppContext(options) {
                     electron.ipcMain.on(channel, listener);
                 };
             }
-            if (typeof deps.ipcRemoveHandler !== 'function') {
-                deps.ipcRemoveHandler = function (channel) {
-                    if (typeof electron.ipcMain.removeHandler === 'function') {
-                        electron.ipcMain.removeHandler(channel);
-                    }
-                };
-            }
         }
     } catch (e) { /* unit tests without Electron */ }
 
@@ -353,9 +346,6 @@ function createAppContext(options) {
             },
             attachedWindow: function () {
                 return bridgeChannel.attachedWindow();
-            },
-            callbacks: function () {
-                return bridgeCallbacks.slice();
             }
         },
 
@@ -438,15 +428,6 @@ function createAppContext(options) {
                 if (typeof deps.ipcOn === 'function') {
                     deps.ipcOn(resolved, listener);
                 }
-            },
-            removeHandler: function (channel, opts) {
-                const resolved = resolveChannel(channel, opts);
-                state.ipcHandlers = state.ipcHandlers.filter(function (item) {
-                    return item.channel !== resolved;
-                });
-                if (typeof deps.ipcRemoveHandler === 'function') {
-                    deps.ipcRemoveHandler(resolved);
-                }
             }
         },
 
@@ -485,12 +466,6 @@ function createAppContext(options) {
         },
 
         windows: {
-            openPrimaryGame: function (opts) {
-                if (typeof deps.openPrimaryGame === 'function') {
-                    return deps.openPrimaryGame(opts);
-                }
-                throw new Error('windows.openPrimaryGame not wired');
-            },
             openFeatureWindow: function (featureId) {
                 if (typeof deps.openFeatureWindow === 'function') {
                     return deps.openFeatureWindow(featureId);

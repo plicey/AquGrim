@@ -51,7 +51,6 @@ test('the context bridge attaches, calls and reuses the page channel', async () 
     'the argument reached the page'
   );
   assert.strictEqual(context.bridge.attachedWindow(), win);
-  assert.deepStrictEqual(context.bridge.callbacks(), CALLBACKS);
 });
 
 test('a resolver fails cleanly when there is no game window', async () => {
@@ -128,15 +127,33 @@ test('bridge.callMany sends several callbacks in one renderer hop', async () => 
   );
 });
 
-test('bridge callbacks come from the context option and are copied', () => {
-  const context = makeContext({}, ['getGameObject', 'RejectDrop']);
-  const callbacks = context.bridge.callbacks();
-  assert.deepStrictEqual(callbacks, ['getGameObject', 'RejectDrop']);
-  callbacks.push('mutated');
-  assert.deepStrictEqual(context.bridge.callbacks(), ['getGameObject', 'RejectDrop']);
-});
-
-test('the game page bridge exposes the option callback list', () => {
-  const context = makeContext({});
-  assert.deepStrictEqual(context.bridge.callbacks(), CALLBACKS);
+test('bridge probe names come from the context option and reach the injected page', async () => {
+  const executed = [];
+  const win = {
+    isDestroyed: function () {
+      return false;
+    },
+    getURL: function () {
+      return 'http://127.0.0.1:9/wrapper.html';
+    },
+    webContents: { id: 2 }
+  };
+  const context = makeContext(
+    {
+      getGameWindow: function () {
+        return win;
+      },
+      executeJavaScript: function (webContents, source) {
+        executed.push(source);
+        return Promise.resolve(true);
+      }
+    },
+    ['getGameObject', 'RejectDrop']
+  );
+  assert.strictEqual((await context.bridge.attach()).ok, true);
+  assert.ok(
+    executed.some(function (source) {
+      return source.indexOf('"RejectDrop"') !== -1;
+    })
+  );
 });

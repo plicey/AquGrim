@@ -38,8 +38,18 @@ const REMOVED_PLATFORM_EXPORTS = [
   'readPluginFlagsFromDisk'
 ];
 
-const REMOVED_MODULE_SOURCE =
-  'plugin-loader|plugin-host|plugin-runtime|manifest-schema|settings-flags|settings-resolve|menu-registry|preload-bridge|preload-sandbox-template';
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const REMOVED_BASENAMES = Array.from(
+  new Set(
+    REMOVED_FILES.map(function (file) {
+      return file.split('/').pop().replace(/\.js$/, '');
+    })
+  )
+);
+const REMOVED_MODULE_SOURCE = REMOVED_BASENAMES.map(escapeRegExp).join('|');
 const REMOVED_MODULE_RE = new RegExp(REMOVED_MODULE_SOURCE);
 const REMOVED_REQUIRE_RE = new RegExp('require\\(\\s*[\'"][^\'"]*(?:' + REMOVED_MODULE_SOURCE + ')[^\'"]*[\'"]\\s*\\)');
 

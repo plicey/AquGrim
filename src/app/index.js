@@ -11,7 +11,8 @@ function createContext(options) {
     options = options || {};
     const deps = Object.assign({}, runtime.createWindowDeps(), options.deps || {});
     return createAppContext({
-        clientId: options.clientId || client.CLIENT_ID,
+        // The legacy IPC/store namespace is fixed to the client's compatibility id.
+        clientId: client.CLIENT_ID,
         appVersion: options.appVersion,
         appRootPath: options.appRootPath,
         appDataDirectory: options.appDataDirectory,
