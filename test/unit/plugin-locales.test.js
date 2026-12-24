@@ -6,8 +6,8 @@ const locale = require('../../res/locale.js');
 test('platform locale catalogs keep chrome and omit removed companion feature namespaces', () => {
   ['en-US', 'pt-BR'].forEach((code) => {
     const platform = require(path.join(__dirname, '../../res/po', code + '.js'));
-    assert.ok(platform.titleMessages && platform.titleMessages.doneSavedAs);
     assert.ok(platform.dialogMessages && platform.dialogMessages.aboutTitle);
+    assert.ok(platform.dialogMessages.helpTitle);
     assert.ok(platform.settingsMessages && platform.settingsMessages.optionLabels.gameQuality);
     assert.ok(platform.settingsMessages.optionLabels.renderMode);
     assert.ok(platform.settingsMessages.labels.settings);

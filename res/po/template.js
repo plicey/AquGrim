@@ -3,10 +3,6 @@
 
 function expand (keyb) {if(Array.isArray(keyb)) return keyb.join(', '); else return keyb;};
 
-exports.titleMessages = {
-    doneSavedAs: ""
-};
-
 exports.dialogMessages = {
     helpTitle: "",
     helpMessage: "",

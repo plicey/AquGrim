@@ -74,7 +74,6 @@ Automated: `npm test` and `npm run smoke:plugins`.
 - `dist/` – electron-builder output (gitignored)
 - `work/` – `build.sh` temp folder (gitignored)
 - `releases/` – `build.sh` final artifacts (gitignored)
-- `AquaStar Screenshots/` – runtime screenshots (gitignored)
 
 ## Agent skills
 

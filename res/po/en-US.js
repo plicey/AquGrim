@@ -1,9 +1,5 @@
 function expand (keyb) {if(Array.isArray(keyb)) return keyb.join(', '); else return keyb;};
 
-exports.titleMessages = {
-    doneSavedAs: "Done! Saved as "
-}
-
 exports.dialogMessages = {
     helpTitle   :"Help:",
     helpMessage :"AquGrim shortcuts and features.",

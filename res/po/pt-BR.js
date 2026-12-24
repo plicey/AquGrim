@@ -1,9 +1,5 @@
 function expand (keyb) {if(Array.isArray(keyb)) return keyb.join(', '); else return keyb;};
 
-exports.titleMessages = {
-    doneSavedAs: "Pronto! Salvo como "
-}
-
 exports.dialogMessages = {
     helpTitle   :"Ajuda:",
     helpMessage :"Atalhos e recursos do AquGrim.",

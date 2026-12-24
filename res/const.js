@@ -45,8 +45,8 @@ if (fs.existsSync(restoreBundledRuffleMarker)) {
     } catch (e) { console.log('[AquGrim] Could not activate downloaded Ruffle: ' + e.message); }
 }
 
-/// Pictures save location.
-const sshotPath   = path.join(app.getPath("pictures"),"AquGrim Screenshots");
+/// SWF log save location (historic Pictures folder path).
+const swflogPath  = path.join(app.getPath("pictures"),"AquGrim Screenshots","SWFLogging");
 const iconPath    = path.join(appRoot, 'Icon', (isDebugBuild)? 'Icondeb_1024.png' : 'Icon_1024.png');
 
 const githubPage   = "https://github.com/plicey/AquGrim/releases";
@@ -62,7 +62,6 @@ exports.appRootPath      = appRoot;
 exports.appDirectoryPath = appCurrentDirectory;
 exports.appDataDirectory = appDataDirectory;
 exports.persistentAppDataDirectory = persistentAppDataDirectory;
-exports.sshotPath        = sshotPath;
 
 /// Icon Stuff
 exports.iconPath = iconPath;
@@ -81,7 +80,7 @@ exports.toFileUrl = _getFileUrl;
 
 /// Saving SWF pathes...
 
-exports.swflogPath = path.join(sshotPath,"SWFLogging");
+exports.swflogPath = swflogPath;
 var isSwfLogEnabled = false;
 exports.isSwfLogEnabled = isSwfLogEnabled;
 exports.enableSWFLogging = () => {
@@ -305,9 +304,4 @@ Object.defineProperty(exports, 'hasCustomSwf', { enumerable: true, get: function
 
 exports.setLocale = (loc, keyb) => {
     locale.detectLang(loc, keyb);
-    // Title messages are the only locale strings still consumed from const.js -
-    // instances.js reads them for window-notification text. Menu/dialog/settings
-    // messages are read straight from locale.strings by the modules that actually
-    // build that UI (res/windows/menu.js, the Settings window).
-    exports.titleMessages = locale.strings.titleMessages;
 }

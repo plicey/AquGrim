@@ -56,11 +56,7 @@ test('a checked-in template equals what the generator would write today', () => 
 
 test('the platform template carries no plugin strings and vice versa', () => {
   const platformKeys = Object.keys(flatten(maker.loadCatalog(require.resolve('../../res/po/template.js')), '', {}));
-  assert.ok(
-    platformKeys.some(function (k) {
-      return k.indexOf('titleMessages.doneSavedAs') === 0;
-    })
-  );
+  assert.ok(platformKeys.indexOf('dialogMessages.helpTitle') !== -1);
   assert.ok(
     !platformKeys.some(function (k) {
       return /remindersMessages|todoMessages|charPageStudio|wikiMessages/.test(k);
