@@ -281,11 +281,6 @@ function listKeybindBindings() {
     return (hostState && hostState.keybinds) ? hostState.keybinds.slice() : [];
 }
 
-/** Absolute path of the active plugin's browser-window preload, or null. */
-function getBrowserPreload() {
-    return (hostState && hostState.browserPreload) || null;
-}
-
 function getFeatureWindow(id) {
     if (!hostState || !Array.isArray(hostState.featureWindows)) return null;
     for (let i = 0; i < hostState.featureWindows.length; i++) {
@@ -561,7 +556,6 @@ module.exports = {
     getKeybindDefaults: getKeybindDefaults,
     getKeybindAction: getKeybindAction,
     listKeybindBindings: listKeybindBindings,
-    getBrowserPreload: getBrowserPreload,
     getFeatureWindow: getFeatureWindow,
     getGameChrome: getGameChrome,
     getGamePage: getGamePage,

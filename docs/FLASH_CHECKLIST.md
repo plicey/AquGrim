@@ -1208,9 +1208,9 @@ window and not a second compositing layer over a `wmode=direct` surface.
 What `npm test` covers: the strip's height and the fact that the surface keeps the game's own size
 with it up or down, the arithmetic of the toggle in both directions (including a window the user
 resized while the strip was up, and a toggle that cannot be honoured on a page that has no strip
-element), the capture region a screenshot uses, the six controls and their order, the three
-refusals being the engine's own strings, the read-then-call sequence against a fake session, and
-that every name the strip reads is one the loader surface answers.
+element), the six controls and their order, the three refusals being the engine's own strings, the
+read-then-call sequence against a fake session, and that every name the strip reads is one the
+loader surface answers.
 
 What needs a real client: everything below.
 
@@ -1307,10 +1307,7 @@ What needs a real client: everything below.
 - **No strip has been seen.** The Electron app cannot be started in this environment (PPAPI Flash
   and a real display are needed, and the app was never launched while this ticket was written), so
   every box above is unticked on purpose. What is asserted instead is the arithmetic and the data:
-  the geometry, the capture rectangle, the controls, and the routing of each press into the engine
-  or into the loader's own names.
-- **The screenshot path excludes the strip** by construction: `res/instances.js` captures from
-  below it (`captureRect`), and a window that is not the wrapper - a feature window, a Ruffle
-  page - is not cut at all. That the capture looks right on screen is a display check.
+  the geometry, the controls, and the routing of each press into the engine or into the loader's
+  own names.
 - **The surface's own aspect** depends on the game's `scale` parameter, which this ticket does not
   touch: the wrapper still passes the plugin's own wrap config through.

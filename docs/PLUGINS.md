@@ -479,7 +479,7 @@ for file IO, dialogs or windows: those stay in main and reach the page as messag
 | Permission | Gates |
 |------------|--------|
 | `web-request` | `registerSessionRules` |
-| `inject-scripts` | `registerNavigationHooks` when it injects, `registerBrowserPreload` |
+| `inject-scripts` | `registerNavigationHooks` when it injects |
 | `net-fetch` | `net.fetchText` (+ allowlist) |
 | `flash-trust` | `trustFlashUrls` |
 | `persistent-store` | `getStore` |
@@ -570,7 +570,7 @@ Available on `host` inside `activate(host)`:
 
 **Game access:** `declareGameOrigin({ routes, files, userAgent })` (4.9), `bridge.attach()` / `bridge.call(name, args)` (4.11), `registerPacketSteering(declaration)` (the packet layer)
 
-**Chrome:** `registerBrowserPreload(relativePath)`, `registerKeybindDefaults(obj)`, `registerKeybinds([...])`, `registerMenus(fn)`, `registerMenuPages({ appUsefulPages, gameMenuPages })`, `registerFeatureWindows([...])`, `registerSettingsSection(section)`, `registerLocales(catalog)`
+**Chrome:** `registerKeybindDefaults(obj)`, `registerKeybinds([...])`, `registerMenus(fn)`, `registerMenuPages({ appUsefulPages, gameMenuPages })`, `registerFeatureWindows([...])`, `registerSettingsSection(section)`, `registerLocales(catalog)`
 
 **Network / pages:** `registerSessionRules([...])`, `registerNavigationHooks(hooks)`, `net.fetchText(url)`
 

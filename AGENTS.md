@@ -34,7 +34,7 @@ The test workflow runs `npm test` on pull requests and packages the Windows app 
 | `plugins/_template/` | Starter plugin for third-party games |
 | `res/flash.js` | Picks platform/arch-specific PPAPI binary from `FlashPlayer/` and registers it with `app.commandLine.appendSwitch` |
 | `res/const.js` | Core app-wide constants (no game URLs: those live in plugins; exposes `customSwfUrl` for the platform SWF override) |
-| `res/instances.js` | Window factory, screenshot capture, context menus; delegates did-finish-load to plugin navigation hooks when set |
+| `res/instances.js` | Window factory and context menus; delegates did-finish-load to plugin navigation hooks when set |
 | `res/keybindings.js` | Registers app keybinds; Settings IPC for `aquastar.json` |
 | `res/windows/config.js` | `BrowserWindow` configs for the platform's own windows (settings, game, browser). Plugins define their feature windows themselves (`host.registerFeatureWindows`) |
 | `res/windows/menu.js` | Builds the app/context menu; Useful Pages prefer plugin menu registry when present |

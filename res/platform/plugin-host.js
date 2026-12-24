@@ -46,7 +46,6 @@ function createPluginHost(options) {
         packetSteering: [],
         navigationHooks: null,
         featureWindows: [],
-        browserPreload: null,
         keybindDefaults: {},
         keybinds: [],
         menus: [],
@@ -167,23 +166,6 @@ function createPluginHost(options) {
             }
         }
         return false;
-    }
-
-    function hostPathInsidePlugin(relativePath) {
-        if (schema.hasPathEscape(relativePath)) {
-            throw new Error(
-                '[AquGrim:plugins] relativePath must stay inside the plugin root'
-            );
-        }
-        const resolved = path.resolve(options.pluginRoot, relativePath);
-        const rootResolved = path.resolve(options.pluginRoot);
-        const prefix = rootResolved.endsWith(path.sep) ? rootResolved : rootResolved + path.sep;
-        if (resolved !== rootResolved && resolved.indexOf(prefix) !== 0) {
-            throw new Error(
-                '[AquGrim:plugins] relativePath escaped plugin root'
-            );
-        }
-        return resolved;
     }
 
     // docs/PLUGINS.md §4.3: navigation hooks run only for hosts the manifest names
@@ -347,19 +329,6 @@ function createPluginHost(options) {
                 assertUniqueIds(state.featureWindows, winDef, 'feature window');
                 state.featureWindows.push(winDef);
             });
-        },
-
-        /**
-         * Preload script for the platform's browser windows (the pages a plugin links to, such
-         * as a wiki). Path is relative to the plugin root. Runs in sandboxed renderers, so it
-         * may only require('electron'). Requires permission inject-scripts.
-         */
-        registerBrowserPreload: function (relativePath) {
-            requirePermission('registerBrowserPreload', 'inject-scripts');
-            if (typeof relativePath !== 'string' || !relativePath) {
-                throw new Error('[AquGrim:plugins] registerBrowserPreload expects a relative path');
-            }
-            state.browserPreload = hostPathInsidePlugin(relativePath);
         },
 
         registerSessionRules: function (rules) {

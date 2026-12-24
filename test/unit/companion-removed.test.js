@@ -104,6 +104,33 @@ test('the removed web-tools manifest contract is gone', () => {
   );
 });
 
+test('orphaned browser-preload and screenshot helpers are gone', () => {
+  const host = platform.createPluginHost({
+    manifest: {
+      id: 'removal-probe',
+      name: 'Removal probe',
+      version: '1.0.0',
+      apiVersion: 1,
+      main: 'main.js',
+      minAppVersion: '0.0.0',
+      permissions: ['inject-scripts'],
+      injectHostPatterns: ['example.com']
+    },
+    pluginRoot: path.join(repoRoot, 'test/fixtures/sample-plugin'),
+    deps: {}
+  });
+  assert.strictEqual(typeof host.registerBrowserPreload, 'undefined');
+  assert.strictEqual(typeof platform.pluginRuntime.getBrowserPreload, 'undefined');
+
+  const configSrc = fs.readFileSync(path.join(repoRoot, 'res/windows/config.js'), 'utf8');
+  assert.strictEqual(configSrc.indexOf('getBrowserPreload'), -1);
+  const instancesSrc = fs.readFileSync(path.join(repoRoot, 'res/instances.js'), 'utf8');
+  assert.strictEqual(instancesSrc.indexOf('takeSS'), -1);
+  assert.strictEqual(instancesSrc.indexOf('notifyWin'), -1);
+  const chromeSrc = fs.readFileSync(path.join(repoRoot, 'res/windows/game-chrome.js'), 'utf8');
+  assert.strictEqual(chromeSrc.indexOf('captureRect'), -1);
+});
+
 test('helper-process dispatch and its permission are gone', () => {
   assert.strictEqual(fs.existsSync(path.join(repoRoot, 'res/platform/helper-process.js')), false);
   const main = fs.readFileSync(path.join(repoRoot, 'main.js'), 'utf8');

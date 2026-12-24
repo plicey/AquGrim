@@ -1,12 +1,12 @@
 // The game window's chrome strip (ticket #45), platform half: the layout the active plugin asks
 // for. The strip's controls belong to the plugin that declares them and are tested with it
-// (grimlite-chrome.test.js); what is the platform's own is the geometry - how tall the strip is,
-// what size the window is with it up and without it, and what the screenshot path excludes.
+// (grimlite-chrome.test.js); what is the platform's own is the geometry - how tall the strip is
+// and what size the window is with it up and without it.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
-const { createGameChrome, captureRect } = require('../../res/windows/game-chrome.js');
+const { createGameChrome } = require('../../res/windows/game-chrome.js');
 const { createPluginHost } = require('../../res/platform/plugin-host.js');
 
 const PLAIN = { width: 960, height: 530 };
@@ -65,7 +65,7 @@ test('the game page reclaims Ruffle focus for movement keys', () => {
   assert.ok(wrapper.includes('player.tabIndex = 0'));
 });
 
-test('a plugin that declares no chrome leaves the game window at the size the screenshot path assumes', () => {
+test('a plugin that declares no chrome leaves the game window at its plain size', () => {
   const plain = harness(null);
   assert.strictEqual(plain.chrome.available(), false);
   assert.strictEqual(plain.chrome.height(), 0);
@@ -87,9 +87,6 @@ test('the strip takes its height from the plugin and the game surface keeps its 
   // The surface is plain-sized whether the strip is up or not; the window is what grows.
   assert.deepStrictEqual(on.chrome.contentSize(on.win), { width: 960, height: 557 });
   assert.strictEqual(on.chrome.stripHeight(on.win), 27);
-  const rect = captureRect({ width: 960, height: 557 }, on.chrome.stripHeight(on.win));
-  assert.deepStrictEqual(rect, { x: 0, y: 27, width: 960, height: 530 },
-    'the default capture region is the surface, not the window');
 });
 
 test('the render scale is per-window, bounded, and travels with the page view', async () => {
@@ -168,11 +165,6 @@ test('one window\'s strip does not move another\'s', () => {
     isDestroyed: function () { return false; } }), true);
 });
 
-test('the capture region is the whole window when no strip is up', () => {
-  assert.deepStrictEqual(captureRect({ width: 960, height: 530 }, 0),
-    { x: 0, y: 0, width: 960, height: 530 });
-});
-
 test('a game window whose page cannot draw a strip keeps the plain size, strip or not', () => {
   const on = harness(DECLARATION);
   // res/instances.js marks each window with whether it loaded the wrapper page. A Ruffle page or
@@ -190,19 +182,16 @@ test('a game window whose page cannot draw a strip keeps the plain size, strip o
   assert.strictEqual(on.chrome.stripHeight(on.win), 27);
 });
 
-test('a window nothing marked as a strip host is not captured 27 px short', () => {
+test('a window nothing marked as a strip host is not given a strip', () => {
   const on = harness(DECLARATION);
   // A plugin's own feature windows (res/windows/feature-window-controller.js) are built straight
   // from BrowserWindow and never pass through res/instances.js, so they carry no marker at all.
-  // The screenshot path runs on whatever window is focused, so an unmarked window has to read as
-  // "no strip" rather than as "a strip until told otherwise": its capture region must stay the
-  // whole content area, exactly as it was before this ticket.
+  // An unmarked window has to read as "no strip" rather than as "a strip until told otherwise".
   const feature = { id: 21, isDestroyed: function () { return false; },
     getContentSize: function () { return [480, 700]; } };
   assert.strictEqual(on.chrome.isEnabled(feature), false);
   assert.strictEqual(on.chrome.stripHeight(feature), 0);
-  assert.deepStrictEqual(captureRect(feature.getContentSize(), on.chrome.stripHeight(feature)),
-    { x: 0, y: 0, width: 480, height: 700 });
+  assert.deepStrictEqual(on.chrome.setEnabled(feature, true), { enabled: false, height: 0 });
   // The game window that did load the wrapper is unaffected by that default.
   assert.strictEqual(on.chrome.stripHeight(on.win), 27);
 });
