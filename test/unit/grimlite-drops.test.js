@@ -11,14 +11,15 @@ const path = require('path');
 const url = require('url');
 
 const platform = require('../../res/platform');
-const drops = require('../../plugins/grimlite-parity/features/drops/drops.js');
-const { createDropWindow } = require('../../plugins/grimlite-parity/features/drops/drop-window.js');
-const dropWindowModule = require('../../plugins/grimlite-parity/features/drops/drop-window.js');
-const { createDropGame } = require('../../plugins/grimlite-parity/features/drops/drop-game.js');
-const bridgeModule = require('../../plugins/grimlite-parity/bridge.js');
+const drops = require('../../src/client/features/drops/drops.js');
+const { createDropWindow } = require('../../src/client/features/drops/drop-window.js');
+const dropWindowModule = require('../../src/client/features/drops/drop-window.js');
+const { createDropGame } = require('../../src/client/features/drops/drop-game.js');
+const bridgeModule = require('../../src/client/bridge.js');
 
 const repoRoot = path.join(__dirname, '../..');
 const pluginRoot = path.join(repoRoot, 'plugins/grimlite-parity');
+const clientRoot = path.join(repoRoot, 'src/client');
 const fixtures = path.join(__dirname, '../fixtures/grimlite-drops');
 const reference = require(path.join(fixtures, 'reference.json'));
 const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
@@ -566,7 +567,7 @@ test('the drop window is the app\'s own kind: a sandboxed page, no Flash, its ow
   assert.strictEqual(config.webPreferences.nodeIntegration, false);
   assert.strictEqual(config.useContentSize, true);
   const page = url.fileURLToPath(found[0].url);
-  assert.ok(page.indexOf(pluginRoot) === 0 && fs.existsSync(page), 'missing page: ' + page);
+  assert.ok(page.indexOf(clientRoot) === 0 && fs.existsSync(page), 'missing page: ' + page);
   const preload = config.webPreferences.preload;
   assert.ok(fs.existsSync(preload), 'missing preload: ' + preload);
   const source = fs.readFileSync(preload, 'utf8');

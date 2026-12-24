@@ -18,10 +18,10 @@
 // the calls reach the movie by the reference's own name with the primitive its signature takes.
 const assert = require('assert');
 
-const surface = require('../../plugins/grimlite-parity/loader-surface.js');
-const sessionModel = require('../../plugins/grimlite-parity/bot/session.js');
-const engineModel = require('../../plugins/grimlite-parity/bot/engine.js');
-const catalog = require('../../plugins/grimlite-parity/bot/command-catalog.js');
+const surface = require('../../src/client/loader-surface.js');
+const sessionModel = require('../../src/client/bot/session.js');
+const engineModel = require('../../src/client/bot/engine.js');
+const catalog = require('../../src/client/bot/command-catalog.js');
 
 /** A command shaped the way the reader hands one to the engine. */
 function command(className, properties) {
@@ -1305,7 +1305,7 @@ test('a saved bot that kills and joins runs without edits', async () => {
     // necrodungeon-a/r22/Down and a CmdKill over "*" with KillPriority "id-49,id-50" - read
     // through this app's own reader, so the class names and field shapes are the file's.
     const fs = require('fs');
-    const bots = require('../../plugins/grimlite-parity/bot/bots.js');
+    const bots = require('../../src/client/bot/bots.js');
     const source = '/var/tmp/grimlite-src/Resources/Bots/kill_with_monster_id.gbot';
     if (!fs.existsSync(source)) {
         console.log('  (skip: the reference corpus is not on this machine)');

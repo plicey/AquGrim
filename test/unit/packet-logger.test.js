@@ -6,10 +6,11 @@ const fs = require('fs');
 const path = require('path');
 
 const platform = require('../../res/platform');
-const feed = require('../../plugins/grimlite-parity/features/packets/frames.js');
+const feed = require('../../src/client/features/packets/frames.js');
 
 const repoRoot = path.join(__dirname, '../..');
 const pluginRoot = path.join(repoRoot, 'plugins/grimlite-parity');
+const clientRoot = path.join(repoRoot, 'src/client');
 const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
 const FRAME_CHANNEL = 'plugin:grimlite-parity:packetFrame';
 
@@ -324,11 +325,11 @@ test('the logger reads through packet-tap and its embedded Spammer writes throug
     'packet-send is declared for the spammer and tamperer, which are separate tickets'
   );
 
-  const logger = fs.readFileSync(path.join(pluginRoot, 'features/packets/logger.html'), 'utf8');
+  const logger = fs.readFileSync(path.join(clientRoot, 'features/packets/logger.html'), 'utf8');
   assert.ok(/Clear/.test(logger) && /Copy/.test(logger), 'the reference window has Copy and Clear');
   const source = ['frames.js', 'logger.js', 'preload_logger.js']
     .map(function (file) {
-      return fs.readFileSync(path.join(pluginRoot, 'features/packets', file), 'utf8');
+      return fs.readFileSync(path.join(clientRoot, 'features/packets', file), 'utf8');
     })
     .join('\n');
   assert.ok(/packets\.send/.test(source), 'the embedded Spammer writes through host.packets.send');

@@ -1,6 +1,6 @@
-// The parity plugin scaffold (spec #19): it loads as a bundled plugin, boots the app with a
-// local placeholder page because nothing game-specific is wired yet, and contributes its own
-// menu entry and one feature window.
+// The parity client (spec #19): it lives in src/client and boots the app through the loopback
+// bridge, and contributes its own menus, keybinds and feature windows. The old plugin location
+// keeps only the bootstrap manifest and a forwarding shim to the relocated client entry.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -9,12 +9,41 @@ const platform = require('../../res/platform');
 
 const repoRoot = path.join(__dirname, '../..');
 const pluginRoot = path.join(repoRoot, 'plugins/grimlite-parity');
+const clientRoot = path.join(repoRoot, 'src/client');
 const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
-const PLACEHOLDER_ID = 'grimlite-parity-placeholder';
 
 function manifest() {
   return JSON.parse(fs.readFileSync(path.join(pluginRoot, 'plugin.json'), 'utf8'));
 }
+
+test('the old plugin location forwards to the app-owned client source and keeps no duplicate copy', () => {
+  const shim = path.join(pluginRoot, 'main.js');
+  const entry = path.join(clientRoot, 'main.js');
+  assert.ok(fs.existsSync(entry), 'the client entry must live in src/client');
+  assert.strictEqual(
+    fs.readFileSync(shim, 'utf8').trim(),
+    "module.exports = require('../../src/client/main.js');",
+    'the compatibility entry must forward to the relocated client entry'
+  );
+  assert.strictEqual(require(shim), require(entry), 'the shim must export the client entry');
+  assert.strictEqual(typeof require(shim).activate, 'function');
+
+  ['bot', 'features', 'locales', 'bridge', 'assets', 'scripts', 'windows.js', 'bridge.js', 'game-origin.js'].forEach(
+    function (name) {
+      assert.strictEqual(fs.existsSync(path.join(pluginRoot, name)), false, name + ' must live only under src/client');
+    }
+  );
+});
+
+test('the unused placeholder feature page and its locale title are gone', () => {
+  assert.strictEqual(
+    fs.existsSync(path.join(clientRoot, 'features', 'placeholder')),
+    false,
+    'the unused placeholder page must be deleted'
+  );
+  const words = require(path.join(clientRoot, 'locales', 'en-US.js'));
+  assert.strictEqual(words.windowTitles.placeholder, undefined);
+});
 
 test('the parity plugin manifest validates on this app and declares apiVersion 2', () => {
   const raw = manifest();
@@ -69,12 +98,7 @@ test('the parity plugin is discovered as a bundled plugin and activates', async 
   assert.strictEqual(state.primaryGame.isGameUrl('https://example.com/other'), false);
   assert.strictEqual(state.primaryGame.isGameUrl('http://127.0.0.1:41234/game/other.swf'), false);
 
-  // Feature windows, in the app's window conventions (sandboxed, no Flash, dark page). The
-  // placeholder is the scaffold's; the packet logger (ticket #26) joins it.
-  const windows = state.featureWindows.filter(function (w) {
-    return w.id === PLACEHOLDER_ID;
-  });
-  assert.strictEqual(windows.length, 0, 'the scaffold placeholder is not part of the reference');
+  // Feature windows, in the app's window conventions (sandboxed, no Flash, dark page).
   assert.ok(state.featureWindows.length >= 1);
   const winConfig = state.featureWindows[0].config;
   assert.strictEqual(winConfig.webPreferences.sandbox, true);
@@ -88,9 +112,9 @@ test('the parity plugin is discovered as a bundled plugin and activates', async 
   const items = state.menus[0]({ labels: {}, keybinds: {} });
   assert.ok(items.length >= 1);
 
-  // Every entry of every submenu opens a window this plugin registered, and nothing else; the
-  // placeholder the scaffold shipped stays reachable. No window id is listed here on purpose, so
-  // adding a feature window means adding it to windows.js, never to this test.
+  // Every entry of every submenu opens a window this plugin registered, and nothing else. No
+  // window id is listed here on purpose, so adding a feature window means adding it to
+  // windows.js, never to this test.
   const registeredIds = state.featureWindows.map(function (w) {
     return w.id;
   });

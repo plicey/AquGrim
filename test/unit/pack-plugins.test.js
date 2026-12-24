@@ -8,8 +8,9 @@ const distRoot = path.join(repoRoot, 'dist');
 const REQUIRED_REL = [
   'plugins/grimlite-parity/plugin.json',
   'plugins/grimlite-parity/main.js',
-  'plugins/grimlite-parity/assets/aqua-bridge.swf',
-  'plugins/grimlite-parity/features/bot-manager/bot-manager.html'
+  'src/client/main.js',
+  'src/client/assets/aqua-bridge.swf',
+  'src/client/features/bot-manager/bot-manager.html'
 ];
 
 function assertFilesUnder(root, label) {
@@ -56,11 +57,11 @@ function listCandidateAppRoots() {
   return roots.filter((root, i, all) => all.indexOf(root) === i);
 }
 
-test('source tree includes bundled AquGrim client plugin files', () => {
+test('source tree includes relocated AquGrim client files and the plugin shim', () => {
   assertFilesUnder(repoRoot, 'source tree');
 });
 
-test('pack output includes bundled AquGrim client plugin files when dist exists', () => {
+test('pack output includes relocated AquGrim client files and the plugin shim when dist exists', () => {
   const requirePack = process.env.AQUASTAR_ASSERT_PACK === '1';
   const appRoots = listCandidateAppRoots();
   const packedRoots = appRoots.filter((root) =>
@@ -74,7 +75,7 @@ test('pack output includes bundled AquGrim client plugin files when dist exists'
       );
     }
     console.log(
-      '  (skip pack assert: no packed client plugin under dist/; pack is expensive — CI asserts after npm run pack)'
+      '  (skip pack assert: no packed client files under dist/; pack is expensive — CI asserts after npm run pack)'
     );
     return;
   }

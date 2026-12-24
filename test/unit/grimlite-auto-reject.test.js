@@ -3,7 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { createRequire } = require('module');
-const root = path.resolve(__dirname, '../../plugins/grimlite-parity');
+const root = path.resolve(__dirname, '../../src/client');
+const pluginManifest = require(path.resolve(__dirname, '../../plugins/grimlite-parity/plugin.json'));
 const bridgeModel = require(root + '/bridge.js');
 
 // Execute the actual callback body against live identity-bearing display doubles. Only AS3
@@ -75,7 +76,7 @@ function sessionHarness(answer, immediate = false) {
   const channel = {
     attach: async () => ({ ok: true }),
     call: async (name, args) => {
-      assert.ok(require(root + '/plugin.json').bridgeCallbacks.includes(name));
+      assert.ok(pluginManifest.bridgeCallbacks.includes(name));
       calls.push({ name, args });
       const value = answer(name, args, calls.length);
       return { ok: true, value: typeof value === 'string' ? value : JSON.stringify(value) };
@@ -128,7 +129,7 @@ test('missing UI retries are bounded, refusals propagate, and close stops retryi
 });
 
 test('RejectDrop ships as an allowed native callback in the compiled bridge', () => {
-  assert.ok(require(root + '/plugin.json').bridgeCallbacks.includes('RejectDrop'));
+  assert.ok(pluginManifest.bridgeCallbacks.includes('RejectDrop'));
   const raw = fs.readFileSync(root + '/assets/aqua-bridge.swf');
   const body = raw.subarray(0, 3).toString() === 'CWS'
     ? require('zlib').inflateSync(raw.subarray(8)) : raw.subarray(8);

@@ -6,8 +6,8 @@
 // variable dictionaries are static. The spec's ruling is the expected behaviour here.
 const assert = require('assert');
 
-const runtimeModel = require('../../plugins/grimlite-parity/bot/runtime.js');
-const catalog = require('../../plugins/grimlite-parity/bot/command-catalog.js');
+const runtimeModel = require('../../src/client/bot/runtime.js');
+const catalog = require('../../src/client/bot/command-catalog.js');
 
 function command(className, properties) {
   return catalog.makeCommand(className, properties);

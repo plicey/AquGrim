@@ -60,7 +60,7 @@ test('platform locales omit plugin UI strings and copy that mentions plugins', (
       code + ' catalog source must not mention plugins'
     );
   });
-  const client = require('../../plugins/grimlite-parity/locales/en-US.js');
+  const client = require('../../src/client/locales/en-US.js');
   assert.strictEqual(client.settingsMessages.settingsSections, undefined);
 });
 

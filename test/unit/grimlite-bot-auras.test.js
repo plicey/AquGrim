@@ -19,12 +19,12 @@
 // exercised directly, because that is the object under test.
 const assert = require('assert');
 
-const auras = require('../../plugins/grimlite-parity/bot/auras.js');
-const statements = require('../../plugins/grimlite-parity/bot/statements-auras.js');
-const engineModel = require('../../plugins/grimlite-parity/bot/engine.js');
-const catalog = require('../../plugins/grimlite-parity/bot/command-catalog.js');
-const sessionModel = require('../../plugins/grimlite-parity/bot/session.js');
-const surface = require('../../plugins/grimlite-parity/loader-surface.js');
+const auras = require('../../src/client/bot/auras.js');
+const statements = require('../../src/client/bot/statements-auras.js');
+const engineModel = require('../../src/client/bot/engine.js');
+const catalog = require('../../src/client/bot/command-catalog.js');
+const sessionModel = require('../../src/client/bot/session.js');
+const surface = require('../../src/client/loader-surface.js');
 
 // The two shapes the reference's handlers read: a raw server frame, whose payload sits at b.o
 // (Flash.cs ProcessPacketFromServer), and the pext event, whose payload is params.dataObj (that
@@ -982,7 +982,7 @@ test('the plugin builds its bot sessions with the packet tap wired in', () => {
   // every aura read (and says so), which is a whole half of this ticket going missing while the
   // tests above still pass against their own fakes. So the plugin's own factory is read here.
   const source = require('fs').readFileSync(
-    require('path').join(__dirname, '../../plugins/grimlite-parity/main.js'), 'utf8');
+    require('path').join(__dirname, '../../src/client/main.js'), 'utf8');
   const call = source.slice(source.indexOf('createSession: function'));
   const body = call.slice(0, call.indexOf('log: function (line)'));
   assert.ok(/packets:\s*host\.packets/.test(body),
@@ -1117,7 +1117,7 @@ test('a readiness batch with a refused cell is unreadable, not a ready skill', a
 });
 
 test('the packet reader decodes the live SmartFox compressed-drop format and refuses invalid data', () => {
-  const reader = require('../../plugins/grimlite-parity/bot/auras.js').frameText;
+  const reader = require('../../src/client/bot/auras.js').frameText;
   const wire = require('fs').readFileSync(require('path').join(__dirname,
     '../fixtures/grimlite-drops/dropItem-compressed.txt'), 'utf8').trim();
   const payload = JSON.parse(reader(Buffer.from(wire))).b.o;

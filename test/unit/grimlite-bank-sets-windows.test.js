@@ -12,12 +12,13 @@ const platform = require('../../res/platform');
 const {
   createBankWindow,
   createFromHost: createBankWindowFromHost
-} = require('../../plugins/grimlite-parity/features/bank/bank-window.js');
-const { createSetsWindow } = require('../../plugins/grimlite-parity/features/sets/sets-window.js');
-const bridge = require('../../plugins/grimlite-parity/bridge.js');
+} = require('../../src/client/features/bank/bank-window.js');
+const { createSetsWindow } = require('../../src/client/features/sets/sets-window.js');
+const bridge = require('../../src/client/bridge.js');
 
 const repoRoot = path.join(__dirname, '../..');
 const pluginRoot = path.join(repoRoot, 'plugins/grimlite-parity');
+const clientRoot = path.join(repoRoot, 'src/client');
 const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
 
 const WINDOW_IDS = ['grimlite-parity-bank', 'grimlite-parity-sets'];
@@ -51,7 +52,7 @@ test('the Bank window is registered in the app\'s window conventions', async () 
     assert.strictEqual(config.useContentSize, true, id + ' sizes its content');
     assert.ok(/^file:\/\//.test(found[0].url), id + ' must be a local page');
     const page = url.fileURLToPath(found[0].url);
-    assert.ok(page.indexOf(pluginRoot) === 0, id + ' page must live in the plugin');
+    assert.ok(page.indexOf(clientRoot) === 0, id + ' page must live in src/client');
     assert.ok(fs.existsSync(page), 'missing page file: ' + page);
     const preload = url.fileURLToPath('file://' + found[0].config.webPreferences.preload);
     assert.ok(fs.existsSync(preload), 'missing preload: ' + preload);
@@ -139,8 +140,8 @@ test('the Bank window reaches its logic through the window\'s own channels', asy
   const window = createBankWindow({ game: game });
 
   assert.deepStrictEqual(await window.handle('bankCategories'), {
-    categories: require(path.join(pluginRoot, 'features/bank/bank.js')).CATEGORIES,
-    acChoices: require(path.join(pluginRoot, 'features/bank/bank.js')).AC_CHOICES
+    categories: require(path.join(clientRoot, 'features/bank/bank.js')).CATEGORIES,
+    acChoices: require(path.join(clientRoot, 'features/bank/bank.js')).AC_CHOICES
   });
 
   const result = await window.handle('bankCategory', null, [
@@ -159,7 +160,7 @@ test('the Bank window reads plugin messages after activation has merged its loca
     }
   }, { game: {} });
 
-  messages = require('../../plugins/grimlite-parity/locales/en-US.js').bankMessages;
+  messages = require('../../src/client/locales/en-US.js').bankMessages;
   const loaded = await window.handle('bankMessages');
 
   assert.strictEqual(loaded.title, 'Bank');
@@ -207,7 +208,7 @@ test('the Sets window lists, adds, saves, opens, clears and equips through its c
         const file = path.join(setsDir, relative);
         return Promise.resolve({
           canceled: false, path: file,
-          entries: require(path.join(pluginRoot, 'features/sets/sets.js'))
+          entries: require(path.join(clientRoot, 'features/sets/sets.js'))
             .parseSet(fs.readFileSync(file, 'utf8')).entries,
           error: null
         });

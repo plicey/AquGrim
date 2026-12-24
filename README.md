@@ -1,7 +1,7 @@
 # AquGrim
 ![AquGrimLogo](Icon/Icon_1024.png)
 
-AquGrim is a Flash-capable companion launcher (Electron 11 + PPAPI). Its default plugin is the **AquGrim** client (`plugins/grimlite-parity/`), and it can be extended for other Flash games.
+AquGrim is a Flash-capable companion launcher (Electron 11 + PPAPI). Its **AquGrim** client lives in `src/client/` (with a temporary manifest shim at `plugins/grimlite-parity/`), and it can be extended for other Flash games.
 
 **Writing a plugin:** full guide in [`docs/PLUGINS.md`](docs/PLUGINS.md). Worked example: [`plugins/example-companion/`](plugins/example-companion/) (stage + Flash, GitHub keybinds, dashboard). Empty stub: [`plugins/_template/`](plugins/_template/). Design: [`docs/design/plugin-architecture.md`](docs/design/plugin-architecture.md).
 

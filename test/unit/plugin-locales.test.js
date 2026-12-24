@@ -22,7 +22,7 @@ test('platform locale catalogs keep chrome and omit removed companion feature na
 
 test('mergePluginLocales applies the client catalog without clobbering platformMessages', () => {
   locale.mergePluginLocales({
-    'en-US': require('../../plugins/grimlite-parity/locales/en-US.js')
+    'en-US': require('../../src/client/locales/en-US.js')
   });
   locale.detectLang('en-US', {
     help: 'F1',

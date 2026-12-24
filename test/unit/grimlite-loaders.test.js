@@ -15,10 +15,10 @@ const fs = require('fs');
 const path = require('path');
 
 const platform = require('../../res/platform');
-const grabbers = require('../../plugins/grimlite-parity/features/loaders/grabbers.js');
-const xml = require('../../plugins/grimlite-parity/features/loaders/xml.js');
-const game = require('../../plugins/grimlite-parity/features/loaders/game.js');
-const loaders = require('../../plugins/grimlite-parity/features/loaders/loaders.js');
+const grabbers = require('../../src/client/features/loaders/grabbers.js');
+const xml = require('../../src/client/features/loaders/xml.js');
+const game = require('../../src/client/features/loaders/game.js');
+const loaders = require('../../src/client/features/loaders/loaders.js');
 
 const repoRoot = path.join(__dirname, '../..');
 const pluginRoot = path.join(repoRoot, 'plugins/grimlite-parity');

@@ -2,9 +2,9 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
-const grammar = require('../../plugins/grimlite-parity/features/auto-attack/grammar.js');
-const { createRunner } = require('../../plugins/grimlite-parity/features/auto-attack/runner.js');
-const presets = require('../../plugins/grimlite-parity/features/chrome/skill-presets.js');
+const grammar = require('../../src/client/features/auto-attack/grammar.js');
+const { createRunner } = require('../../src/client/features/auto-attack/runner.js');
+const presets = require('../../src/client/features/chrome/skill-presets.js');
 
 const REPO = path.join(__dirname, '../..');
 
@@ -44,7 +44,7 @@ test('the rotation grammar and the preset parser are one module', () => {
     { index: '2', safe: true, isMp: false, op: '>=', value: 50, wait: false }
   ]);
   const page = fs.readFileSync(path.join(REPO,
-    'plugins/grimlite-parity/features/auto-attack/auto-attack.html'), 'utf8');
+    'src/client/features/auto-attack/auto-attack.html'), 'utf8');
   assert.ok(page.indexOf('<script src="grammar.js"></script>') !== -1,
     'the editor loads the same grammar module');
   assert.strictEqual(page.indexOf('skill-step.js'), -1, 'the old builder script is gone');

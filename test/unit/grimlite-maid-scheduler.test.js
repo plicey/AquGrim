@@ -4,10 +4,10 @@
 // (Grimoire/Networking/Handlers/Maid/PartyChatHandler.cs, PartyInvitationHandler.cs).
 const assert = require('assert');
 
-const config = require('../../plugins/grimlite-parity/features/maid/config.js');
-const party = require('../../plugins/grimlite-parity/features/maid/party.js');
-const maidModel = require('../../plugins/grimlite-parity/features/maid/maid.js');
-const { createLoaderSurface } = require('../../plugins/grimlite-parity/loader-surface.js');
+const config = require('../../src/client/features/maid/config.js');
+const party = require('../../src/client/features/maid/party.js');
+const maidModel = require('../../src/client/features/maid/maid.js');
+const { createLoaderSurface } = require('../../src/client/loader-surface.js');
 
 // A game stand-in: a table of loader answers and a record of every call the scheduler made.
 function fakeGame(answers) {
@@ -544,7 +544,7 @@ test('the two keys toggle the two states, whichever way the window or the key as
   assert.strictEqual(fake.maid.toggleStopAttack(), false);
   // The reference's own checkbox names: Unfollow (R) and StopAttack (T).
   assert.ok(/Unfollow/.test(require('fs').readFileSync(
-    require('path').join(__dirname, '../../plugins/grimlite-parity/features/maid/maid.html'), 'utf8')));
+    require('path').join(__dirname, '../../src/client/features/maid/maid.html'), 'utf8')));
 });
 
 test('a skill the game could not answer is reported, never counted as a cast that happened', async () => {
@@ -1085,7 +1085,7 @@ test('Chrono Shadow forces every cast, as the reference\'s useSkill helper does'
 // Game.as moveToArea copies uoBranch leaves verbatim into uoTree, keyed by uoName
 // (:2121-2149); strUsername is not required there. Exercise the actual loader adapter.
 function packetLeafMaid(stopAttack) {
-  const { createMaidGameAccess } = require('../../plugins/grimlite-parity/features/maid/game-access.js');
+  const { createMaidGameAccess } = require('../../src/client/features/maid/game-access.js');
   const callbacks = [];
   let target = null;
   const paths = {

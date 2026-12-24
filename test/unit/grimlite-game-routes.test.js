@@ -17,7 +17,7 @@
 const assert = require('assert');
 const path = require('path');
 
-const pluginRoot = path.join(__dirname, '../../plugins/grimlite-parity');
+const pluginRoot = path.join(__dirname, '../../src/client');
 const gameCallsModule = require(path.join(pluginRoot, 'game-calls.js'));
 
 // A bridge that behaves like the stock game behind the real bridge: it answers the game's own

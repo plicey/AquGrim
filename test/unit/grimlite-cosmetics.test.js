@@ -17,14 +17,15 @@ const url = require('url');
 const vm = require('vm');
 
 const platform = require('../../res/platform');
-const cosmetics = require('../../plugins/grimlite-parity/features/cosmetics/cosmetics.js');
-const { createGameAccess } = require('../../plugins/grimlite-parity/features/cosmetics/game-access.js');
-const { createCosmeticsWindow } = require('../../plugins/grimlite-parity/features/cosmetics/cosmetics-window.js');
-const { createCosmeticsDialogs } = require('../../plugins/grimlite-parity/features/cosmetics/cosmetics-dialogs.js');
+const cosmetics = require('../../src/client/features/cosmetics/cosmetics.js');
+const { createGameAccess } = require('../../src/client/features/cosmetics/game-access.js');
+const { createCosmeticsWindow } = require('../../src/client/features/cosmetics/cosmetics-window.js');
+const { createCosmeticsDialogs } = require('../../src/client/features/cosmetics/cosmetics-dialogs.js');
 
 const repoRoot = path.join(__dirname, '../..');
 const pluginRoot = path.join(repoRoot, 'plugins/grimlite-parity');
-const featureDir = path.join(pluginRoot, 'features/cosmetics');
+const clientRoot = path.join(repoRoot, 'src/client');
+const featureDir = path.join(clientRoot, 'features/cosmetics');
 const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
 const WINDOW_ID = 'grimlite-parity-cosmetics';
 
@@ -701,7 +702,7 @@ test('the window is registered in the app\'s own window conventions', async () =
   assert.strictEqual(config.webPreferences.nodeIntegration, false);
   assert.strictEqual(config.useContentSize, true);
   const page = url.fileURLToPath(found[0].url);
-  assert.ok(page.indexOf(pluginRoot) === 0, 'the page must live in the plugin');
+  assert.ok(page.indexOf(clientRoot) === 0, 'the page must live in src/client');
   assert.ok(fs.existsSync(page), 'missing page file: ' + page);
   const preload = config.webPreferences.preload;
   assert.ok(fs.existsSync(preload), 'missing preload: ' + preload);

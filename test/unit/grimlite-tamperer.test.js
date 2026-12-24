@@ -3,7 +3,7 @@
 // what each hooks, the filter, the two send buttons, the Clear button and the append shape.
 const assert = require('assert');
 
-const tamperer = require('../../plugins/grimlite-parity/features/packets/tamperer.js');
+const tamperer = require('../../src/client/features/packets/tamperer.js');
 
 function wire(options) {
   const opts = options || {};

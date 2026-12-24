@@ -7,9 +7,9 @@
 // relogin are fakes here, so every rule below is asserted without Flash and without a window.
 const assert = require('assert');
 
-const engineModel = require('../../plugins/grimlite-parity/bot/engine.js');
-const catalog = require('../../plugins/grimlite-parity/bot/command-catalog.js');
-const items = require('../../plugins/grimlite-parity/bot/items.js');
+const engineModel = require('../../src/client/bot/engine.js');
+const catalog = require('../../src/client/bot/command-catalog.js');
+const items = require('../../src/client/bot/items.js');
 
 function command(className, properties) {
   return catalog.makeCommand(className, properties);

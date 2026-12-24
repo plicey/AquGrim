@@ -11,6 +11,7 @@ const { createOriginProxy } = require('../../res/platform/origin-proxy.js');
 
 const REPO = path.join(__dirname, '../..');
 const PARITY = path.join(REPO, 'plugins/grimlite-parity');
+const CLIENT = path.join(REPO, 'src/client');
 
 function get(url) {
   return new Promise(function (resolve, reject) {
@@ -62,7 +63,7 @@ test('the parity plugin boots the game from its own origin, with the bridge serv
     }
   });
 
-  const bridgeModule = require(path.join(PARITY, 'game-origin.js'));
+  const bridgeModule = require(path.join(CLIENT, 'game-origin.js'));
   const files = bridgeModule.files();
   assert.ok(files && Object.keys(files).length, 'the plugin must serve the bridge SWF itself');
   Object.keys(files).forEach(function (localPath) {
@@ -71,7 +72,7 @@ test('the parity plugin boots the game from its own origin, with the bridge serv
 
   let baseUrl = '';
   try {
-    await require(path.join(PARITY, 'main.js')).activate(host);
+    await require(path.join(CLIENT, 'main.js')).activate(host);
     baseUrl = 'http://127.0.0.1:' + proxy.port;
     assert.strictEqual(baseUrl.indexOf('http://127.0.0.1:'), 0, baseUrl);
     const steering = host._getState().packetSteering[0];
@@ -115,7 +116,7 @@ test('the parity plugin boots the game from its own origin, with the bridge serv
 });
 
 test('the bridge starts Artix Loader4 so it can initialize the current game', function () {
-  const source = fs.readFileSync(path.join(PARITY, 'bridge/AquaBridge.as'), 'utf8');
+  const source = fs.readFileSync(path.join(CLIENT, 'bridge/AquaBridge.as'), 'utf8');
 
   // Loader4 performs startup and resolves the current game file itself. Loading Game*.swf
   // directly leaves it on its first frame without the login screen.
@@ -170,7 +171,7 @@ test('the bridge movie performs the six live-object calls in its own domain', fu
   // ExternalInterface - so the movie has to resolve it and make the call itself, in the domain the
   // game's classes were loaded into. The source is checked here, and the built asset below is
   // checked for the same names, so neither half can land without the other.
-  const source = fs.readFileSync(path.join(PARITY, 'bridge/AquaBridge.as'), 'utf8');
+  const source = fs.readFileSync(path.join(CLIENT, 'bridge/AquaBridge.as'), 'utf8');
 
   ['AttackMonster', 'AttackMonsterByMonMapId', 'UseSkill', 'ForceUseSkill', 'CancelTargetSelf',
     'SetTargetPvP'].forEach(function (name) {
@@ -234,7 +235,7 @@ test('the bridge movie performs the six live-object calls in its own domain', fu
 });
 
 test('the built bridge asset carries the call surface the manifest declares', function () {
-  const asset = path.join(PARITY, 'assets/aqua-bridge.swf');
+  const asset = path.join(CLIENT, 'assets/aqua-bridge.swf');
   assert.ok(fs.existsSync(asset), 'the bridge SWF must ship with the plugin');
 
   const zlib = require('zlib');
@@ -260,7 +261,7 @@ test('the built bridge asset carries the call surface the manifest declares', fu
     'the built bridge must carry the walk-only approach used with the basic attack off');
   assert.ok(text.indexOf('SHOW_ALL') !== -1,
     'the built bridge must carry the window-following scale mode');
-  const build = fs.readFileSync(path.join(PARITY, 'bridge/build.sh'), 'utf8');
+  const build = fs.readFileSync(path.join(CLIENT, 'bridge/build.sh'), 'utf8');
   assert.ok(/-default-size\s+960\s+550/.test(build),
     'the bridge stage must match the game and Loader4 960x550 stage');
   const windowConfig = fs.readFileSync(path.join(REPO, 'res/windows/config.js'), 'utf8');

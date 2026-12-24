@@ -30,9 +30,8 @@ Mark items with `[x]` when verified. Leave `[ ]` if not run yet.
 ## Grimlite Parity (scaffold)
 
 - [ ] Set active plugin to **Grimlite Parity**, restart
-- [ ] The window opens the plugin's local placeholder page (no game is wired yet)
-- [ ] Window menu shows the **Grimlite** entry → *Bot file*, *Eye Dropper*, *Notepad*, *About* and *Parity placeholder window*
-- [ ] **Alt+Shift+B / E / N / A / G** open those five (exactly one each, from a game window and from a browser window)
+- [ ] Window menu shows the **Grimlite** entry → *Bot file*, *Eye Dropper*, *Notepad*, *About*
+- [ ] **Alt+Shift+B / E / N / A** open those four (exactly one each, from a game window and from a browser window)
 - [ ] **F1** Help: platform section + "Grimlite Parity" section
 - [ ] Settings → General lists *Grimlite Parity (bundled) · 0.1.0* in the active plugin picker
 
@@ -118,7 +117,7 @@ permission gate) is covered by `npm test`.
 - [ ] Packet send (`sendClientPacket`) is **unverified**: the reference's `ExtHandler` signature
       could not be checked offline. The bridge tries the one-argument shape and falls back to the
       two-argument one; confirm against a live client which is right, then drop the other
-      (`plugins/grimlite-parity/bridge/AquaBridge.as`, `aqSendClientPacket`)
+      (`src/client/bridge/AquaBridge.as`, `aqSendClientPacket`)
 
 ## Packet logger (ticket #26) - needs a display, the network and an account
 
@@ -405,7 +404,7 @@ which helper they are waiting for instead of quietly returning nothing. Sign in 
 ## Packaging smoke
 
 - [ ] `npm run smoke:plugins`
-- [ ] Optional: `npm run pack` then confirm `plugins/grimlite-parity` and `plugins/example-companion` exist under the unpacked app (`resources/app` or equivalent)
+- [ ] Optional: `npm run pack` then confirm `src/client` and the `plugins/grimlite-parity` manifest shim exist under the unpacked app (`resources/app` or equivalent)
 
 ---
 
@@ -553,7 +552,7 @@ Two known limits to look for on that first run:
   resolves its target as the most recently created window this plugin says is its game, so two game
   windows are currently read as one. The bot engine itself is per-window and tested as such
   (`test/unit/grimlite-bot-runtime.test.js`); when the channel can be scoped, only the caller of
-  `createRuntimeManager` changes in `plugins/grimlite-parity/main.js`. The two-window box above
+  `createRuntimeManager` changes in `src/client/main.js`. The two-window box above
   cannot pass until then, and it is a bridge-channel property rather than a bot-engine one.
 - **Auto-relogin is not wired** (#35). The bot honours the setting by naming the gap and stopping,
   rather than silently ignoring a tick the user set.

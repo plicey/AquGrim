@@ -5,7 +5,7 @@ const path = require('path');
 const WebSocket = require('ws');
 
 const socketProxy = require('../../res/socketProxy.js');
-const clientRuffle = require('../../plugins/grimlite-parity/ruffle.js');
+const clientRuffle = require('../../src/client/ruffle.js');
 
 test('relay host allowlist: exact hosts and *.suffix only, deny by default', () => {
   assert.strictEqual(socketProxy.isAllowedHost('sock8.aq.com'), false, 'deny all until a plugin declares hosts');

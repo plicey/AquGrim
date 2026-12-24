@@ -23,6 +23,6 @@ test('originalKeybinds are platform-only; client ids live on the client plugin',
   );
   assert.ok(platformBlock.indexOf('settings:') !== -1);
   assert.ok(platformBlock.indexOf('grimliteMaidUnfollow:') === -1);
-  const src = fs.readFileSync(path.join(__dirname, '../../plugins/grimlite-parity/keybinds.js'), 'utf8');
+  const src = fs.readFileSync(path.join(__dirname, '../../src/client/keybinds.js'), 'utf8');
   assert.ok(src.indexOf("grimliteMaidUnfollow: 'Alt+Shift+U'") !== -1);
 });

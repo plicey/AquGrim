@@ -10,8 +10,8 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
-const zones = require('../../plugins/grimlite-parity/features/maid/zones.js');
-const surface = require('../../plugins/grimlite-parity/loader-surface.js');
+const zones = require('../../src/client/features/maid/zones.js');
+const surface = require('../../src/client/loader-surface.js');
 
 const REFERENCE_ROOTS = [
   process.env.GRIMLITE_CORPUS,
@@ -543,7 +543,7 @@ test('a tc; cycle continues past 120 passes and cancellation clears its timer', 
 test('picking a mode writes the priority list, the phrase list and the skill it forces', () => {
   // cmbUltraBoss_SelectedIndexChanged (:1269-1320), read as data so the selection and the handler
   // cannot drift apart. Every key it writes is one the config file already carries.
-  const config = require('../../plugins/grimlite-parity/features/maid/config.js');
+  const config = require('../../src/client/features/maid/config.js');
   assert.strictEqual(zones.MODE_FILLS.None, undefined, 'None writes nothing, which is its own branch');
   assert.strictEqual(zones.MODE_FILLS['Auto Potion'], undefined, 'and so does Auto Potion');
   const keys = ['AttackPriorityMonster', 'AttackPriority', 'SpecialMsg', 'SpecialAct'];
@@ -566,7 +566,7 @@ test('picking a mode writes the priority list, the phrase list and the skill it 
 });
 
 test('Auto Potion uses the first equipped potion with stock and its matching self aura', async () => {
-  const store = require('../../plugins/grimlite-parity/bot/auras.js').createAuraStore();
+  const store = require('../../src/client/bot/auras.js').createAuraStore();
   const items = [
     { sName: 'Potent Malice', bEquip: 0, iQty: 3 },
     { sName: 'Felicitous Philtre', bEquip: 1, iQty: 0 },
@@ -1690,7 +1690,7 @@ test('a call the bridge cannot make is reported once per name, in the surface\'s
 });
 
 test('every loader name these handlers ask for is one the surface names', () => {
-  const surface = require('../../plugins/grimlite-parity/loader-surface.js');
+  const surface = require('../../src/client/loader-surface.js');
   const named = surface.names();
   const done = surface.implemented();
   Object.keys(zones.LOADER_NAMES).forEach(function (name) {

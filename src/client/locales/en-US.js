@@ -83,7 +83,6 @@ exports.windowTitles = {
     loaders: 'Loaders and grabbers',
     sets: 'Set',
     botManager: 'Bot Manager',
-    placeholder: 'Placeholder',
     eyedropper: 'Eye Dropper',
     notepad: 'Notepad',
     about: 'About',

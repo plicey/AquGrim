@@ -2,10 +2,10 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const method = require('../helpers/as3-method');
-const { createGameCalls } = require('../../plugins/grimlite-parity/game-calls');
-const { createOptionsFeature } = require('../../plugins/grimlite-parity/features/options/options');
-const { createLoaderSurface } = require('../../plugins/grimlite-parity/loader-surface');
-const source = fs.readFileSync(path.join(__dirname, '../../plugins/grimlite-parity/bridge/AquaBridge.as'), 'utf8');
+const { createGameCalls } = require('../../src/client/game-calls');
+const { createOptionsFeature } = require('../../src/client/features/options/options');
+const { createLoaderSurface } = require('../../src/client/loader-surface');
+const source = fs.readFileSync(path.join(__dirname, '../../src/client/bridge/AquaBridge.as'), 'utf8');
 
 function native() {
   const listeners = new Set();

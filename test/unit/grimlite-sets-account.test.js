@@ -1,6 +1,6 @@
 const assert = require('assert');
 const path = require('path');
-const { createSetDialogs, createAccountSource } = require('../../plugins/grimlite-parity/features/sets/set-dialogs');
+const { createSetDialogs, createAccountSource } = require('../../src/client/features/sets/set-dialogs');
 
 test('account libraries use encoded case-insensitive live identity and fail closed', async () => {
     let name = '../Alice';
@@ -47,7 +47,7 @@ test('account paths reject stale same-name tokens and pending saves after switch
 });
 
 test('set snapshot and equip retain their starting account across asynchronous game reads', async () => {
-    const { createSetsWindow } = require('../../plugins/grimlite-parity/features/sets/sets-window');
+    const { createSetsWindow } = require('../../src/client/features/sets/sets-window');
     let key = '61';
     let saved = false;
     const equipped = [];
@@ -109,7 +109,7 @@ test('loading or saving an external set adds it to the current account quick-sel
 test('native set dialogs start in an existing account folder on the first save or load', async () => {
     const fs = require('fs');
     const os = require('os');
-    const { createFromHost } = require('../../plugins/grimlite-parity/features/sets/set-dialogs');
+    const { createFromHost } = require('../../src/client/features/sets/set-dialogs');
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'aquagrim-set-default-'));
     let key = '61';
     const asked = [];

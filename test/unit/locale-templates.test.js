@@ -63,7 +63,7 @@ test('the platform template carries no plugin strings and vice versa', () => {
     })
   );
   const clientKeys = Object.keys(
-    flatten(maker.loadCatalog(require.resolve('../../plugins/grimlite-parity/locales/template.js')), '', {})
+    flatten(maker.loadCatalog(require.resolve('../../src/client/locales/template.js')), '', {})
   );
   assert.ok(clientKeys.indexOf('logsMessages.title') !== -1);
   assert.ok(clientKeys.indexOf('dialogMessages.helpDetailExtra') !== -1);

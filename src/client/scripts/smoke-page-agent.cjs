@@ -4,7 +4,7 @@
 // login. Run it with a display (or xvfb):
 //
 //   env -u ELECTRON_RUN_AS_NODE xvfb-run -a node_modules/electron/dist/electron \
-//     plugins/grimlite-parity/scripts/smoke-page-agent.cjs --no-sandbox
+//     src/client/scripts/smoke-page-agent.cjs --no-sandbox
 const { app, BrowserWindow, ipcMain } = require('electron');
 const fs = require('fs');
 const os = require('os');
@@ -97,7 +97,7 @@ app.whenReady().then(async function () {
         },
         probeNames: ['getGameObject', 'UseSkill', 'getBridgeFps'],
         getAgentSource: function () {
-            return require(root + '/plugins/grimlite-parity/features/auto-attack/page-bundle.js').source();
+            return require(root + '/src/client/features/auto-attack/page-bundle.js').source();
         },
         log: function (line) { console.log('channel: ' + line); }
     });

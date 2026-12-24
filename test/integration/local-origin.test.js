@@ -5,7 +5,7 @@ const path = require('path');
 
 const { createPluginHost } = require('../../res/platform/plugin-host.js');
 const { createOriginProxy } = require('../../res/platform/origin-proxy.js');
-const gameOrigin = require('../../plugins/grimlite-parity/game-origin.js');
+const gameOrigin = require('../../src/client/game-origin.js');
 
 const REPO = path.join(__dirname, '../..');
 
@@ -39,8 +39,10 @@ test('a declared game origin serves the client game paths from loopback', async 
   const upstreamOrigin = 'http://127.0.0.1:' + upstream.address().port;
 
   let startedProxy = null;
-  const clientRoot = path.join(REPO, 'plugins/grimlite-parity');
-  const manifest = JSON.parse(fs.readFileSync(path.join(clientRoot, 'plugin.json'), 'utf8'));
+  const clientRoot = path.join(REPO, 'src/client');
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(REPO, 'plugins/grimlite-parity/plugin.json'), 'utf8')
+  );
   const routes = gameOrigin.routes().map(function (route) {
     return { prefix: route.prefix, origin: upstreamOrigin };
   });

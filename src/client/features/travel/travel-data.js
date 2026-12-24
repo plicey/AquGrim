@@ -9,7 +9,7 @@
 // game (ticket #48): Player.Join is world.gotoTown(map, cell, pad), Player.Jump is
 // world.moveToCell(cell, pad), Shops.Load is world.sendLoadShopRequest(id), Quests.Load is
 // world.showQuests([id], "q"). Every one of those names is implemented in
-// plugins/grimlite-parity/loader-surface.js, so nothing in this window waits on a helper the
+// src/client/loader-surface.js, so nothing in this window waits on a helper the
 // bridge does not carry.
 
 // The client-side "fake quest progress" frame the reference injects. This is its own literal, and

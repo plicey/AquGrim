@@ -7,9 +7,9 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
-const bots = require('../../plugins/grimlite-parity/bot/bots.js');
-const catalog = require('../../plugins/grimlite-parity/bot/command-catalog.js');
-const editor = require('../../plugins/grimlite-parity/bot/editor.js');
+const bots = require('../../src/client/bot/bots.js');
+const catalog = require('../../src/client/bot/command-catalog.js');
+const editor = require('../../src/client/bot/editor.js');
 
 const FIXTURES = path.join(__dirname, '../fixtures/grimlite-bots');
 

@@ -11,11 +11,11 @@
 // and without a window.
 const assert = require('assert');
 
-const engineModel = require('../../plugins/grimlite-parity/bot/engine.js');
-const statements = require('../../plugins/grimlite-parity/bot/statements.js');
-const sessionModel = require('../../plugins/grimlite-parity/bot/session.js');
-const surface = require('../../plugins/grimlite-parity/loader-surface.js');
-const catalog = require('../../plugins/grimlite-parity/bot/command-catalog.js');
+const engineModel = require('../../src/client/bot/engine.js');
+const statements = require('../../src/client/bot/statements.js');
+const sessionModel = require('../../src/client/bot/session.js');
+const surface = require('../../src/client/loader-surface.js');
+const catalog = require('../../src/client/bot/command-catalog.js');
 
 // The class names this ticket owns. Two of the player-HP rows are named after the class the
 // reference declares - CmdPlayersHPGreaterThan / CmdPlayersHPLessThan, which is what a .gbot's

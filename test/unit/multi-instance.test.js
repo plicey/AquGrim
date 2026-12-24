@@ -130,7 +130,7 @@ test('plugin configuration follows the temp copy while file-save folders stay pe
   const root = path.join(__dirname, '../..');
   const constant = fs.readFileSync(path.join(root, 'res/const.js'), 'utf8');
   const host = fs.readFileSync(path.join(root, 'res/platform/plugin-host.js'), 'utf8');
-  const main = fs.readFileSync(path.join(root, 'plugins/grimlite-parity/main.js'), 'utf8');
+  const main = fs.readFileSync(path.join(root, 'src/client/main.js'), 'utf8');
   assert.ok(constant.indexOf('app.aquaStarDataDirectory || persistentAppDataDirectory') !== -1);
   assert.ok(host.indexOf('persistentAppDataDirectory:') !== -1);
   assert.ok(main.indexOf("host.persistentAppDataDirectory || host.appDataDirectory, 'Bots'") !== -1);

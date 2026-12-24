@@ -22,7 +22,7 @@ function baseManifest(extra) {
 function makeHost(manifest, deps) {
   return createPluginHost({
     manifest: manifest,
-    pluginRoot: path.join(__dirname, '../../plugins/grimlite-parity'),
+    pluginRoot: path.join(__dirname, '../../src/client'),
     appVersion: '1.12.2',
     appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
     deps: deps || {}
@@ -148,7 +148,7 @@ test("PluginHost runs navigation hooks on the plugin's own pages, but not other 
     }
   });
   const hooks = host._getState().navigationHooks;
-  const pluginRoot = path.join(__dirname, '../../plugins/grimlite-parity');
+  const pluginRoot = path.join(__dirname, '../../src/client');
   const { pathToFileURL } = require('url');
 
   await hooks.onDidFinishLoad({ url: pathToFileURL(path.join(pluginRoot, 'demo.html')).href });

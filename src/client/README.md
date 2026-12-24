@@ -76,8 +76,7 @@ bridge, loader and game share one origin, which is what makes that domain access
 
 Features so far: the **Bot Manager**, the **Dev Test** window (type a function and arguments, call
 it, see the result, with the reference's own modes), the three packet tools opened from Packets →
-Sniffer / Spammer / Tamperer, the Bank and Sets windows, the three display windows above, and the
-placeholder window the scaffold shipped.
+Sniffer / Spammer / Tamperer, the Bank and Sets windows, and the three display windows above.
 
 The **Cosmetics** window (Client → Cosmetics, Alt+Shift+C) is the reference's own grid: eight
 rows (Helm, Armor, Class, Weapon, Off.H, Pet, Cape, Misc), each with a file box, a link box and a
@@ -99,7 +98,7 @@ registers.
 Rebuilding the bridge needs an AS3 compiler but no root:
 
 ```sh
-FLEX_HOME=<apache-flex-sdk> JDK_HOME=<jdk> sh plugins/grimlite-parity/bridge/build.sh
+FLEX_HOME=<apache-flex-sdk> JDK_HOME=<jdk> sh src/client/bridge/build.sh
 ```
 
 The header of that script carries the fetch recipe and the two environment variables mxmlc does
@@ -184,7 +183,6 @@ name or pretending the tick worked.
 - **Sets** — save, list, load, clear and equip `.gset` sets (#29).
 - **Options** (Alt+Shift+O) — the reference's seven option toggles and the walkspeed field (#34).
 - **Hotkeys** (Alt+Shift+H) — bind one key to one action from the reference's vocabulary (#34).
-- **Parity placeholder** (Alt+Shift+G).
 
 ## Loaders and grabbers (#31)
 
@@ -213,7 +211,6 @@ the reference loader's surface.
 - **Loaders/grabbers** (Alt+Shift+L) — the four loaders, the eight grabbers and their menus (#31).
 - **Fast travels** (Alt+Shift+T) — the destination buttons and the map bypasser (#32).
 - **Maid Remake** (Alt+Shift+R) — the reference's party assistant: follow, attack, party commands (#43).
-- **Parity placeholder** (Alt+Shift+G).
 
 ## The Maid (#43)
 
@@ -310,7 +307,6 @@ it and waits for it the way `btnUnlockMap` does, then shows the packet it built 
 copyable) with its own **Send**. **Bypass All** overwrites the seven storyline fields the game has
 actually sent with a same-length run of `Z`; a field the game has not sent is skipped rather than
 invented, and a refused write stops the run and is reported.
- - **Parity placeholder** (Alt+Shift+G).
 
 ## Item and quest commands (ticket #39)
 

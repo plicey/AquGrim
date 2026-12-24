@@ -8,8 +8,8 @@ const os = require('os');
 const path = require('path');
 
 const { createNamespacedStore } = require('../../res/platform/storage/namespaced-store.js');
-const bots = require('../../plugins/grimlite-parity/bot/bots.js');
-const { createBotDialogs } = require('../../plugins/grimlite-parity/bot/bot-dialogs.js');
+const bots = require('../../src/client/bot/bots.js');
+const { createBotDialogs } = require('../../src/client/bot/bot-dialogs.js');
 
 const FIXTURES = path.join(__dirname, '../fixtures/grimlite-bots');
 
