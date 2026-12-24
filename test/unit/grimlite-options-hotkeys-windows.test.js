@@ -13,7 +13,6 @@ const toggles = require('../../plugins/grimlite-parity/features/options/toggles.
 const actions = require('../../plugins/grimlite-parity/features/hotkeys/actions.js');
 const { createOptionsWindow } = require('../../plugins/grimlite-parity/features/options/options-window.js');
 const { createHotkeysWindow } = require('../../plugins/grimlite-parity/features/hotkeys/hotkeys-window.js');
-const menusModule = require('../../plugins/grimlite-parity/menus.js');
 
 const repoRoot = path.join(__dirname, '../..');
 const pluginRoot = path.join(repoRoot, 'plugins/grimlite-parity');
@@ -134,7 +133,7 @@ test('the menus open the Options and Hotkeys windows, and only registered ones',
   const items = options.concat((client && client.submenu) || []);
 
   assert.deepStrictEqual(top.map(function (menu) { return menu.label; }),
-    ['Bot', 'Packets', 'Options', 'Maid', 'About', 'Char Select', 'Client'],
+    ['Bot', 'Packets', 'Options', 'Maid', 'About', 'Client'],
     'the reference order, with its Tools entries in this plugin\'s own menu');
   const tools = (client && client.submenu || []).map(function (item) { return item.label; });
   ['Bot file', 'Parity placeholder window'].forEach(function (hidden) {
@@ -171,45 +170,6 @@ test('the menus open the Options and Hotkeys windows, and only registered ones',
     assert.strictEqual(opened.length, 1, id + ' must open one window');
     assert.ok(registered.indexOf(opened[0]) !== -1, id + ' opened an unregistered window: ' + opened[0]);
   });
-});
-
-test('the Char Select top-level entry follows the connection', () => {
-  let visible = true;
-  let contributor = null;
-  const host = {
-    windows: { openFeatureWindow: function () { return {}; } },
-    registerMenus: function (contribute) { contributor = contribute; }
-  };
-  menusModule.register(host, function () { return 'title'; }, {
-    charSelectVisible: function () { return visible; }
-  });
-  assert.ok(contributor({ labels: {}, keybinds: {} })
-    .some(function (menu) { return menu.label === 'Char Select'; }));
-  visible = false;
-  assert.strictEqual(contributor({ labels: {}, keybinds: {} })
-    .some(function (menu) { return menu.label === 'Char Select'; }), false);
-});
-
-test('Char Select has a one-click sign-in item for each saved username', () => {
-  const selected = [];
-  let contributor = null;
-  const host = {
-    windows: { openFeatureWindow: function () { return {}; } },
-    registerMenus: function (contribute) { contributor = contribute; }
-  };
-  menusModule.register(host, function () { return 'title'; }, {
-    charSelectVisible: function () { return true; },
-    characters: function () { return [{ username: 'mira' }, { username: 'kai' }]; },
-    selectCharacter: function (username) { selected.push(username); }
-  });
-
-  const menu = contributor({ labels: {}, keybinds: {} })
-    .filter(function (item) { return item.label === 'Char Select'; })[0];
-  const accounts = menu.submenu.filter(function (item) { return item.type !== 'separator'; });
-  assert.deepStrictEqual(accounts.map(function (item) { return item.label; }),
-    ['mira', 'kai', 'Manage characters...']);
-  accounts[0].click();
-  assert.deepStrictEqual(selected, ['mira']);
 });
 
 // Grimlite ships no hotkeys of its own, and the platform's defaults stay untouched.

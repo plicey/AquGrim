@@ -1,16 +1,11 @@
 const windows = require('./windows.js');
 
 // The reference's own menu bar (Root.cs:717-725): Bot, Tools, Packets, Options, Maid, Plugins,
-// About, Char Select. The reference's Tools entries stay together under this plugin's own Client
-// menu.
-function register(host, windowTitle, deps) {
-    deps = deps || {};
+// About. The reference's Tools entries stay together under this plugin's own Client menu.
+function register(host, windowTitle) {
     host.registerMenus(function (ctx) {
         const labels = (ctx && ctx.labels) || {};
         const keybinds = (ctx && ctx.keybinds) || {};
-        const visible = typeof deps.charSelectVisible === 'function'
-            ? deps.charSelectVisible()
-            : true;
 
         const menus = [{
             // Root.cs:329-332: the whole Bot menu opens BotManager.Instance.
@@ -58,43 +53,6 @@ function register(host, windowTitle, deps) {
                 host.windows.openFeatureWindow(windows.ABOUT_WINDOW_ID);
             }
         }];
-
-        // Root.cs:167 hides the Char Select menu while the connection is up and shows it again on
-        // every drop. The menu contributor is rebuilt from this live answer.
-        if (visible) {
-            const characters = typeof deps.characters === 'function' ? deps.characters() : [];
-            const charSelectItems = (Array.isArray(characters) ? characters : []).map(function (character) {
-                const username = typeof character === 'string' ? character :
-                    (character && character.username);
-                if (!username) return null;
-                return {
-                    label: String(username),
-                    click: function () {
-                        return typeof deps.selectCharacter === 'function'
-                            ? deps.selectCharacter(String(username))
-                            : host.windows.openFeatureWindow(windows.LOGIN_WINDOW_ID);
-                    }
-                };
-            }).filter(Boolean);
-            if (charSelectItems.length) charSelectItems.push({ type: 'separator' });
-            charSelectItems.push({
-                label: labels.grimliteCharSelectManage || 'Manage characters...',
-                click: function () {
-                    return typeof deps.openCharSelect === 'function'
-                        ? deps.openCharSelect()
-                        : host.windows.openFeatureWindow(windows.LOGIN_WINDOW_ID);
-                }
-            });
-            menus.push({
-                label: labels.grimliteCharSelect || 'Char Select',
-                submenu: charSelectItems,
-                click: function () {
-                    return typeof deps.openCharSelect === 'function'
-                        ? deps.openCharSelect()
-                        : host.windows.openFeatureWindow(windows.LOGIN_WINDOW_ID);
-                }
-            });
-        }
 
         // Client tools, including saved equipment sets.
         menus.push({

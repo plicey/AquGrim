@@ -49,8 +49,6 @@ exports.menuMessages = {
     grimliteEyedropper: "",
     grimliteNotepad: "",
     grimliteAbout: "",
-    grimliteCharSelect: "",
-    grimliteCharSelectManage: "",
     grimliteBank: "",
     grimliteLoaders: "",
     grimliteCosmetics: "",
@@ -92,7 +90,6 @@ exports.windowTitles = {
     eyedropper: "",
     notepad: "",
     about: "",
-    charSelect: "",
     cosmetics: "",
     options: "",
     hotkeys: "",
@@ -303,27 +300,6 @@ exports.tampererMessages = {
     sendToServer: "",
     sendToClient: "",
     clear: ""
-};
-
-exports.loginMessages = {
-    title: "",
-    savedHeading: "",
-    empty: "",
-    usernamePlaceholder: "",
-    passwordPlaceholder: "",
-    add: "",
-    added: "",
-    usernameRequired: "",
-    addFailed: "",
-    signIn: "",
-    signingIn: "",
-    signedIn: "",
-    signInFailed: "",
-    remove: "",
-    importFile: "",
-    imported: "",
-    connected: "",
-    disconnected: ""
 };
 
 exports.maidMessages = {

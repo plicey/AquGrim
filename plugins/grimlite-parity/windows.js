@@ -4,7 +4,6 @@ const url = require('url');
 const featureRoot = path.join(__dirname, 'features');
 const SETS_WINDOW_ID = 'grimlite-parity-sets';
 const BANK_WINDOW_ID = 'grimlite-parity-bank';
-const LOGIN_WINDOW_ID = 'grimlite-parity-char-select';
 const NOTEPAD_WINDOW_ID = 'grimlite-parity-notepad';
 const AUTO_ATTACK_WINDOW_ID = 'grimlite-parity-auto-attack';
 const EYEDROPPER_WINDOW_ID = 'grimlite-parity-eyedropper';
@@ -119,17 +118,6 @@ function register(host, windowTitle) {
             },
             url: pageUrl('about', 'about.html'),
             config: windowConfig(host, 'about', 'preload_about.js', { width: 520, height: 560 })
-        },
-        {
-            // The reference's Char Select is a top-level menu whose items are the saved usernames
-            // (Root.cs:1150-1152); a menu cannot say where the credentials are held or offer a
-            // removal, so criterion 4 and the Remove half of criterion 5 get a window.
-            id: LOGIN_WINDOW_ID,
-            title: function () {
-                return windowTitle('charSelect', 'AquGrim - Char Select');
-            },
-            url: pageUrl('login', 'login.html'),
-            config: windowConfig(host, 'login', 'preload_login.js', { width: 460, height: 480 })
         },
         {
             id: LOGGER_WINDOW_ID,
@@ -272,7 +260,6 @@ module.exports = {
     ],
     SETS_WINDOW_ID: SETS_WINDOW_ID,
     BANK_WINDOW_ID: BANK_WINDOW_ID,
-    LOGIN_WINDOW_ID: LOGIN_WINDOW_ID,
     DEVTEST_PAGE: DEVTEST_PAGE,
     DEVTEST_WINDOW_ID: DEVTEST_WINDOW_ID,
     COSMETICS_WINDOW_ID: COSMETICS_WINDOW_ID,
