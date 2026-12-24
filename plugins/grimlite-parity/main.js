@@ -7,7 +7,6 @@
 // why the loader and game are served from loopback rather than from game.aq.com: a live game URL
 // would mean a game with no bridge at all, so this plugin refuses to open one instead.
 
-const fs = require('fs');
 const path = require('path');
 
 const gameOrigin = require('./game-origin.js');
@@ -45,7 +44,6 @@ const launcherSkin = require('./features/chrome/skin.js');
 const logsFeature = require('./features/hotkeys/logs.js');
 
 const BRIDGE_TITLE = 'AquGrim';
-const LOGIN_PAGE = path.join('features', 'login', 'login.html');
 
 // Electron keeps no reference of its own to a Tray: letting this go would take the icon away.
 let appTray = null;
@@ -178,43 +176,6 @@ function toggleMainWindow() {
     return { ok: true, hidden: false };
 }
 
-/** Rebuild the game windows' menus after the Char Select entry's visibility changed. */
-function refreshGameMenus() {
-    try {
-        const runtime = require(path.join(resRoot, 'platform')).pluginRuntime;
-        const instances = require(path.join(resRoot, 'instances.js'));
-        allWindows().forEach(function (win) {
-            const url = win.aquaStarSwfUrl || (win.webContents && win.webContents.getURL());
-            if (url && runtime.isGameUrl(url)) instances.applyWindowMenu(win, url);
-        });
-    } catch (error) {
-        // A window between construction and its menu is not a reason to stop following a session.
-    }
-}
-
-function loginWindows() {
-    return allWindows().filter(function (win) {
-        try {
-            const url = String(win.webContents && win.webContents.getURL ? win.webContents.getURL() : '')
-                .replace(/\\/g, '/');
-            return url.indexOf(LOGIN_PAGE.replace(/\\/g, '/')) !== -1;
-        } catch (error) {
-            return false;
-        }
-    });
-}
-
-function showLoginWindows(visible) {
-    loginWindows().forEach(function (win) {
-        if (visible) {
-            if (win.isMinimized()) win.restore();
-            win.show();
-        } else {
-            win.hide();
-        }
-    });
-}
-
 /** The tray icon, whose click is the same minimize/restore toggle as the hotkey. */
 function installTray(host) {
     const electron = electronRuntime();
@@ -245,9 +206,6 @@ async function activate(host) {
         return titles[key] || fallback;
     }
 
-    // The reference's Char Select entry is hidden while a connection is up and shown again on a
-    // drop (Root.cs:167, Flash.cs:400-409). The menu contributor reads this live value.
-    let charSelectVisible = true;
     const skin = launcherSkin.createLauncherSkin({
         getWindow: mainWindow,
         title: function () { return windowTitle('primary', BRIDGE_TITLE); },
@@ -290,7 +248,6 @@ async function activate(host) {
     let botManager = null;
     let maid = null;
     let chrome = null;
-    let loginFeature = null;
     // The auto-zone panel (#44), which lives with the Maid window beside its own handlers and is
     // read by CmdSpecialHandler through the accessor below. Held here for the same reason as the
     // options feature: the engine is built before the window that owns it.
@@ -422,28 +379,7 @@ async function activate(host) {
     });
 
     windows.register(host, windowTitle);
-    menus.register(host, windowTitle, {
-        charSelectVisible: function () { return charSelectVisible; },
-        characters: function () {
-            const listed = loginFeature && loginFeature.list();
-            return listed && Array.isArray(listed.characters) ? listed.characters : [];
-        },
-        openCharSelect: function () {
-            return host.windows.openFeatureWindow(windows.LOGIN_WINDOW_ID);
-        },
-        selectCharacter: function (username) {
-            if (!loginFeature || typeof loginFeature.handle !== 'function') {
-                return host.windows.openFeatureWindow(windows.LOGIN_WINDOW_ID);
-            }
-            return Promise.resolve(loginFeature.handle('loginSignIn', [username])).then(function (answer) {
-                if (!answer || !answer.signedIn) {
-                    host.log('Char Select sign-in failed for ' + username + ': ' +
-                        ((answer && answer.error) || 'no result'));
-                }
-                return answer;
-            });
-        }
-    });
+    menus.register(host, windowTitle);
     keybinds.register(host);
     // The packet logger reads from the platform tap. Its embedded Spammer writes through
     // host.packets.send (packet-send); the tamperer also reads the tap and sends through packet-send.
@@ -458,52 +394,6 @@ async function activate(host) {
     // The Dev Test window's own IPC: the call modes and the bridge call, both main-process work
     // because the window is sandboxed.
     require('./features/devtest/devtest-main.js').register(host);
-
-    // Char Select (#35): the session's credentials, the one-click sign-in and the window that
-    // follows the connection. This plugin's window follows this plugin's game, so the list shows
-    // itself while the session is down and hides itself while it is up (Flash.cs:400-409).
-    let lastConnection = 'unknown';
-    function applyCharSelectState(state) {
-        const visible = state !== 'connected';
-        if (state === 'connected') showLoginWindows(false);
-        else if (state === 'lost' && lastConnection !== 'lost') {
-            // The reference brings the list up on every drop, not only the first one.
-            showLoginWindows(true);
-        }
-        const listed = loginFeature && loginFeature.list();
-        const usernames = listed && Array.isArray(listed.characters)
-            ? listed.characters.map(function (character) { return character.username; }).join('\0')
-            : '';
-        if (visible !== charSelectVisible || usernames !== charSelectNames) {
-            charSelectVisible = visible;
-            charSelectNames = usernames;
-            refreshGameMenus();
-        }
-        lastConnection = state;
-    }
-    let charSelectNames = null;
-    loginFeature = require('./features/login/login-main.js').createFromHost(host, {
-        every: function (tick, ms) {
-            const handle = setInterval(function () {
-                Promise.resolve().then(tick).then(applyCharSelectState, function () {
-                    applyCharSelectState('unknown');
-                });
-            }, ms);
-            return handle;
-        }
-    });
-    if (typeof loginFeature.attach === 'function') loginFeature.attach(host);
-    if (typeof loginFeature.relogin === 'function') {
-        runtimeDependencies.relogin = function (config) { return loginFeature.relogin(config); };
-    }
-    // Root_Load reads CharSelect.cfg once at startup (Root.cs:131-163). The credentials stay in
-    // the session's memory; only the usernames become visible to the window.
-    try {
-        const credentials = fs.readFileSync(path.join(host.appDataDirectory, 'CharSelect.cfg'), 'utf8');
-        loginFeature.store.adopt(require('./features/login/login-model.js').parseCredentialsFile(credentials));
-    } catch (error) {
-        // No user file is the ordinary case; nothing is created in its place.
-    }
 
     // Bank (#29) draws its own window and reaches the game only through the injected game access
     // in bridge.js, which sits on this plugin's bridge channel (ticket #28).
