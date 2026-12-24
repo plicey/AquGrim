@@ -11,12 +11,13 @@ const vm = require('vm');
 
 const platform = require('../../res/platform');
 const { createNamespacedStore } = require('../../res/platform/storage/namespaced-store.js');
-const spammer = require('../../plugins/grimlite-parity/features/packets/spammer.js');
-const framesApi = require('../../plugins/grimlite-parity/features/packets/frames.js');
+const spammer = require('../../src/client/features/packets/spammer.js');
+const framesApi = require('../../src/client/features/packets/frames.js');
 
 const repoRoot = path.join(__dirname, '../..');
 const pluginRoot = path.join(repoRoot, 'plugins/grimlite-parity');
-const featureDir = path.join(pluginRoot, 'features/packets');
+const clientRoot = path.join(repoRoot, 'src/client');
+const featureDir = path.join(clientRoot, 'features/packets');
 const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
 const SPAMMER_ID = 'grimlite-parity-packet-spammer';
 const TAMPERER_ID = 'grimlite-parity-packet-tamperer';
@@ -280,7 +281,7 @@ test("each page draws the reference's controls and calls only what its preload e
       ]
     }
   ].forEach(function (spec) {
-    const dir = path.join(pluginRoot, 'features', spec.dir);
+    const dir = path.join(clientRoot, 'features', spec.dir);
     const html = fs.readFileSync(path.join(dir, spec.page), 'utf8');
     const preload = fs.readFileSync(path.join(dir, spec.preload), 'utf8');
     const scripts = (html.match(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g) || []).map(function (block) {
@@ -334,7 +335,7 @@ test("the spammer window keeps and loads the reference's own list, and remembers
     appDataDirectory: appData,
     pluginId: 'grimlite-parity'
   }).getStore('spammer');
-  const window_ = require('../../plugins/grimlite-parity/features/packets/spammer-window.js').createSpammerWindow({
+  const window_ = require('../../src/client/features/packets/spammer-window.js').createSpammerWindow({
     packets: {
       send: function () {
         return true;
@@ -392,7 +393,7 @@ test('a file the spammer cannot read is reported to the window, never loaded as 
   const appData = fs.mkdtempSync(path.join(os.tmpdir(), 'aquastar-spammer-bad-'));
   const file = path.join(appData, 'broken.xml');
   fs.writeFileSync(file, '<autoer><packet>unterminated');
-  const window_ = require('../../plugins/grimlite-parity/features/packets/spammer-window.js').createSpammerWindow({
+  const window_ = require('../../src/client/features/packets/spammer-window.js').createSpammerWindow({
     packets: {
       send: function () {
         return true;
@@ -412,7 +413,7 @@ test('a file the spammer cannot read is reported to the window, never loaded as 
 
 test('the spammer window drives the loop through the send path, and reports what went out', async () => {
   const sent = [];
-  const window_ = require('../../plugins/grimlite-parity/features/packets/spammer-window.js').createSpammerWindow({
+  const window_ = require('../../src/client/features/packets/spammer-window.js').createSpammerWindow({
     packets: {
       send: function (frame) {
         sent.push(frame.direction + ' ' + frame.text);
@@ -1190,18 +1191,16 @@ test('a refused relay is reported as not written by all three windows, never thr
     'the sniffer answers, and the frame was not written'
   );
 
-  const spammerWindow = require('../../plugins/grimlite-parity/features/packets/spammer-window.js').createSpammerWindow(
-    {
-      packets: { send: refusal },
-      messages: {},
-      showOpenDialog: function () {
-        return Promise.resolve({ canceled: true });
-      },
-      showSaveDialog: function () {
-        return Promise.resolve({ canceled: true });
-      }
+  const spammerWindow = require('../../src/client/features/packets/spammer-window.js').createSpammerWindow({
+    packets: { send: refusal },
+    messages: {},
+    showOpenDialog: function () {
+      return Promise.resolve({ canceled: true });
+    },
+    showSaveDialog: function () {
+      return Promise.resolve({ canceled: true });
     }
-  );
+  });
   assert.deepStrictEqual(
     await spammerWindow.handle('spammerSendOnce', { sender: fakeWindow() }, ['%xt%zm%once%']),
     { sent: false, failed: 1 },
@@ -1214,12 +1213,11 @@ test('a refused relay is reported as not written by all three windows, never thr
   const stopped = await spammerWindow.handle('spammerStop', { sender: fakeWindow() }, []);
   assert.ok(stopped.failed >= 2, 'the loop counted every refused frame and kept going: ' + JSON.stringify(stopped));
 
-  const tampererWindow =
-    require('../../plugins/grimlite-parity/features/packets/tamperer-window.js').createTampererWindow({
-      packets: { send: refusal },
-      channel: 'plugin:grimlite-parity:tampererCapture',
-      messages: {}
-    });
+  const tampererWindow = require('../../src/client/features/packets/tamperer-window.js').createTampererWindow({
+    packets: { send: refusal },
+    channel: 'plugin:grimlite-parity:tampererCapture',
+    messages: {}
+  });
   assert.deepStrictEqual(
     await tampererWindow.handle('tampererSendToServer', { sender: fakeWindow() }, ['%xt%zm%once%']),
     { sent: false },

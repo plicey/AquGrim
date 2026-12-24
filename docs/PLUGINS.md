@@ -1,6 +1,6 @@
 # AquaStar plugin authoring guide
 
-AquaStar is an Electron **11.5.0** shell with PPAPI Flash. Game-specific behavior lives in **plugins**. The bundled default plugin is the AquGrim client (`plugins/grimlite-parity/`); see `plugins/example-companion/` for a worked example.
+AquaStar is an Electron **11.5.0** shell with PPAPI Flash. Game-specific behavior lives in **plugins**. The bundled default plugin is the AquGrim client (`src/client/`); see `plugins/example-companion/` for a worked example.
 
 This guide is for people writing a second (or third) plugin. Architecture background: [`docs/design/plugin-architecture.md`](design/plugin-architecture.md).
 
@@ -682,7 +682,7 @@ Checklist:
 | `plugins/_template/` | Starter stub (minimal) |
 | `plugins/example-companion/` | **Worked example** — shipped `boxmover.swf` (arrows move a square), GitHub/docs keybinds, menus, session, injection, settings, dashboard |
 | `test/fixtures/sample-plugin/` | Contract-test fixture (minimal) |
-| `plugins/grimlite-parity/` | AquGrim client plugin (production complexity) |
+| `src/client/` | AquGrim client (production complexity) |
 
 Start from **`example-companion`** to see every Host surface wired. Use **`_template`** only when you want an empty skeleton.
 

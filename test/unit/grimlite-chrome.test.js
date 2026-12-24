@@ -9,13 +9,14 @@ const fs = require('fs');
 const path = require('path');
 
 const platform = require('../../res/platform');
-const { createChrome, createFromHost, HEIGHT, PADS, DEFAULT_SKILLS } = require('../../plugins/grimlite-parity/features/chrome/chrome.js');
-const skillPresets = require('../../plugins/grimlite-parity/features/chrome/skill-presets.js');
-const engine = require('../../plugins/grimlite-parity/bot/engine.js');
-const catalog = require('../../plugins/grimlite-parity/bot/command-catalog.js');
+const { createChrome, createFromHost, HEIGHT, PADS, DEFAULT_SKILLS } = require('../../src/client/features/chrome/chrome.js');
+const skillPresets = require('../../src/client/features/chrome/skill-presets.js');
+const engine = require('../../src/client/bot/engine.js');
+const catalog = require('../../src/client/bot/command-catalog.js');
 
 const repoRoot = path.join(__dirname, '../..');
 const pluginRoot = path.join(repoRoot, 'plugins/grimlite-parity');
+const clientRoot = path.join(repoRoot, 'src/client');
 const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
 const EMPTY_BOT = { Commands: [] };
 
@@ -1392,8 +1393,8 @@ test('the strip leaves no timer behind when it stops', async () => {
 
 test('every game read the strip makes is a loader name the surface answers', () => {
   const source = [
-    fs.readFileSync(path.join(pluginRoot, 'features/chrome/chrome.js'), 'utf8'),
-    fs.readFileSync(path.join(pluginRoot, 'features/auto-attack/runner.js'), 'utf8')
+    fs.readFileSync(path.join(clientRoot, 'features/chrome/chrome.js'), 'utf8'),
+    fs.readFileSync(path.join(clientRoot, 'features/auto-attack/runner.js'), 'utf8')
   ].join('\n');
   // The session members the strip reads, each of which is a loader name in bot/session.js rather
   // than a dot-path spelled out here. The rotation loop lives in its own module and is included.

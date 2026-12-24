@@ -17,11 +17,12 @@ const assert = require('assert');
 const path = require('path');
 
 const pluginRoot = path.join(__dirname, '../../plugins/grimlite-parity');
-const toggles = require(path.join(pluginRoot, 'features/options/toggles.js'));
-const { createOptionsFeature } = require(path.join(pluginRoot, 'features/options/options.js'));
-const gameCallsModule = require(path.join(pluginRoot, 'game-calls.js'));
-const { createEngine } = require(path.join(pluginRoot, 'bot/engine.js'));
-const { makeCommand } = require(path.join(pluginRoot, 'bot/command-catalog.js'));
+const clientRoot = path.join(__dirname, '../../src/client');
+const toggles = require(path.join(clientRoot, 'features/options/toggles.js'));
+const { createOptionsFeature } = require(path.join(clientRoot, 'features/options/options.js'));
+const gameCallsModule = require(path.join(clientRoot, 'game-calls.js'));
+const { createEngine } = require(path.join(clientRoot, 'bot/engine.js'));
+const { makeCommand } = require(path.join(clientRoot, 'bot/command-catalog.js'));
 
 // A recorder shaped like the plugin's game-call surface (game-calls.js).
 function recorder(result) {
@@ -311,7 +312,7 @@ test('a loader-only option call is refused with the shared reason, not a bare fa
   });
 
   // The reason is the plugin's shared one, so both paths cannot disagree about why it failed.
-  const bridge = require(path.join(pluginRoot, 'bridge.js'));
+  const bridge = require(path.join(clientRoot, 'bridge.js'));
   assert.strictEqual(gameCallsModule.explain('SetWalkSpeed', new Error('no member SetWalkSpeed at SetWalkSpeed')).error,
     'no member SetWalkSpeed at SetWalkSpeed - ' + bridge.ERRORS.loaderSurface('SetWalkSpeed'));
   // A name that is NOT loader-only keeps the game's own words and adds nothing.
@@ -972,9 +973,9 @@ test('main adapters preserve selected options and the Bot Manager walk value acr
   const fs = require('fs');
   const os = require('os');
   const { createPluginHost } = require('../../res/platform/plugin-host.js');
-  const runtimeModule = require(path.join(pluginRoot, 'bot/runtime.js'));
-  const optionsModule = require(path.join(pluginRoot, 'features/options/options.js'));
-  const managerModule = require(path.join(pluginRoot, 'features/bot-manager/bot-manager.js'));
+  const runtimeModule = require(path.join(clientRoot, 'bot/runtime.js'));
+  const optionsModule = require(path.join(clientRoot, 'features/options/options.js'));
+  const managerModule = require(path.join(clientRoot, 'features/bot-manager/bot-manager.js'));
   const originals = [runtimeModule.createRuntimeManager, optionsModule.createOptionsFeature, managerModule.createBotManager];
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'aqugrim-options-lifecycle-'));
   const timers = fakeTimers();
@@ -982,7 +983,7 @@ test('main adapters preserve selected options and the Bot Manager walk value acr
   let speed = 8;
   const writes = [];
   const method = require('../helpers/as3-method.js');
-  const native = fs.readFileSync(path.join(pluginRoot, 'bridge/AquaBridge.as'), 'utf8');
+  const native = fs.readFileSync(path.join(clientRoot, 'bridge/AquaBridge.as'), 'utf8');
   const listeners = new Set();
   const movie = { world: {
     get WALKSPEED() { return speed; },

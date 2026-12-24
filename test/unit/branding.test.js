@@ -20,7 +20,7 @@ test('visible app branding and stored data paths are AquGrim', () => {
 test('the Grimlite-derived plugin displays as AquGrim without changing its id or paths', () => {
   const manifest = JSON.parse(fs.readFileSync(
     path.join(ROOT, 'plugins/grimlite-parity/plugin.json'), 'utf8'));
-  const words = require(path.join(ROOT, 'plugins/grimlite-parity/locales/en-US.js'));
+  const words = require(path.join(ROOT, 'src/client/locales/en-US.js'));
   assert.strictEqual(manifest.id, 'grimlite-parity');
   assert.strictEqual(manifest.name, 'AquGrim');
   assert.strictEqual(manifest.author, 'AquGrim');

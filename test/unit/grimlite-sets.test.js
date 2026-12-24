@@ -7,8 +7,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const sets = require('../../plugins/grimlite-parity/features/sets/sets.js');
-const { createSetDialogs } = require('../../plugins/grimlite-parity/features/sets/set-dialogs.js');
+const sets = require('../../src/client/features/sets/sets.js');
+const { createSetDialogs } = require('../../src/client/features/sets/set-dialogs.js');
 
 const FIXTURES = path.join(__dirname, '../fixtures/grimlite-sets');
 

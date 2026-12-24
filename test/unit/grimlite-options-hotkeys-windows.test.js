@@ -9,13 +9,14 @@ const url = require('url');
 const vm = require('vm');
 
 const platform = require('../../res/platform');
-const toggles = require('../../plugins/grimlite-parity/features/options/toggles.js');
-const actions = require('../../plugins/grimlite-parity/features/hotkeys/actions.js');
-const { createOptionsWindow } = require('../../plugins/grimlite-parity/features/options/options-window.js');
-const { createHotkeysWindow } = require('../../plugins/grimlite-parity/features/hotkeys/hotkeys-window.js');
+const toggles = require('../../src/client/features/options/toggles.js');
+const actions = require('../../src/client/features/hotkeys/actions.js');
+const { createOptionsWindow } = require('../../src/client/features/options/options-window.js');
+const { createHotkeysWindow } = require('../../src/client/features/hotkeys/hotkeys-window.js');
 
 const repoRoot = path.join(__dirname, '../..');
 const pluginRoot = path.join(repoRoot, 'plugins/grimlite-parity');
+const clientRoot = path.join(repoRoot, 'src/client');
 const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
 const OPTIONS_WINDOW_ID = 'grimlite-parity-options';
 const HOTKEYS_WINDOW_ID = 'grimlite-parity-hotkeys';
@@ -104,7 +105,7 @@ test('the Options and Hotkeys windows are registered in the app\'s own window co
     assert.strictEqual(config.webPreferences.nodeIntegration, false, id + ' must not expose Node');
     assert.strictEqual(config.useContentSize, true, id + ' sizes its content, like the platform\'s');
     const page = url.fileURLToPath(found[0].url);
-    assert.ok(page.indexOf(pluginRoot) === 0, id + ' page must live in the plugin');
+    assert.ok(page.indexOf(clientRoot) === 0, id + ' page must live in src/client');
     assert.ok(fs.existsSync(page), 'missing page file: ' + page);
     const preload = config.webPreferences.preload;
     assert.ok(typeof preload === 'string' && fs.existsSync(preload), id + ' needs a preload');
@@ -136,9 +137,7 @@ test('the menus open the Options and Hotkeys windows, and only registered ones',
     ['Bot', 'Packets', 'Options', 'Maid', 'About', 'Client'],
     'the reference order, with its Tools entries in this plugin\'s own menu');
   const tools = (client && client.submenu || []).map(function (item) { return item.label; });
-  ['Bot file', 'Parity placeholder window'].forEach(function (hidden) {
-    assert.strictEqual(tools.indexOf(hidden), -1, hidden + ' must not have a visible entry');
-  });
+  assert.strictEqual(tools.indexOf('Bot file'), -1, 'Bot file must not have a visible entry');
   ['Logs', 'Hotkeys', 'Bank', 'Loaders/grabbers'].forEach(function (kept) {
     assert.ok(tools.indexOf(kept) !== -1, 'the remaining tools stay reachable: ' + kept);
   });
@@ -149,9 +148,8 @@ test('the menus open the Options and Hotkeys windows, and only registered ones',
   });
 
   const registered = state.featureWindows.map(function (w) { return w.id; });
-  ['grimlite-parity-bot-file', 'grimlite-parity-placeholder'].forEach(function (id) {
-    assert.strictEqual(registered.indexOf(id), -1, id + ' must not be a registered surface');
-  });
+  assert.strictEqual(registered.indexOf('grimlite-parity-bot-file'), -1,
+    'grimlite-parity-bot-file must not be a registered surface');
   items.forEach(function (item) {
     if (['Options', 'Hotkeys'].indexOf(item.label) === -1) return;
     opened.length = 0;
@@ -200,9 +198,9 @@ test('each page is the reference\'s own vocabulary and calls only what its prelo
   ];
 
   pages.forEach(function (page) {
-    const file = path.join(pluginRoot, 'features', page.dir, page.html);
+    const file = path.join(clientRoot, 'features', page.dir, page.html);
     const html = fs.readFileSync(file, 'utf8');
-    const preload = fs.readFileSync(path.join(pluginRoot, 'features', page.dir, page.preload), 'utf8');
+    const preload = fs.readFileSync(path.join(clientRoot, 'features', page.dir, page.preload), 'utf8');
 
     const bound = html.match(new RegExp('([A-Za-z0-9_]+)\\s*=\\s*window\\.' + page.bridge));
     assert.ok(bound, page.html + ' must bind window.' + page.bridge);
@@ -257,7 +255,7 @@ test('the options window serves the reference\'s toggles in its order, with the 
     { setWalkSpeed: 33 }
   ]);
   assert.strictEqual(handlers.optionsToggleApplying, undefined);
-  const html = fs.readFileSync(path.join(pluginRoot, 'features/options/options.html'), 'utf8');
+  const html = fs.readFileSync(path.join(clientRoot, 'features/options/options.html'), 'utf8');
   assert.ok(!/Stop applying|Start applying/.test(html), 'AquaGrim must not add a button Grimlite does not show');
 });
 
@@ -336,7 +334,7 @@ test('the two windows need no permission the manifest does not declare', async (
 // The hotkeys page takes its own words from the locale; the empty-list and save-count lines the
 // reference does not have are gone.
 test('the hotkeys page takes its words from the locale', async () => {
-  const locales = require(path.join(pluginRoot, 'locales/en-US.js'));
+  const locales = require(path.join(clientRoot, 'locales/en-US.js'));
   const hotkeyFeature = {
     view: function () { return { actions: [], keys: [], bindings: [], taken: [] }; },
     list: function () { return []; }
@@ -352,7 +350,7 @@ test('the hotkeys page takes its words from the locale', async () => {
   assert.strictEqual(hotkeysView.messages.empty, undefined);
 
   // ...and the page no longer draws text the reference does not have.
-  const hotkeysHtml = fs.readFileSync(path.join(pluginRoot, 'features/hotkeys/hotkeys.html'), 'utf8');
+  const hotkeysHtml = fs.readFileSync(path.join(clientRoot, 'features/hotkeys/hotkeys.html'), 'utf8');
   ['Nothing is bound yet.', 'Select a binding first.', 'Saved $1 binding(s).'].forEach(function (text) {
     assert.strictEqual(hotkeysHtml.indexOf(text), -1, 'the page must not add ' + text);
   });

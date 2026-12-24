@@ -4,10 +4,10 @@
 // each transfer.
 const assert = require('assert');
 
-const bank = require('../../plugins/grimlite-parity/features/bank/bank.js');
+const bank = require('../../src/client/features/bank/bank.js');
 
 // A hand-made inventory item in the shape the plugin's game access hands over (InventoryItem:
-// ItemID / sName / sType / bCoins / bEquip, see plugins/grimlite-parity/bridge.js).
+// ItemID / sName / sType / bCoins / bEquip, see src/client/bridge.js).
 function item(id, name, category, isAcItem, isEquipped) {
   return {
     id: id,

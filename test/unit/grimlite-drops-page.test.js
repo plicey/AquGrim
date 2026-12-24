@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const featureDir = path.join(__dirname, '../../plugins/grimlite-parity/features/drops');
+const featureDir = path.join(__dirname, '../../src/client/features/drops');
 
 function element(tag) {
   const el = {

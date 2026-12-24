@@ -1,6 +1,6 @@
 // The loaders and grabbers' reach into the game (ticket #31).
 //
-// It is an extension of the plugin's one adapter, plugins/grimlite-parity/bridge.js: the same
+// It is an extension of the plugin's one adapter, src/client/bridge.js: the same
 // createGameAccess shape, the same attach-once and report-what-happened rules, plus the reads and
 // the loaders this window needs. This file is the only place a grabber turns a request ("the
 // inventory", "load shop 42") into a named game call, so what can work and what cannot is decided
@@ -22,7 +22,7 @@
 // every path it tried, with the game's own words for each, when none of them answers. Nothing is
 // invented and nothing is swallowed.
 //
-// The bot manager's own reads (plugins/grimlite-parity/bot/game-reads.js) use the same three paths
+// The bot manager's own reads (src/client/bot/game-reads.js) use the same three paths
 // for cell, pad and map; readWorld here reads them in one go for this window.
 
 /**

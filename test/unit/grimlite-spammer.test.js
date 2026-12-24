@@ -5,7 +5,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
-const spammer = require('../../plugins/grimlite-parity/features/packets/spammer.js');
+const spammer = require('../../src/client/features/packets/spammer.js');
 
 const FIXTURES = path.join(__dirname, '../fixtures/grimlite-spammer');
 

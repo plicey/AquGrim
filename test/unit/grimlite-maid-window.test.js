@@ -8,13 +8,14 @@ const url = require('url');
 const vm = require('vm');
 
 const platform = require('../../res/platform');
-const maidWindow = require('../../plugins/grimlite-parity/features/maid/maid-window.js');
-const maidModel = require('../../plugins/grimlite-parity/features/maid/maid.js');
-const maidZones = require('../../plugins/grimlite-parity/features/maid/zones.js');
-const config = require('../../plugins/grimlite-parity/features/maid/config.js');
+const maidWindow = require('../../src/client/features/maid/maid-window.js');
+const maidModel = require('../../src/client/features/maid/maid.js');
+const maidZones = require('../../src/client/features/maid/zones.js');
+const config = require('../../src/client/features/maid/config.js');
 
 const repoRoot = path.join(__dirname, '../..');
 const pluginRoot = path.join(repoRoot, 'plugins/grimlite-parity');
+const clientRoot = path.join(repoRoot, 'src/client');
 const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
 const MAID_WINDOW_ID = 'grimlite-parity-maid';
 
@@ -84,7 +85,7 @@ test('the Maid window is registered in the app\'s own window conventions', async
   assert.strictEqual(web.nodeIntegration, false);
   assert.strictEqual(target.config.useContentSize, true);
   const page = url.fileURLToPath(target.url);
-  assert.ok(page.indexOf(pluginRoot) === 0, 'the page must live in the plugin');
+  assert.ok(page.indexOf(clientRoot) === 0, 'the page must live in src/client');
   assert.ok(fs.existsSync(page), 'missing page file: ' + page);
   const preload = web.preload;
   assert.ok(typeof preload === 'string' && fs.existsSync(preload), 'the window needs a preload');
@@ -95,7 +96,7 @@ test('the Maid window is registered in the app\'s own window conventions', async
   assert.ok(activated.host._getState().featureWindows.some(function (one) {
     return one.id === MAID_WINDOW_ID;
   }));
-  const actionTargets = require('../../plugins/grimlite-parity/features/hotkeys/action-targets.js');
+  const actionTargets = require('../../src/client/features/hotkeys/action-targets.js');
   assert.strictEqual(actionTargets.WINDOW_BY_ACTION['Show Maid'], MAID_WINDOW_ID,
     'the reference\'s own "Show Maid" action must reach this window');
 });
@@ -290,7 +291,7 @@ test('the panel carries the reference\'s own combo and its two-part switch', asy
   const made = maidWindow.createFromHost(fakeZoneHost());
   const zones = made.zones;
   assert.deepStrictEqual(zones.names(),
-    require('../../plugins/grimlite-parity/features/maid/zones.js').NAMES);
+    require('../../src/client/features/maid/zones.js').NAMES);
   assert.strictEqual(zones.active(), null, 'nothing is registered until the box is ticked');
   assert.strictEqual(zones.checked(), false);
 
@@ -483,7 +484,7 @@ test('the window\'s own state is what the acceptance criteria name', () => {
   assert.strictEqual(view.state.stopAttack, false);
   assert.strictEqual(view.state.config.SkillList, config.defaults().SkillList,
     'the window starts on the shipped default');
-  assert.deepStrictEqual(view.presets, require('../../plugins/grimlite-parity/features/maid/presets.js').names());
+  assert.deepStrictEqual(view.presets, require('../../src/client/features/maid/presets.js').names());
   assert.deepStrictEqual(view.fields.all, config.FIELDS);
   // Enable starts the scheduler; StopAttack shows in the state the page draws.
   const after = fixture.window.set({ enabled: true, stopAttack: true, target: 'Kirin' });
@@ -591,7 +592,7 @@ test('the window announces a config change so the keys can follow the Global Hot
 
 test('the window\'s channels answer what its own preload exposes', async () => {
   const fixture = maidFixture();
-  const preload = fs.readFileSync(path.join(pluginRoot, 'features/maid/preload_maid.js'), 'utf8');
+  const preload = fs.readFileSync(path.join(clientRoot, 'features/maid/preload_maid.js'), 'utf8');
   // Every channel the preload invokes exists in the window's own channel list.
   const invoked = (preload.match(/CH\('([a-zA-Z]+)'\)/g) || []).map(function (one) {
     return one.slice(4, -2);
@@ -659,7 +660,7 @@ const PAGE_IDS = ['enabled', 'state', 'note', 'loadedFrom', 'preset', 'Target', 
   'cbAntiCounter', 'cbCopyWalk', 'cbStopIf', 'cbWaitSkill'];
 
 test('the Maid page parses, draws the state line and only calls what its preload exposes', async () => {
-  const source = fs.readFileSync(path.join(pluginRoot, 'features/maid/maid.html'), 'utf8');
+  const source = fs.readFileSync(path.join(clientRoot, 'features/maid/maid.html'), 'utf8');
   const script = /<script>([\s\S]*?)<\/script>/.exec(source);
   assert.ok(script, 'the page needs its inline script');
   assert.ok(source.indexOf('res/features/common/focus.css') !== -1, 'the page uses the shared focus style');
@@ -768,7 +769,7 @@ test('the Maid page parses, draws the state line and only calls what its preload
 });
 
 test('every control the Maid page draws has its own id in the page', async () => {
-  const source = fs.readFileSync(path.join(pluginRoot, 'features/maid/maid.html'), 'utf8');
+  const source = fs.readFileSync(path.join(clientRoot, 'features/maid/maid.html'), 'utf8');
   // The page reads its controls by id, so an id it asks for that the markup does not carry is a
   // broken window. This walks the ones the tests above do not touch through the same door.
   const asked = ['RelogDelay', 'SkillDelay', 'SafeSkillHP', 'WhitelistMapMaps', 'LockedZoneHandlerMaps',
@@ -777,7 +778,7 @@ test('every control the Maid page draws has its own id in the page', async () =>
     assert.ok(new RegExp('id="' + id + '"').test(source), 'the markup is missing #' + id);
   });
   // The reference's own control words are in the catalog, not spelled only in the page.
-  const words = require('../../plugins/grimlite-parity/locales/en-US.js').maidMessages;
+  const words = require('../../src/client/locales/en-US.js').maidMessages;
   ['title', 'enable', 'unfollow', 'stopAttack', 'globalHotkey', 'save', 'load', 'autoload',
     'loadTitle', 'saveTitle', 'filterName', 'optionAntiCounter', 'optionCopyWalk',
     'optionStopFailedGoto', 'optionWaitSkill', 'partyCommands', 'specials', 'specialAnims',
@@ -791,8 +792,8 @@ test('every control the Maid page draws has its own id in the page', async () =>
 });
 
 test('the plugin\'s locale catalog and its template stay in step', () => {
-  const en = require('../../plugins/grimlite-parity/locales/en-US.js');
-  const template = require('../../plugins/grimlite-parity/locales/template.js');
+  const en = require('../../src/client/locales/en-US.js');
+  const template = require('../../src/client/locales/template.js');
   assert.deepStrictEqual(Object.keys(template.maidMessages).sort(),
     Object.keys(en.maidMessages).sort(), 'maidMessages must be in both');
   // The template is the catalogue's shape with empty strings (scripts/make-locale-templates.js),
@@ -971,7 +972,7 @@ test('enabling with the locked-zone box and no maps unticks it, otherwise it re-
 });
 
 test('the page carries the reference labels, limits and startUI lockouts', () => {
-  const source = fs.readFileSync(path.join(pluginRoot, 'features/maid/maid.html'), 'utf8');
+  const source = fs.readFileSync(path.join(clientRoot, 'features/maid/maid.html'), 'utf8');
   ['Goto Username:', 'Skill List:', 'Skill Delay:', 'AttackPriority:', 'skill action:',
     'Config : Default', 'PartyCmd', '[Auto accept any party invitation when checked]'
   ].forEach(function (text) {

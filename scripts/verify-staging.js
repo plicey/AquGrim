@@ -1,6 +1,7 @@
 // Check that a staged app folder (what the release workflow hands to electron-builder, or
 // what ends up in resources/app) can actually start: everything main.js reads at runtime is
-// there and at least one bundled game plugin can be discovered from it.
+// there, the relocated client entry and bridge asset exist, and the bootstrap plugin manifest
+// can still be discovered.
 //
 // Usage: node scripts/verify-staging.js [stagedDir]      (defaults to the repository root)
 //
@@ -12,7 +13,15 @@ const fs = require('fs');
 const path = require('path');
 
 // What the app reads at runtime, relative to its root.
-const RUNTIME_ENTRIES = ['main.js', 'package.json', 'res', 'Icon', 'FlashPlayer', 'plugins', 'node_modules'];
+const RUNTIME_ENTRIES = ['main.js', 'package.json', 'res', 'src', 'Icon', 'FlashPlayer', 'plugins', 'node_modules'];
+// Files the app needs in a staged/packed tree; shared by staging checks, pack tests and CI.
+const REQUIRED_FILES = [
+  'plugins/grimlite-parity/plugin.json',
+  'plugins/grimlite-parity/main.js',
+  'src/client/main.js',
+  'src/client/assets/aqua-bridge.swf',
+  'src/client/features/bot-manager/bot-manager.html'
+];
 
 /** @returns {string[]} problems; empty means the folder can start */
 function verifyStaging(root) {
@@ -21,6 +30,9 @@ function verifyStaging(root) {
     if (!fs.existsSync(path.join(root, entry))) problems.push("missing '" + entry + "'");
   });
   if (problems.length) return problems;
+  REQUIRED_FILES.forEach(function (file) {
+    if (!fs.existsSync(path.join(root, file))) problems.push("missing '" + file + "'");
+  });
 
   // Discover plugins with the staged copy of the platform, exactly as main.js will.
   let platform;
@@ -57,4 +69,8 @@ if (require.main === module) {
   console.log('Staging check passed for ' + root);
 }
 
-module.exports = { verifyStaging: verifyStaging, RUNTIME_ENTRIES: RUNTIME_ENTRIES };
+module.exports = {
+  verifyStaging: verifyStaging,
+  RUNTIME_ENTRIES: RUNTIME_ENTRIES,
+  REQUIRED_FILES: REQUIRED_FILES
+};

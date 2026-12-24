@@ -11,7 +11,7 @@ const errors = [];
 const expected = require(root + '/plugins/grimlite-parity/plugin.json').bridgeCallbacks;
 const deadline = setTimeout(() => { console.error('SMOKE timeout', errors); app.exit(1); }, 60000);
 app.whenReady().then(async () => {
-  const game = require(root + '/plugins/grimlite-parity/game-origin');
+  const game = require(root + '/src/client/game-origin');
   const files = game.files();
   for (const name of fs.readdirSync(build).filter(n => /\.(js|wasm)$/.test(n))) files['/ruffle/' + name] = path.join(build, name);
   const html = path.join(profile, 'smoke.html');

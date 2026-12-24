@@ -59,6 +59,7 @@ cp -r \
     "${ROOT}/Icon" \
     "${ROOT}/LICENSE.md" \
     "${ROOT}/res" \
+    "${ROOT}/src" \
     "${ROOT}/plugins" \
     "${ROOT}/scripts" \
     "${ROOT}/main.js" \

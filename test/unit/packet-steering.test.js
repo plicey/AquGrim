@@ -262,7 +262,7 @@ test('local login POST stays on its origin and uses the packet rule on the upstr
       { prefix: '/', origin: upstreamOrigin }
     ]
   });
-  const declaration = require('../../plugins/grimlite-parity/packets.js').steeringDeclarations(baseUrl)[0];
+  const declaration = require('../../src/client/packets.js').steeringDeclarations(baseUrl)[0];
   // Only the fake upstream replaces the live host; local URLs must never match this rule.
   declaration.urls = declaration.urls.map(function (url) {
     return url.replace('*://game.aq.com', upstreamOrigin);
@@ -360,7 +360,7 @@ test('local login POST stays on its origin and uses the packet rule on the upstr
 });
 
 test('the parity plugin automatically steers traffic and names no platform fact', () => {
-  const declarations = require('../../plugins/grimlite-parity/packets.js').steeringDeclarations();
+  const declarations = require('../../src/client/packets.js').steeringDeclarations();
   assert.ok(Array.isArray(declarations) && declarations.length >= 1);
   const declaration = declarations[0];
   assert.strictEqual(declaration.settingKey, undefined);

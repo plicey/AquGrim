@@ -22,16 +22,13 @@ function ok(cond, msg) {
   }
 }
 
-const parity = path.join(root, 'plugins', 'grimlite-parity');
+const parity = path.join(root, 'src', 'client');
+const parityManifestPath = path.join(root, 'plugins', 'grimlite-parity', 'plugin.json');
 // The real app version: a bundled plugin that declares a newer apiVersion or a higher
 // minAppVersion must be discoverable by the build it ships in.
 const appVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 
-ok(fs.existsSync(path.join(parity, 'plugin.json')), 'parity plugin.json');
-ok(
-  fs.existsSync(path.join(parity, 'features', 'placeholder', 'placeholder.html')),
-  'parity placeholder page'
-);
+ok(fs.existsSync(parityManifestPath), 'parity plugin.json');
 ok(
   fs.existsSync(path.join(parity, 'features', 'bot-file', 'bot-file.html')),
   'parity bot file page'
@@ -143,7 +140,7 @@ ok(ids.indexOf('grimlite-parity') !== -1, 'discover grimlite-parity');
 
 
 // The app must be able to run the apiVersion the newer bundled plugin declares.
-const parityManifest = JSON.parse(fs.readFileSync(path.join(parity, 'plugin.json'), 'utf8'));
+const parityManifest = JSON.parse(fs.readFileSync(parityManifestPath, 'utf8'));
 const parityValidated = platform.manifestSchema.validateManifest(parityManifest, {
   appVersion: appVersion
 });

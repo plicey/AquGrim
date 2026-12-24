@@ -6,7 +6,8 @@ const fs = require('fs');
 const path = require('path');
 
 const PARITY = path.join(__dirname, '../../plugins/grimlite-parity');
-const callModes = require(path.join(PARITY, 'features', 'devtest', 'call-modes.js'));
+const CLIENT = path.join(__dirname, '../../src/client');
+const callModes = require(path.join(CLIENT, 'features', 'devtest', 'call-modes.js'));
 
 test('the reference\'s call modes are the three the window offers, in its own order', () => {
   const ids = callModes.MODES.map(function (mode) { return mode.id; });
@@ -122,7 +123,7 @@ test('the result is formatted as the reference\'s Format JSON button formats it'
 
 test('the window page offers the reference\'s controls, wired to the plugin API', () => {
   const page = fs.readFileSync(
-    path.join(PARITY, 'features', 'devtest', 'devtest.html'),
+    path.join(CLIENT, 'features', 'devtest', 'devtest.html'),
     'utf8'
   );
 
@@ -133,7 +134,7 @@ test('the window page offers the reference\'s controls, wired to the plugin API'
   // second copy of the reference's wording.
   assert.ok(/id="modes"/.test(page));
   assert.ok(
-    fs.readFileSync(path.join(PARITY, 'features', 'devtest', 'devtest.js'), 'utf8')
+    fs.readFileSync(path.join(CLIENT, 'features', 'devtest', 'devtest.js'), 'utf8')
       .indexOf('api.modes()') !== -1,
     'the page must take its modes from the plugin'
   );
@@ -147,7 +148,7 @@ test('the window page offers the reference\'s controls, wired to the plugin API'
 
   // Page-side work reaches the plugin only through the preload bridge: a sandboxed page has no
   // Node, and the bridge call itself is main-process work.
-  const script = fs.readFileSync(path.join(PARITY, 'features', 'devtest', 'devtest.js'), 'utf8');
+  const script = fs.readFileSync(path.join(CLIENT, 'features', 'devtest', 'devtest.js'), 'utf8');
   assert.ok(script.indexOf('window.aquastarPlugin') !== -1, 'the page must use the plugin API bridge');
   assert.ok(script.indexOf("callButton.disabled = true") !== -1,
     'Get/Set Object must disable Call while it writes and waits');
@@ -155,7 +156,7 @@ test('the window page offers the reference\'s controls, wired to the plugin API'
   assert.ok(page.indexOf('nodeIntegration') === -1);
   // The preload may require electron and nothing else (Electron 11 sandboxed preloads).
   const preload = fs.readFileSync(
-    path.join(PARITY, 'features', 'devtest', 'preload_devtest.js'),
+    path.join(CLIENT, 'features', 'devtest', 'preload_devtest.js'),
     'utf8'
   );
   assert.ok(preload.indexOf("require('electron')") !== -1);

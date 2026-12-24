@@ -4,8 +4,8 @@
 const assert = require('assert');
 const vm = require('vm');
 
-const pageBundle = require('../../plugins/grimlite-parity/features/auto-attack/page-bundle.js');
-const grammar = require('../../plugins/grimlite-parity/features/auto-attack/grammar.js');
+const pageBundle = require('../../src/client/features/auto-attack/page-bundle.js');
+const grammar = require('../../src/client/features/auto-attack/grammar.js');
 
 function pageHarness(overrides) {
   const values = Object.assign({

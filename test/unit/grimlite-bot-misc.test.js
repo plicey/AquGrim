@@ -9,10 +9,10 @@
 //     counting what the session was asked for rather than by reading the code.
 const assert = require('assert');
 
-const engineModel = require('../../plugins/grimlite-parity/bot/engine.js');
-const catalog = require('../../plugins/grimlite-parity/bot/command-catalog.js');
-const misc = require('../../plugins/grimlite-parity/bot/misc.js');
-const surface = require('../../plugins/grimlite-parity/loader-surface.js');
+const engineModel = require('../../src/client/bot/engine.js');
+const catalog = require('../../src/client/bot/command-catalog.js');
+const misc = require('../../src/client/bot/misc.js');
+const surface = require('../../src/client/loader-surface.js');
 
 function command(className, properties) {
   return catalog.makeCommand(className, properties);

@@ -18,15 +18,16 @@ const url = require('url');
 const vm = require('vm');
 
 const platform = require('../../res/platform');
-const travel = require('../../plugins/grimlite-parity/features/travel/travel.js');
-const data = require('../../plugins/grimlite-parity/features/travel/travel-data.js');
-const { createTravelWindow } = require('../../plugins/grimlite-parity/features/travel/travel-window.js');
-const { createGameAccess } = require('../../plugins/grimlite-parity/features/travel/game-access.js');
-const targets = require('../../plugins/grimlite-parity/features/hotkeys/action-targets.js');
-const windows = require('../../plugins/grimlite-parity/windows.js');
+const travel = require('../../src/client/features/travel/travel.js');
+const data = require('../../src/client/features/travel/travel-data.js');
+const { createTravelWindow } = require('../../src/client/features/travel/travel-window.js');
+const { createGameAccess } = require('../../src/client/features/travel/game-access.js');
+const targets = require('../../src/client/features/hotkeys/action-targets.js');
+const windows = require('../../src/client/windows.js');
 
 const repoRoot = path.join(__dirname, '../..');
 const pluginRoot = path.join(repoRoot, 'plugins/grimlite-parity');
+const clientRoot = path.join(repoRoot, 'src/client');
 const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
 const WINDOW_ID = 'grimlite-parity-travels';
 
@@ -70,7 +71,7 @@ test('the Fast travels window is registered in the app\'s own window conventions
   assert.ok(/^file:\/\//.test(found[0].url), 'the window must be a local page');
 
   const page = url.fileURLToPath(found[0].url);
-  assert.ok(page.indexOf(pluginRoot) === 0, 'the page must live in the plugin');
+  assert.ok(page.indexOf(clientRoot) === 0, 'the page must live in src/client');
   assert.ok(fs.existsSync(page), 'missing page file: ' + page);
   assert.strictEqual(require('path').basename(page), 'travel.html');
 
@@ -153,7 +154,7 @@ function plain(value) {
 
 // Load the page, run its inline script, and hand back its elements and the recorder.
 function loadPage(api) {
-  const file = path.join(pluginRoot, 'features/travel/travel.html');
+  const file = path.join(clientRoot, 'features/travel/travel.html');
   const source = fs.readFileSync(file, 'utf8');
   const script = /<script>([\s\S]*?)<\/script>/.exec(source);
   assert.ok(script, 'no inline script in travel.html');
@@ -206,7 +207,7 @@ function fakeApi(answers) {
       api.calls.push(['getMessages']);
       // The page runs in a real window with the plugin's own catalog; a page that only worked with
       // its fallback literals would be one whose strings never reach it.
-      return Promise.resolve(answers.messages || require(path.join(pluginRoot, 'locales/en-US.js')).travelMessages);
+      return Promise.resolve(answers.messages || require(path.join(clientRoot, 'locales/en-US.js')).travelMessages);
     },
     getGroups: function () {
       api.calls.push(['getGroups']);
@@ -257,7 +258,7 @@ test('the page draws every group in the column the reference puts it in, each bu
   // and the markup puts it below the bypasser - the designer's own order down the right column.
   assert.deepStrictEqual(right.map(function (box) { return box.children[0].textContent; }),
     ['Fast travels 2']);
-  const markup = fs.readFileSync(path.join(pluginRoot, 'features/travel/travel.html'), 'utf8');
+  const markup = fs.readFileSync(path.join(clientRoot, 'features/travel/travel.html'), 'utf8');
   assert.ok(/id="aweBox"/.test(markup), 'the awe group is its own box, outside the drawn columns');
   assert.ok(markup.indexOf('id="aweButtons"') > markup.indexOf('id="aweBox"'),
     'the shop button belongs inside the awe box, with the radio grid it is chosen in');
@@ -309,7 +310,7 @@ test('the page keeps the reference\'s own private box and enchantment grid', asy
   assert.strictEqual(page.byId.privateNumber.disabled, false);
 
   // The Awe Shop button sits above the radio grid it is chosen in, as the reference stacks them.
-  const markup = fs.readFileSync(path.join(pluginRoot, 'features/travel/travel.html'), 'utf8');
+  const markup = fs.readFileSync(path.join(clientRoot, 'features/travel/travel.html'), 'utf8');
   assert.ok(markup.indexOf('id="aweButtons"') < markup.indexOf('id="aweTypes"'),
     'Awe Shop (museum) belongs above the enchantment radios');
   // numStoryQuestId's own range (Travel.cs: Maximum 1000000).
@@ -378,7 +379,7 @@ test('the bypasser shows the packet the window generated and copies that one', a
   // The generated packet is shown, and it is the whole frame: what is copied is what is shown.
   assert.strictEqual(page.byId.packet.value, packet);
   // The reference's own packet box is read-only (Travel.cs's tbGeneratedPacket.ReadOnly).
-  const markup = fs.readFileSync(path.join(pluginRoot, 'features/travel/travel.html'), 'utf8');
+  const markup = fs.readFileSync(path.join(clientRoot, 'features/travel/travel.html'), 'utf8');
   assert.ok(/readonly/.test(markup.split('id="packet"')[1].slice(0, 24)), 'the packet box must be read-only');
 
   click(page.byId.copy);
@@ -455,7 +456,7 @@ test('the window hands the page the two lists and runs one button, and never rej
     sleep: function () { return Promise.resolve(); }
   };
   // The window's own words, handed in the way its own createFromHost hands them.
-  const locales = require(path.join(pluginRoot, 'locales/en-US.js'));
+  const locales = require(path.join(clientRoot, 'locales/en-US.js'));
   const window = createTravelWindow({ game: game, messages: locales.travelMessages });
 
   const lists = await window.handle('travelGroups', null, []);
@@ -527,7 +528,7 @@ test('each channel the page asks for is one the window answers', function () {
 
   // The page speaks through its preload; a preload call with no handler on the other side is a
   // button that silently does nothing, so the two lists are compared rather than trusted.
-  const preload = fs.readFileSync(path.join(pluginRoot, 'features/travel/preload_travel.js'), 'utf8');
+  const preload = fs.readFileSync(path.join(clientRoot, 'features/travel/preload_travel.js'), 'utf8');
   const asked = (preload.match(/CH\('([^']+)'\)/g) || []).map(function (hit) {
     return /'([^']+)'/.exec(hit)[1];
   });

@@ -8,9 +8,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const settings = require('../../plugins/grimlite-parity/bot/display-settings.js');
-const tree = require('../../plugins/grimlite-parity/bot/bot-tree.js');
-const catalog = require('../../plugins/grimlite-parity/bot/command-catalog.js');
+const settings = require('../../src/client/bot/display-settings.js');
+const tree = require('../../src/client/bot/bot-tree.js');
+const catalog = require('../../src/client/bot/command-catalog.js');
 
 // A store shaped like the platform's namespaced store, so this is the real persistence path.
 function memoryStore() {

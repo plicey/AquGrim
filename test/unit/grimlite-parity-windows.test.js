@@ -6,14 +6,15 @@ const fs = require('fs');
 const path = require('path');
 
 const platform = require('../../res/platform');
-const notepadDumps = require('../../plugins/grimlite-parity/features/notepad/dumps.js');
-const notepadSource = require('../../plugins/grimlite-parity/features/notepad/game-source.js');
-const eyedropper = require('../../plugins/grimlite-parity/features/eyedropper/colour.js');
-const about = require('../../plugins/grimlite-parity/features/about/credits.js');
-const reload = require('../../plugins/grimlite-parity/features/about/reload.js');
-const { createAbout } = require('../../plugins/grimlite-parity/features/about/about.js');
+const notepadDumps = require('../../src/client/features/notepad/dumps.js');
+const notepadSource = require('../../src/client/features/notepad/game-source.js');
+const eyedropper = require('../../src/client/features/eyedropper/colour.js');
+const about = require('../../src/client/features/about/credits.js');
+const reload = require('../../src/client/features/about/reload.js');
+const { createAbout } = require('../../src/client/features/about/about.js');
 
 const pluginRoot = path.join(__dirname, '../../plugins/grimlite-parity');
+const clientRoot = path.join(__dirname, '../../src/client');
 const appVersion = JSON.parse(fs.readFileSync(path.join(__dirname, '../../package.json'), 'utf8')).version;
 // Root.cs puts Eye Dropper above Notepad in the Tools menu and About in a menu of its own;
 // this port keeps that order inside its single Grimlite menu.
@@ -56,7 +57,7 @@ test('the parity plugin registers the notepad, eye dropper and about windows', a
     assert.ok(/^file:\/\//.test(found[0].url), id + ' must be a local page');
     // The page is the plugin's own file, and it exists on disk.
     const pagePath = require('url').fileURLToPath(found[0].url);
-    assert.ok(pagePath.indexOf(pluginRoot) === 0, id + ' page must live in the plugin');
+    assert.ok(pagePath.indexOf(clientRoot) === 0, id + ' page must live in src/client');
     assert.ok(fs.existsSync(pagePath), 'missing page file: ' + pagePath);
     // Sandboxed preloads may only require electron, so every window needs its own file.
     const preload = config.webPreferences.preload;
@@ -154,7 +155,7 @@ test('every bridge call a page makes is exposed by that page\'s preload', () => 
     ['about', 'aquastarAbout', 'about.html', 'preload_about.js']
   ];
   pages.forEach(function (page) {
-    const dir = path.join(pluginRoot, 'features', page[0]);
+    const dir = path.join(clientRoot, 'features', page[0]);
     const html = fs.readFileSync(path.join(dir, page[2]), 'utf8');
     const preload = fs.readFileSync(path.join(dir, page[3]), 'utf8');
 
@@ -326,7 +327,7 @@ test("the eye dropper preview is the reference's 10x10 block at 15x", () => {
 // The reference's form is the picker, a swatch readout and the history box, with no caption text
 // of this port's own and no placeholder.
 test('the eye dropper page drops its extra labels and carries the preview canvas', () => {
-  const page = fs.readFileSync(path.join(pluginRoot, 'features/eyedropper/eyedropper.html'), 'utf8');
+  const page = fs.readFileSync(path.join(clientRoot, 'features/eyedropper/eyedropper.html'), 'utf8');
   assert.ok(/id="preview"/.test(page), 'the magnified preview canvas must be there');
   assert.strictEqual(/id="hint"/.test(page), false, 'the extra hint is gone');
   assert.strictEqual(page.indexOf('No colour picked yet.'), -1, 'the readout starts empty');
@@ -360,13 +361,13 @@ test('the about window carries the project and upstream team headings with the c
   assert.ok(about.CREDITS_PROSE.indexOf('\u2937 AQLite https://github.com/133spider/AQLite') !== -1);
   assert.ok(about.CREDITS_PROSE.indexOf('\u2937 for wanting to be credited') !== -1);
   // The page is AquGrim's own: its name, summary, and icon, not the upstream client's.
-  const page = fs.readFileSync(path.join(pluginRoot, 'features/about/about.html'), 'utf8');
+  const page = fs.readFileSync(path.join(clientRoot, 'features/about/about.html'), 'utf8');
   assert.ok(/<h1>AquGrim<\/h1>/.test(page));
   assert.ok(/id="summary"/.test(page));
   assert.ok(/id="upstream"/.test(page));
   assert.ok(/id="logo"/.test(page));
   assert.ok(/src="aquagrim-icon.png"/.test(page));
-  assert.ok(fs.existsSync(path.join(pluginRoot, 'features/about/aquagrim-icon.png')));
+  assert.ok(fs.existsSync(path.join(clientRoot, 'features/about/aquagrim-icon.png')));
 });
 
 // The clickable credits of AboutForm.cs, in the order the form stacks them (the control
@@ -441,7 +442,7 @@ test('the about reload control re-initialises exactly the game windows', () => {
   const reloaded = [];
   const windows = [
     { url: 'http://127.0.0.1:1234/game/gamefiles/Loader4.swf?ver=b' },
-    { url: 'file:///plugins/grimlite-parity/features/about/about.html' },
+    { url: 'file:///src/client/features/about/about.html' },
     { url: 'https://game.aq.com/game/' }
   ].map(function (entry) {
     return {
@@ -481,7 +482,7 @@ test('the about reload control skips a window whose webContents is gone', () => 
 // The Notepad's save path is the reference's Ctrl+S: a native save dialog with the same filter
 // list (txt / gbot / all files) and the plain text written out.
 test('the notepad save dialog writes the text it was given, with the reference filters', async () => {
-  const notepad = require('../../plugins/grimlite-parity/features/notepad/notepad.js');
+  const notepad = require('../../src/client/features/notepad/notepad.js');
   const written = [];
   const dialogs = [];
   const window = notepad.createNotepad({
@@ -511,7 +512,7 @@ test('the notepad save dialog writes the text it was given, with the reference f
 });
 
 test('a cancelled notepad save writes nothing', async () => {
-  const notepad = require('../../plugins/grimlite-parity/features/notepad/notepad.js');
+  const notepad = require('../../src/client/features/notepad/notepad.js');
   let writes = 0;
   const window = notepad.createNotepad({
     showSaveDialog: function () { return Promise.resolve({ canceled: true }); },
@@ -526,7 +527,7 @@ test('a cancelled notepad save writes nothing', async () => {
 });
 
 test('a failed notepad save reports the reason instead of throwing at the window', async () => {
-  const notepad = require('../../plugins/grimlite-parity/features/notepad/notepad.js');
+  const notepad = require('../../src/client/features/notepad/notepad.js');
   const window = notepad.createNotepad({
     showSaveDialog: function () { return Promise.resolve({ canceled: false, filePath: '/nope/x.txt' }); },
     writeFile: function () { throw new Error('EACCES'); },
@@ -541,7 +542,7 @@ test('a failed notepad save reports the reason instead of throwing at the window
 // Notepad.cs is a plain text box with Font/Color on its right-click menu, an appending drag-drop
 // and a Backspace guard; the page carries those and no permanent formatting toolbar.
 test('the notepad page formats through the right-click menu, not a toolbar', () => {
-  const page = fs.readFileSync(path.join(pluginRoot, 'features/notepad/notepad.html'), 'utf8');
+  const page = fs.readFileSync(path.join(clientRoot, 'features/notepad/notepad.html'), 'utf8');
   assert.ok(page.indexOf('id="menu"') !== -1 && page.indexOf('id="menuFont"') !== -1 &&
     page.indexOf('id="menuColor"') !== -1, 'the right-click menu must offer Font and Color');
   assert.ok(page.indexOf('contextmenu') !== -1, 'the menu must open on a right-click');
@@ -556,7 +557,7 @@ test('the notepad page formats through the right-click menu, not a toolbar', () 
 // screen comes from desktopCapturer, so the pick is composed from the cursor point, the display
 // under it and that display's thumbnail - each handed in, so it can be checked without a screen.
 test('the eye dropper picks the pixel under the cursor, in the reference formats', async () => {
-  const eyedropperWindow = require('../../plugins/grimlite-parity/features/eyedropper/eyedropper.js');
+  const eyedropperWindow = require('../../src/client/features/eyedropper/eyedropper.js');
   const display = { id: 7, bounds: { x: 0, y: 0, width: 4, height: 2 }, size: { width: 4, height: 2 } };
   // Four pixels: black, red, green, blue in BGRA.
   const bitmap = Buffer.from([
@@ -580,7 +581,7 @@ test('the eye dropper picks the pixel under the cursor, in the reference formats
 });
 
 test('a screen the eye dropper cannot capture reports an error instead of a colour', async () => {
-  const eyedropperWindow = require('../../plugins/grimlite-parity/features/eyedropper/eyedropper.js');
+  const eyedropperWindow = require('../../src/client/features/eyedropper/eyedropper.js');
   const picker = eyedropperWindow.createEyedropper({
     getCursorPoint: function () { return { x: 0, y: 0 }; },
     getDisplayNearestPoint: function () { return { size: { width: 1, height: 1 }, bounds: { x: 0, y: 0 } }; },
@@ -594,7 +595,7 @@ test('a screen the eye dropper cannot capture reports an error instead of a colo
 // The reference reads the pixel under the cursor when the drag ends, not when the control is
 // clicked: picking at click time would read whatever is under the button itself.
 test('the eye dropper reads the pixel where the pick was released', async () => {
-  const eyedropperWindow = require('../../plugins/grimlite-parity/features/eyedropper/eyedropper.js');
+  const eyedropperWindow = require('../../src/client/features/eyedropper/eyedropper.js');
   let askedFor = null;
   const picker = eyedropperWindow.createEyedropper({
     getCursorPoint: function () {

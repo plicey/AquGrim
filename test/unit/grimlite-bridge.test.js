@@ -4,7 +4,7 @@
 // fake channel and asserts the calls and the parsing, not the Flash underneath.
 const assert = require('assert');
 
-const bridge = require('../../plugins/grimlite-parity/bridge.js');
+const bridge = require('../../src/client/bridge.js');
 
 // A stand-in for host.bridge: records what the adapter asked for and answers like the SWF does
 // (a JSON *string* from the callback, wrapped by the channel).

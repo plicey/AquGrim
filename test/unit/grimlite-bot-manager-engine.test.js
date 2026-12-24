@@ -10,7 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const manager = require('../../plugins/grimlite-parity/features/bot-manager/bot-manager.js');
+const manager = require('../../src/client/features/bot-manager/bot-manager.js');
 
 const FIXTURES = path.join(__dirname, '../fixtures/grimlite-bots');
 

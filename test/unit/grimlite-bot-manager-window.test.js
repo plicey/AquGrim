@@ -9,10 +9,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const bots = require('../../plugins/grimlite-parity/bot/bots.js');
-const catalog = require('../../plugins/grimlite-parity/bot/command-catalog.js');
-const settings = require('../../plugins/grimlite-parity/bot/display-settings.js');
-const manager = require('../../plugins/grimlite-parity/features/bot-manager/bot-manager.js');
+const bots = require('../../src/client/bot/bots.js');
+const catalog = require('../../src/client/bot/command-catalog.js');
+const settings = require('../../src/client/bot/display-settings.js');
+const manager = require('../../src/client/features/bot-manager/bot-manager.js');
 
 const FIXTURES = path.join(__dirname, '../fixtures/grimlite-bots');
 
@@ -482,20 +482,20 @@ test('the window reaches its page only through its own namespaced channels', asy
     'botManagerOpenLink', 'botManagerPickBot'
   ].sort());
 
-  const featureRoot = path.join(__dirname, '../../plugins/grimlite-parity/features/bot-manager');
+  const featureRoot = path.join(__dirname, '../../src/client/features/bot-manager');
   const page = fs.readFileSync(path.join(featureRoot, 'bot-manager.html'), 'utf8');
   assert.ok(page.indexOf('bot-manager-renderer.js') !== -1, 'the page loads its own renderer');
   const renderer = fs.readFileSync(path.join(featureRoot, 'bot-manager-renderer.js'), 'utf8');
   assert.ok(renderer.indexOf('aquastarBotManager') !== -1, 'the renderer uses the preload bridge');
   assert.strictEqual(renderer.indexOf('require('), -1, 'a sandboxed page requires nothing itself');
-  const preload = fs.readFileSync(path.join(__dirname, '../../plugins/grimlite-parity/features/bot-manager/preload_bot_manager.js'), 'utf8');
+  const preload = fs.readFileSync(path.join(__dirname, '../../src/client/features/bot-manager/preload_bot_manager.js'), 'utf8');
   assert.ok(preload.indexOf("require('electron')") !== -1);
   assert.strictEqual(preload.indexOf("require('../.."), -1, 'no project requires in a sandboxed preload');
 });
 
 test('the static left-column buttons are wired to the editor actions', () => {
   const renderer = fs.readFileSync(path.join(__dirname,
-    '../../plugins/grimlite-parity/features/bot-manager/bot-manager-renderer.js'), 'utf8');
+    '../../src/client/features/bot-manager/bot-manager-renderer.js'), 'utf8');
   ['btnUp', 'btnDown', 'btnClear', 'btnRemove', 'btnSearchCmd'].forEach(function (id) {
     assert.ok(renderer.indexOf("'" + id + "'") !== -1,
       id + ' must be bound to a press action');
@@ -646,7 +646,7 @@ test('loading documents preserves selected Options and an explicit pause remains
 
 test('every Item option checkbox saves its value before the bot starts', async () => {
   const source = fs.readFileSync(path.join(__dirname,
-    '../../plugins/grimlite-parity/features/bot-manager/bot-manager-renderer.js'), 'utf8');
+    '../../src/client/features/bot-manager/bot-manager-renderer.js'), 'utf8');
   const wires = source.slice(source.indexOf('  function wires()'),
     source.indexOf('  /** Remember what a control holds'));
   const w = window();
@@ -689,7 +689,7 @@ test('every Item option checkbox saves its value before the bot starts', async (
 test('grabber lists follow a newly loaded bot document', async () => {
   const w = window();
   const initial = w.feature.bot();
-  const lists = require('../../plugins/grimlite-parity/features/loaders/loaders.js')
+  const lists = require('../../src/client/features/loaders/loaders.js')
     .createBotLists({ bot: w.feature.bot });
   const file = path.join(w.dir, 'loaded.gbot');
   fs.writeFileSync(file, JSON.stringify({ Commands: [], Drops: [], Items: [], Quests: [] }));
@@ -712,7 +712,7 @@ test('Bank on Stop applies to manual Stop as well as the Stop command', async ()
   for (const manual of [true, false]) {
     for (const enabled of [true, false]) {
       const banked = [];
-      const runtime = require('../../plugins/grimlite-parity/bot/runtime.js').createRuntimeManager({
+      const runtime = require('../../src/client/bot/runtime.js').createRuntimeManager({
         createSession: () => ({ signedIn: async () => true, username: async () => 'Tester',
           alive: async () => true, ready: async () => true }),
         createGame: () => ({
@@ -758,7 +758,7 @@ test('preset pickup and rejection options handle session drop frames only while 
         on: (event, fn) => { frame = fn; return () => {}; },
         send: packet => { sent.push(Number(packet.text.split('%')[5])); return true; }
       };
-      const session = require('../../plugins/grimlite-parity/bot/session.js').createSession({
+      const session = require('../../src/client/bot/session.js').createSession({
         packets,
         bridge: {
           attach: async () => ({ ok: true }),
@@ -771,7 +771,7 @@ test('preset pickup and rejection options handle session drop frames only while 
       });
       Object.assign(session, { signedIn: async () => true, username: async () => 'Tester',
         roomId: async () => 42, rejectDrop: async (name, id) => { rejected.push(id); } });
-      const runtime = require('../../plugins/grimlite-parity/bot/runtime.js')
+      const runtime = require('../../src/client/bot/runtime.js')
         .createRuntimeManager({ createSession: () => session, packets });
       runtime.forWindow('default').engine.run = async () => {};
       const w = window({ runtime });
@@ -810,7 +810,7 @@ test('preset pickup and rejection options handle session drop frames only while 
 test('Items to Inventory on Start follows its preset checkbox', async () => {
   for (const enabled of [true, false]) {
     const unbanked = [];
-    const runtime = require('../../plugins/grimlite-parity/bot/runtime.js').createRuntimeManager({
+    const runtime = require('../../src/client/bot/runtime.js').createRuntimeManager({
       createSession: () => ({ signedIn: async () => true, username: async () => 'Tester' }),
       createGame: () => ({ transferToInventory: async name => { unbanked.push(name); } }),
       sleep: async () => {}

@@ -27,7 +27,7 @@
 #
 # Then:
 #
-#   FLEX_HOME=<sdk> JDK_HOME=<jdk> sh plugins/grimlite-parity/bridge/build.sh
+#   FLEX_HOME=<sdk> JDK_HOME=<jdk> sh src/client/bridge/build.sh
 #
 # The output is deliberately not committed: plugins/*/assets/*.swf is the repo's precedent
 # for SWF assets, and the bridge is reproducible from this source plus the recipe above.
