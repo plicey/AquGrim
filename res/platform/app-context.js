@@ -16,6 +16,9 @@ function createAppContext(options) {
     if (typeof clientId !== 'string' || !clientId) {
         throw new Error('createAppContext requires clientId');
     }
+    if (typeof options.appDataDirectory !== 'string' || !options.appDataDirectory) {
+        throw new Error('createAppContext requires appDataDirectory');
+    }
     const state = {
         primaryGame: null,
         gameChrome: null,
@@ -56,17 +59,10 @@ function createAppContext(options) {
         }
     } catch (e) { /* unit tests without Electron */ }
 
-    let storeResolver = null;
-    if (typeof deps.createStore !== 'function' && options.appDataDirectory) {
-        try {
-            storeResolver = createClientStore({
-                appDataDirectory: options.appDataDirectory,
-                clientId: clientId
-            });
-        } catch (e) {
-            log('store resolver unavailable: ' + (e && e.message ? e.message : e));
-        }
-    }
+    const storeResolver = createClientStore({
+        appDataDirectory: options.appDataDirectory,
+        clientId: clientId
+    });
 
     function assertUniqueIds(list, item, label) {
         for (let i = 0; i < list.length; i++) {
@@ -76,9 +72,7 @@ function createAppContext(options) {
         }
     }
 
-    function resolveChannel(channel, opts) {
-        opts = opts || {};
-        if (opts.raw === true) return channel;
+    function resolveChannel(channel) {
         return 'plugin:' + clientId + ':' + channel;
     }
 
@@ -88,18 +82,6 @@ function createAppContext(options) {
         if (exists) {
             throw new Error('duplicate IPC channel registration: ' + channel);
         }
-    }
-
-    function memoryStore() {
-        const memory = { value: undefined };
-        return {
-            read: function () { return memory.value; },
-            write: function (value) { memory.value = value; return value; },
-            readOrCreate: function (createValue) {
-                if (memory.value === undefined) memory.value = createValue();
-                return memory.value;
-            }
-        };
     }
 
     function getGameWindow() {
@@ -131,23 +113,13 @@ function createAppContext(options) {
         appDataDirectory: options.appDataDirectory || '',
         persistentAppDataDirectory: options.persistentAppDataDirectory ||
             options.appDataDirectory || '',
-        pluginId: clientId,
         clientId: clientId,
 
         getStore: function (ns) {
             if (typeof ns !== 'string' || !ns) {
                 throw new Error('getStore requires a namespace string');
             }
-            if (state.stores[ns]) return state.stores[ns];
-            if (typeof deps.createStore === 'function') {
-                state.stores[ns] = deps.createStore(ns, context);
-                return state.stores[ns];
-            }
-            if (storeResolver) {
-                state.stores[ns] = storeResolver.getStore(ns);
-                return state.stores[ns];
-            }
-            state.stores[ns] = memoryStore();
+            if (!state.stores[ns]) state.stores[ns] = storeResolver.getStore(ns);
             return state.stores[ns];
         },
 
@@ -413,16 +385,16 @@ function createAppContext(options) {
         },
 
         ipc: {
-            handle: function (channel, listener, opts) {
-                const resolved = resolveChannel(channel, opts);
+            handle: function (channel, listener) {
+                const resolved = resolveChannel(channel);
                 assertUniqueChannel(resolved);
                 state.ipcHandlers.push({ channel: resolved, listener: listener });
                 if (typeof deps.ipcHandle === 'function') {
                     deps.ipcHandle(resolved, listener);
                 }
             },
-            on: function (channel, listener, opts) {
-                const resolved = resolveChannel(channel, opts);
+            on: function (channel, listener) {
+                const resolved = resolveChannel(channel);
                 assertUniqueChannel(resolved);
                 state.ipcListeners.push({ channel: resolved, listener: listener });
                 if (typeof deps.ipcOn === 'function') {

@@ -195,7 +195,7 @@ const processKeybings = function (){
     if (clientBindings.length) {
         clientBindings.forEach(function (binding) {
             if (!binding || !binding.id || typeof binding.action !== 'function') return;
-            if (activeDispatcher.PLATFORM_RESERVED[binding.id]) return;
+            if (activeDispatcher.PLATFORM_RESERVED_KEYBIND_IDS[binding.id]) return;
             const accel = k[binding.id];
             if (!accel) return;
             const id = binding.id;

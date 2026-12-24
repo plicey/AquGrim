@@ -50,12 +50,11 @@ function createDispatcher(sources) {
         run: run,
         listClientIds: listClientIds,
         getClientBinding: getClientBinding,
-        PLATFORM_RESERVED: PLATFORM_RESERVED_KEYBIND_IDS
+        PLATFORM_RESERVED_KEYBIND_IDS: PLATFORM_RESERVED_KEYBIND_IDS
     };
 }
 
 module.exports = {
     createDispatcher: createDispatcher,
-    PLATFORM_RESERVED: PLATFORM_RESERVED_KEYBIND_IDS,
     PLATFORM_RESERVED_KEYBIND_IDS: PLATFORM_RESERVED_KEYBIND_IDS
 };

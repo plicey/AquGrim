@@ -320,7 +320,7 @@ function createFromHost(host, deps) {
         packets: host.packets,
         game: deps.game || require('./drop-game.js').createDropGame(
             require('../../bridge.js').createGameAccess(host)),
-        channel: 'plugin:' + host.pluginId + ':dropRows',
+        channel: 'plugin:' + host.clientId + ':dropRows',
         messages: (typeof host.getLocaleStrings === 'function' &&
             host.getLocaleStrings('dropsMessages')) || {},
         // DropUi.btnClear_Click's own dialog: the reference's words, and a warning icon.

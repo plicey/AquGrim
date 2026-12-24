@@ -359,7 +359,6 @@ function createWindowDeps() {
         getPacketSender: function () {
             return typeof resolvePacketSenderApi === 'function' ? resolvePacketSenderApi() : null;
         },
-        openPrimaryGame: openPrimaryGame,
         openUrl: openUrl,
         openFeatureWindow: openFeatureWindow,
         openExternal: openExternal,

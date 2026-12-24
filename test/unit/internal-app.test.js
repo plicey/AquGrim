@@ -47,7 +47,7 @@ test('composition root boots the client into the internal context and runtime', 
     assert.strictEqual(booted.runtime, runtime);
     assert.strictEqual(runtime.getState(), state);
     assert.strictEqual(runtime.getClientId(), 'grimlite-parity');
-    assert.strictEqual(booted.context.pluginId, 'grimlite-parity');
+    assert.strictEqual(booted.context.clientId, 'grimlite-parity');
     assert.strictEqual(booted.context.appVersion, '9.9.9');
     assert.strictEqual(started.length, 1);
     assert.ok(started[0].routes.length >= 1);

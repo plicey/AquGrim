@@ -291,7 +291,7 @@ function fakeZoneHost(deps) {
   const handlers = [];
   const listeners = [];
   const host = {
-    pluginId: 'grimlite-parity',
+    clientId: 'grimlite-parity',
     appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
     log: function () {},
     getLocaleStrings: function () {
