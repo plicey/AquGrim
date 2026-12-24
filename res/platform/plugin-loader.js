@@ -40,8 +40,7 @@ function listPluginDirs(rootDir) {
  * Discover bundled plugins under the app's plugins directory.
  * @param {{
  *   bundledDir: string,
- *   appVersion?: string,
- *   log?: Function
+ *   appVersion?: string
  * }} options
  * @returns {{ plugins: DiscoveredPlugin[], errors: string[] }}
  */
@@ -165,7 +164,7 @@ function pickBundledDefault(plugins) {
 /**
  * Pick the bundled plugin to run. Old plugin selection flags are ignored: only bundled
  * plugins are considered and the manifest's bundledDefault wins.
- * @returns {{ selected: object|null, bundledDefault: object|null, plugins: object[], notes: string[] }}
+ * @returns {{ selected: object|null, bundledDefault: object|null, plugins: object[] }}
  */
 function selectPlugin(discoveredPlugins) {
     const plugins = (discoveredPlugins || []).filter(function (plugin) {
@@ -173,7 +172,7 @@ function selectPlugin(discoveredPlugins) {
     });
     const bundledDefault = pickBundledDefault(plugins);
     const selected = bundledDefault || plugins[0] || null;
-    return { selected: selected, bundledDefault: bundledDefault, plugins: plugins, notes: [] };
+    return { selected: selected, bundledDefault: bundledDefault, plugins: plugins };
 }
 
 /**

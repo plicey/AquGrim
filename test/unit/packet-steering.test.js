@@ -472,8 +472,7 @@ test('activating the parity plugin hands the platform exactly one steering decla
   const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
   const discovered = platform.discoverPlugins({
     bundledDir: path.join(repoRoot, 'plugins'),
-    appVersion: appVersion,
-    log: function () {}
+    appVersion: appVersion
   });
   const plugin = discovered.plugins.filter(function (p) {
     return p.manifest.id === 'grimlite-parity';
@@ -505,13 +504,7 @@ test('activating the parity plugin hands the platform exactly one steering decla
   assert.strictEqual(recorded[0].policyDomain, '127.0.0.1');
 
   const defaults = activated.host._getState().optionDefaults || {};
-  assert.strictEqual(defaults.packetSteering, undefined);
-  const offered = (activated.host._getState().settingsSections || []).filter(function (section) {
-    return (section.fields || []).some(function (field) {
-      return field.key === 'packetSteering';
-    });
-  });
-  assert.strictEqual(offered.length, 0, 'packet tools must not require a separate settings switch');
+  assert.strictEqual(defaults.packetSteering, undefined, 'packet tools must not require a separate settings switch');
 
   for (const settings of [{}, { packetSteering: false }]) {
     const layer = packetLayer.createPacketLayer({

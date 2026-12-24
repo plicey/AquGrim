@@ -11,8 +11,7 @@ const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'
 test('the AQW companion plugin is no longer discovered while the client stays the default', () => {
   const discovered = platform.discoverPlugins({
     bundledDir: path.join(repoRoot, 'plugins'),
-    appVersion: appVersion,
-    log: function () {}
+    appVersion: appVersion
   });
   assert.deepStrictEqual(discovered.errors, []);
   const ids = discovered.plugins.map(function (plugin) {

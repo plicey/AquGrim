@@ -107,7 +107,6 @@ test('discoverPlugins lists only the bundled client and ignores local-plugin set
       allowLocalPluginOverride: true,
       trustedLocalPlugins: { 'local-probe': true },
       appVersion: '1.12.2',
-      log: function () {}
     });
     assert.deepStrictEqual(discovered.errors, []);
     const ids = discovered.plugins.map(function (p) {

@@ -137,7 +137,6 @@ ok(bots.serializeBot(sampleBot.bot) === sampleText, '.gbot fixture re-serialises
 const discovered = platform.discoverPlugins({
   bundledDir: path.join(root, 'plugins'),
   appVersion: appVersion,
-  log: function () {}
 });
 const ids = discovered.plugins.map(function (p) { return p.manifest.id; });
 ok(ids.indexOf('grimlite-parity') !== -1, 'discover grimlite-parity');

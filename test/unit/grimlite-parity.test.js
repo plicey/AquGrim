@@ -33,8 +33,7 @@ test('the parity plugin manifest validates on this app and declares apiVersion 2
 test('the parity plugin is discovered as a bundled plugin and activates', async () => {
   const discovered = platform.discoverPlugins({
     bundledDir: path.join(repoRoot, 'plugins'),
-    appVersion: appVersion,
-    log: function () {}
+    appVersion: appVersion
   });
   const plugin = discovered.plugins.filter(function (p) {
     return p.manifest.id === 'grimlite-parity';
@@ -123,8 +122,7 @@ test('the parity plugin is discovered as a bundled plugin and activates', async 
 test('an app older than the plugins refuses them at discovery', () => {
   const older = platform.discoverPlugins({
     bundledDir: path.join(repoRoot, 'plugins'),
-    appVersion: '0.0.0',
-    log: function () {}
+    appVersion: '0.0.0'
   });
   const ids = older.plugins.map(function (p) {
     return p.manifest.id;
@@ -143,8 +141,7 @@ test('an app older than the plugins refuses them at discovery', () => {
 test('the bundled parity client is always chosen; old active plugin ids are ignored', () => {
   const discovered = platform.discoverPlugins({
     bundledDir: path.join(repoRoot, 'plugins'),
-    appVersion: appVersion,
-    log: function () {}
+    appVersion: appVersion
   });
 
   const chosen = platform.selectPlugin(discovered.plugins, { activePluginId: 'grimlite-parity' });
