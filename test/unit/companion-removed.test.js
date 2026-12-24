@@ -143,6 +143,13 @@ test('orphaned browser-preload and screenshot helpers are gone', () => {
   assert.strictEqual(chromeSrc.indexOf('captureRect'), -1);
 });
 
+test('orphaned channel inventory and Flash bootstrap are gone', () => {
+  assert.strictEqual(fs.existsSync(path.join(repoRoot, 'res/platform/legacy-channels.js')), false);
+  assert.strictEqual(platform.legacyChannels, undefined);
+  const flash = require('../../res/flash.js');
+  assert.strictEqual(typeof flash.flashManager, 'undefined');
+});
+
 test('helper-process dispatch and its permission are gone', () => {
   assert.strictEqual(fs.existsSync(path.join(repoRoot, 'res/platform/helper-process.js')), false);
   const main = fs.readFileSync(path.join(repoRoot, 'main.js'), 'utf8');

@@ -11,7 +11,6 @@ module.exports = {
     pickBundledDefault: require('./plugin-loader.js').pickBundledDefault,
     resolvePluginFlags: require('./plugin-loader.js').resolvePluginFlags,
     isLocalTrusted: require('./plugin-loader.js').isLocalTrusted,
-    legacyChannels: require('./legacy-channels.js'),
     readSettingsObject: require('./settings-flags.js').readSettingsObject,
     readPluginFlagsFromDisk: require('./settings-flags.js').readPluginFlagsFromDisk,
     applySessionRules: require('./session-rules.js').applySessionRules,
