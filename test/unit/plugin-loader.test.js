@@ -150,7 +150,6 @@ test('activatePlugin loads sample fixture and registers primary game', async () 
   assert.strictEqual(state.primaryGame.getUrl(), 'https://example.com/game.swf');
   assert.strictEqual(state.keybinds.length, 1);
   assert.strictEqual(state.keybinds[0].id, 'newGame');
-  assert.ok(state.trustedFlashUrls.indexOf('https://example.com/game.swf') !== -1);
   assert.deepStrictEqual(state.stores.meta.read(), { activated: true });
 
   // Keybind action should call the injected openPrimaryGame.

@@ -91,7 +91,7 @@ carries - `world.uoTree`, `objData.eqp` (the game's own wear store) and
 commented out beside its own `SetEquip`, because `SetEquip`/`GetEquip` exist only in the
 reference's loader SWF, which no AquaGrim user loads. Nothing here invents a loader-only answer.
 
-It declares `apiVersion: 2`, the `game-origin` / `flash-trust` permissions the boot needs, and the
+It declares `apiVersion: 2`, the `game-origin` permission the boot needs, and the
 game access permissions its later features use (`game-bridge`, `packet-tap`, `packet-send`; see
 `docs/PLUGINS.md` sections 4.11 and 5). `bridgeCallbacks` names the call surface its bridge
 registers.

@@ -311,28 +311,6 @@ function listFeatureWindows() {
         : [];
 }
 
-function getTrustedFlashUrls() {
-    const urls = [];
-    const seen = {};
-    function add(u) {
-        if (!u || seen[u]) return;
-        seen[u] = true;
-        urls.push(u);
-    }
-    if (hostState && Array.isArray(hostState.trustedFlashUrls)) {
-        hostState.trustedFlashUrls.forEach(add);
-    }
-    try {
-        add(getPrimaryUrl());
-    } catch (e) { /* ignore */ }
-    listLaunches().forEach(function (entry) {
-        if (entry && entry.flashTrust && typeof entry.getUrl === 'function') {
-            try { add(entry.getUrl()); } catch (e) { /* ignore */ }
-        }
-    });
-    return urls;
-}
-
 // Menu accelerators + electron-localshortcut can both fire for the same key
 // (especially on browser/HTML windows). Collapse duplicate opens within a short window.
 const recentActions = {};
@@ -529,12 +507,6 @@ function getGameWindow() {
     return windows.length ? windows[windows.length - 1] : null;
 }
 
-function applyFlashTrust(flashApi) {
-    const flash = flashApi || require('../flash.js');
-    if (typeof flash.refreshTrust !== 'function') return;
-    flash.refreshTrust(getTrustedFlashUrls());
-}
-
 module.exports = {
     clear: clear,
     setDependencies: setDependencies,
@@ -560,13 +532,11 @@ module.exports = {
     getGameChrome: getGameChrome,
     getGamePage: getGamePage,
     listFeatureWindows: listFeatureWindows,
-    getTrustedFlashUrls: getTrustedFlashUrls,
     openPrimaryGame: openPrimaryGame,
     openLaunch: openLaunch,
     openUrl: openUrl,
     openExternal: openExternal,
     openFeatureWindow: openFeatureWindow,
     createHostWindowDeps: createHostWindowDeps,
-    getGameWindow: getGameWindow,
-    applyFlashTrust: applyFlashTrust
+    getGameWindow: getGameWindow
 };

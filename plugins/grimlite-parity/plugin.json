@@ -17,7 +17,6 @@
   ],
   "permissions": [
     "game-origin",
-    "flash-trust",
     "game-bridge",
     "packet-tap",
     "packet-send",

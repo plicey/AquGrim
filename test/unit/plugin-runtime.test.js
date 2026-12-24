@@ -46,7 +46,6 @@ test('Ruffle render mode preserves the same-origin game URL', async function () 
       },
       launches: [],
       gameOrigin: { routes: [{ prefix: '/', origin: 'https://game.example' }] },
-      trustedFlashUrls: [],
       keybinds: [],
       keybindDefaults: {},
       featureWindows: []
@@ -108,11 +107,9 @@ test('plugin-runtime starts the declared game origin and routes the game URL thr
         }
       },
       launches: [],
-      flashTrust: true,
       gameOrigin: {
         routes: [{ prefix: '/', origin: 'https://game.example' }]
       },
-      trustedFlashUrls: [],
       keybinds: [],
       keybindDefaults: {},
       featureWindows: []
@@ -144,10 +141,6 @@ test('plugin-runtime starts the declared game origin and routes the game URL thr
   assert.strictEqual(runtime.getPrimaryUrl(), 'http://127.0.0.1:40000/proxied/game/gamefiles/Loader4.swf');
   assert.deepStrictEqual(delegated, ['https://game.example/game/gamefiles/Loader4.swf?ver=b']);
   delete runtime.getPrimaryGame().toServeFromOrigin;
-  assert.ok(
-    runtime.getTrustedFlashUrls().indexOf('http://127.0.0.1:40000/game/gamefiles/Loader4.swf?ver=b') !== -1,
-    'the plugin lists the origin URL as a game URL, so it is in the trust list'
-  );
   // A local SWF override still wins: the origin is a route to the plugin's game, not a mode.
   runtime.setDependencies({ constant: { customSwfUrl: 'file:///custom.swf', activeCustomSwfPath: '' } });
   assert.strictEqual(runtime.getPrimaryUrl(), 'file:///custom.swf');
@@ -210,11 +203,9 @@ test('plugin-runtime getPrimaryUrl prefers customUrl then primary getUrl', () =>
           id: 'alt',
           getUrl: function () {
             return 'https://plugin.example/alt.swf';
-          },
-          flashTrust: true
+          }
         }
       ],
-      trustedFlashUrls: ['https://plugin.example/game.swf'],
       keybinds: [],
       keybindDefaults: { newGame: 'Alt+N' },
       featureWindows: []
@@ -235,10 +226,6 @@ test('plugin-runtime getPrimaryUrl prefers customUrl then primary getUrl', () =>
   assert.strictEqual(opened[0].isMain, true);
   assert.strictEqual(opened[1].url, 'https://plugin.example/alt.swf');
   assert.strictEqual(opened[2].url, 'https://plugin.example/page');
-
-  const trusted = runtime.getTrustedFlashUrls();
-  assert.ok(trusted.indexOf('https://plugin.example/game.swf') !== -1);
-  assert.ok(trusted.indexOf('https://plugin.example/alt.swf') !== -1);
 });
 
 test('plugin-runtime openUrl in-place uses focused window loadURL', () => {
@@ -275,7 +262,6 @@ test('plugin-runtime openUrl in-place uses focused window loadURL', () => {
         }
       },
       launches: [],
-      trustedFlashUrls: [],
       keybinds: [],
       keybindDefaults: {},
       featureWindows: []
@@ -302,7 +288,6 @@ test('main.js boots primary URL from pluginRuntime', () => {
   assert.ok(mainSrc.indexOf('pluginRuntime.getPrimaryUrl') !== -1);
   assert.ok(mainSrc.indexOf('createHostWindowDeps') !== -1);
   assert.ok(mainSrc.indexOf('pluginRuntime.adopt') !== -1);
-  assert.ok(mainSrc.indexOf('applyFlashTrust') !== -1);
 });
 
 test('instances.js and const.js ask the active plugin about games and know no game themselves', () => {
@@ -359,7 +344,6 @@ test('plugin-runtime isGameUrl drives eligibility for adopted primary and launch
           }
         }
       ],
-      trustedFlashUrls: [],
       keybinds: [],
       keybindDefaults: {},
       featureWindows: []
@@ -393,7 +377,6 @@ test('openFeatureWindow path consults pluginRuntime.getFeatureWindow', () => {
     fakeHost({
       primaryGame: null,
       launches: [],
-      trustedFlashUrls: [],
       keybinds: [],
       keybindDefaults: {},
       featureWindows: [
@@ -411,50 +394,6 @@ test('openFeatureWindow path consults pluginRuntime.getFeatureWindow', () => {
   assert.ok(def);
   assert.strictEqual(def.title, 'Sample tool');
   assert.strictEqual(runtime.getFeatureWindow('settings'), null);
-});
-
-test('plugin-runtime applyFlashTrust refreshes trust list', () => {
-  runtime.clear();
-  const added = [];
-  let emptied = false;
-  runtime.setDependencies({
-    instances: {
-      newBrowserWindow: function () {
-        return {};
-      }
-    },
-    constant: { customSwfUrl: '', isOldAqlite: false }
-  });
-  runtime.adopt(
-    fakeHost({
-      primaryGame: {
-        getUrl: function () {
-          return 'https://plugin.example/game.swf';
-        },
-        isGameUrl: function () {
-          return false;
-        }
-      },
-      launches: [],
-      trustedFlashUrls: ['https://plugin.example/game.swf', 'https://plugin.example/extra.swf'],
-      keybinds: [],
-      keybindDefaults: {},
-      featureWindows: []
-    }),
-    { id: 'sample' }
-  );
-
-  runtime.applyFlashTrust({
-    refreshTrust: function (urls) {
-      emptied = true;
-      urls.forEach(function (u) {
-        added.push(u);
-      });
-    }
-  });
-  assert.strictEqual(emptied, true);
-  assert.ok(added.indexOf('https://plugin.example/game.swf') !== -1);
-  assert.ok(added.indexOf('https://plugin.example/extra.swf') !== -1);
 });
 
 test('findGameEntry resolves primary vs launch and exposes wrap/standalone', () => {
@@ -482,7 +421,6 @@ test('findGameEntry resolves primary vs launch and exposes wrap/standalone', () 
     fakeHost({
       primaryGame: primary,
       launches: [side],
-      trustedFlashUrls: [],
       keybinds: [],
       keybindDefaults: {},
       featureWindows: []
@@ -525,7 +463,6 @@ test('local SWF override beats the plugin primary and is still recognised as the
     fakeHost({
       primaryGame: primary,
       launches: [],
-      trustedFlashUrls: [],
       keybinds: [],
       keybindDefaults: {},
       featureWindows: []

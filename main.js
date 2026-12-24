@@ -113,9 +113,6 @@ function activatePlugins() {
             platform.pluginRuntime.adopt(runtime.host, pluginInfo);
             // Extra local SWF file names (manifest customSwfAliases); aqlite_old.swf is built in.
             constant.setCustomSwfAliases(runtime.plugin.manifest.customSwfAliases);
-            // The plugin declared its loopback origin during activate() (host.declareGameOrigin
-            // starts it there, before this adopt); the trust list must carry the origin URL.
-            platform.pluginRuntime.applyFlashTrust(flash);
 
             platform.menuRegistry.adoptHostState(state, state.menuProviders || null);
             platform.settingsRegistry.adoptHostState(state, pluginInfo);

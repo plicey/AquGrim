@@ -10,10 +10,8 @@ function activate(host) {
     isGameUrl: function (url) {
       return typeof url === 'string' && url.indexOf('https://example.com/game.swf') === 0;
     },
-    wrap: { preferDirectWmode: true, ruffleEligible: false },
-    flashTrust: true
+    wrap: { preferDirectWmode: true, ruffleEligible: false }
   });
-  host.trustFlashUrls(['https://example.com/game.swf']);
   host.registerKeybindDefaults({ newGame: 'Alt+N' });
   host.registerKeybinds([
     {

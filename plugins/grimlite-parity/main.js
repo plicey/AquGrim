@@ -374,8 +374,7 @@ async function activate(host) {
             preferDirectWmode: true,
             ruffleEligible: true,
             ruffle: require('./ruffle.js')(baseUrl)
-        },
-        flashTrust: true
+        }
     });
 
     windows.register(host, windowTitle);

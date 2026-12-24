@@ -53,7 +53,6 @@ function createPluginHost(options) {
         locales: {},
         settingsSections: [],
         optionDefaults: {},
-        trustedFlashUrls: [],
         ipcHandlers: [],
         ipcListeners: [],
         stores: {}
@@ -527,17 +526,6 @@ function createPluginHost(options) {
                     state.gameOrigin.baseUrl = baseUrl;
                     return baseUrl;
                 });
-        },
-
-        trustFlashUrls: function (urls) {
-            requirePermission('trustFlashUrls', 'flash-trust');
-            if (!Array.isArray(urls)) {
-                throw new Error('[AquGrim:plugins] trustFlashUrls expects an array');
-            }
-            state.trustedFlashUrls = state.trustedFlashUrls.concat(urls);
-            if (typeof deps.trustFlashUrls === 'function') {
-                deps.trustFlashUrls(urls);
-            }
         },
 
         registerLocales: function (catalog) {

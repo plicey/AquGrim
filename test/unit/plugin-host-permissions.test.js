@@ -158,11 +158,9 @@ test('PluginHost runs navigation hooks on the plugin\'s own pages, but not other
   assert.strictEqual(calls, 1);
 });
 
-test('PluginHost requires flash-trust for trustFlashUrls', () => {
+test('PluginHost no longer exposes Flash trust registration', () => {
   const host = makeHost(baseManifest());
-  assert.throws(function () {
-    host.trustFlashUrls(['https://example.com/game.swf']);
-  }, /without permission "flash-trust"/);
+  assert.strictEqual(typeof host.trustFlashUrls, 'undefined');
 });
 
 test('PluginHost requires persistent-store for getStore', () => {

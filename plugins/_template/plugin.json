@@ -7,6 +7,6 @@
   "description": "Template AquGrim plugin — copy this folder and rename the id.",
   "author": "Your Name",
   "minAppVersion": "0.0.1",
-  "permissions": ["flash-trust", "persistent-store"],
+  "permissions": ["persistent-store"],
   "capabilities": ["game-launch", "keybinds", "menus"]
 }

@@ -4,7 +4,6 @@
 const KNOWN_PERMISSIONS = {
     'net-fetch': true,
     'web-request': true,
-    'flash-trust': true,
     'inject-scripts': true,
     'persistent-store': true,
     'game-origin': true,

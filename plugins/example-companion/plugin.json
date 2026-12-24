@@ -19,7 +19,6 @@
   "permissions": [
     "net-fetch",
     "web-request",
-    "flash-trust",
     "inject-scripts",
     "persistent-store",
     "unsafe-renderer"

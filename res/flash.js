@@ -38,36 +38,4 @@ function appendPerformanceSwitches(app) {
     }
 }
 
-let activeTrustManager = null;
-
-/**
- * Replace the Flash trust list (used after plugin activate with trustFlashUrls).
- * @param {string[]} urls
- */
-function refreshTrust(urls) {
-    if (!activeTrustManager) {
-        console.log('[AquGrim] Flash trust refresh skipped — trust manager not initialized');
-        return;
-    }
-    activeTrustManager.empty();
-    const list = Array.isArray(urls) ? urls : [];
-    const seen = {};
-    list.forEach(function (url) {
-        if (!url || seen[url]) return;
-        seen[url] = true;
-        try {
-            activeTrustManager.add(url);
-        } catch (e) {
-            console.log('[AquGrim] Flash trust add failed for ' + url + ': ' + e.message);
-        }
-    });
-}
-
-/** @internal tests */
-function _setTrustManagerForTests(manager) {
-    activeTrustManager = manager;
-}
-
 exports.appendPerformanceSwitches = appendPerformanceSwitches;
-exports.refreshTrust = refreshTrust;
-exports._setTrustManagerForTests = _setTrustManagerForTests;

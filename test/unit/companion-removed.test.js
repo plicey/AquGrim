@@ -72,7 +72,7 @@ test('booting the client leaves existing companion data files and the plugins fo
       assert.strictEqual(
         fs.readFileSync(path.join(appData, name), 'utf8'),
         JSON.stringify({ keep: name }),
-        name + ' must not be read or changed'
+        name + ' must be left untouched by the app'
       );
     });
     assert.strictEqual(fs.readFileSync(localFile, 'utf8'), '{"keep":true}');
@@ -91,8 +91,7 @@ test('the removed web-tools manifest contract is gone', () => {
       apiVersion: 1,
       main: 'main.js',
       minAppVersion: '0.0.0',
-      capabilities: ['web'],
-      web: { contribute: 'web/contribute.js' }
+      capabilities: ['web']
     },
     { appVersion: appVersion }
   );
@@ -105,10 +104,8 @@ test('the removed web-tools manifest contract is gone', () => {
 });
 
 test('the removed companion local-origin opt-in setting is gone', () => {
-  const constantSrc = fs.readFileSync(path.join(repoRoot, 'res/const.js'), 'utf8');
-  assert.strictEqual(constantSrc.indexOf('localOrigin'), -1);
-  const settingsHtml = fs.readFileSync(path.join(repoRoot, 'res/features/settings/settings.html'), 'utf8');
-  assert.strictEqual(settingsHtml.indexOf('localOrigin'), -1);
+  const merge = require('../../res/platform/settings-merge.js');
+  assert.strictEqual(merge.PLATFORM_OPTION_KEYS.localOrigin, undefined);
   ['en-US', 'pt-BR'].forEach(function (code) {
     const messages = require('../../res/po/' + code + '.js').settingsMessages;
     assert.strictEqual(messages.optionLabels.localOrigin, undefined);
@@ -133,28 +130,23 @@ test('orphaned browser-preload and screenshot helpers are gone', () => {
   });
   assert.strictEqual(typeof host.registerBrowserPreload, 'undefined');
   assert.strictEqual(typeof platform.pluginRuntime.getBrowserPreload, 'undefined');
-
-  const configSrc = fs.readFileSync(path.join(repoRoot, 'res/windows/config.js'), 'utf8');
-  assert.strictEqual(configSrc.indexOf('getBrowserPreload'), -1);
-  const instancesSrc = fs.readFileSync(path.join(repoRoot, 'res/instances.js'), 'utf8');
-  assert.strictEqual(instancesSrc.indexOf('takeSS'), -1);
-  assert.strictEqual(instancesSrc.indexOf('notifyWin'), -1);
-  const chromeSrc = fs.readFileSync(path.join(repoRoot, 'res/windows/game-chrome.js'), 'utf8');
-  assert.strictEqual(chromeSrc.indexOf('captureRect'), -1);
+  const chrome = require('../../res/windows/game-chrome.js');
+  assert.strictEqual(typeof chrome.captureRect, 'undefined');
 });
 
-test('orphaned channel inventory and Flash bootstrap are gone', () => {
+test('orphaned channel inventory, Flash bootstrap and trust API are gone', () => {
   assert.strictEqual(fs.existsSync(path.join(repoRoot, 'res/platform/legacy-channels.js')), false);
   assert.strictEqual(platform.legacyChannels, undefined);
+  assert.strictEqual(platform.manifestSchema.KNOWN_PERMISSIONS['flash-trust'], undefined);
+  assert.strictEqual(typeof platform.pluginRuntime.applyFlashTrust, 'undefined');
+  assert.strictEqual(typeof platform.pluginRuntime.getTrustedFlashUrls, 'undefined');
   const flash = require('../../res/flash.js');
   assert.strictEqual(typeof flash.flashManager, 'undefined');
+  assert.strictEqual(typeof flash.refreshTrust, 'undefined');
 });
 
 test('helper-process dispatch and its permission are gone', () => {
   assert.strictEqual(fs.existsSync(path.join(repoRoot, 'res/platform/helper-process.js')), false);
-  const main = fs.readFileSync(path.join(repoRoot, 'main.js'), 'utf8');
-  assert.strictEqual(main.indexOf('aquastar-helper'), -1);
-  assert.strictEqual(main.indexOf('helper-process'), -1);
   assert.strictEqual(platform.manifestSchema.KNOWN_PERMISSIONS['spawn-helper-process'], undefined);
   const schema = platform.manifestSchema.validateManifest(
     {

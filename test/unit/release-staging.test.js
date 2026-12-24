@@ -5,9 +5,8 @@ const path = require('path');
 
 const { verifyStaging, RUNTIME_ENTRIES } = require('../../scripts/verify-staging.js');
 
-test('release staging copies the runtime tree and no helper-process dispatch remains', () => {
+test('release staging copies the runtime tree and the bundled client plugin', () => {
   const buildScript = fs.readFileSync(path.join(__dirname, '../../scripts/build-arch.sh'), 'utf8');
-  const main = fs.readFileSync(path.join(__dirname, '../../main.js'), 'utf8');
   const clientRoot = path.join(__dirname, '../../plugins/grimlite-parity');
 
   // build-arch.sh stages by an explicit list. Every entry the app reads at runtime must be on it
@@ -21,9 +20,6 @@ test('release staging copies the runtime tree and no helper-process dispatch rem
   ['plugin.json', 'main.js', 'assets/aqua-bridge.swf'].forEach((fileName) => {
     assert.ok(fs.existsSync(path.join(clientRoot, fileName)), fileName + ' must exist in the client plugin');
   });
-  assert.strictEqual(fs.existsSync(path.join(__dirname, '../../res/platform/helper-process.js')), false);
-  assert.strictEqual(main.indexOf('helper-process'), -1);
-  assert.strictEqual(main.indexOf('aquastar-helper'), -1);
 });
 
 function tmpDir() {

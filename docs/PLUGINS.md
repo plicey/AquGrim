@@ -76,7 +76,7 @@ Copy from `plugins/_template/` (empty skeleton) or study `plugins/example-compan
   "minAppVersion": "1.12.2",
   "description": "Example companion plugin",
   "author": "you",
-  "permissions": ["flash-trust"],
+  "permissions": [],
   "capabilities": ["game-launch", "keybinds", "menus"]
 }
 ```
@@ -96,12 +96,8 @@ function activate(host) {
     isGameUrl: function (url) {
       return typeof url === 'string' && url.indexOf(GAME) === 0;
     },
-    wrap: { preferDirectWmode: true, ruffleEligible: true },
-    flashTrust: true
+    wrap: { preferDirectWmode: true, ruffleEligible: true }
   });
-
-  // Permission: flash-trust
-  host.trustFlashUrls([GAME]);
 
   host.registerKeybindDefaults({ newGame: 'Alt+N' });
   host.registerKeybinds([{
@@ -148,8 +144,7 @@ host.registerLaunches([
     keybindId: 'newTest',
     getUrl: function () { return 'https://example.com/game/Loader_Test.swf?ver=1'; },
     title: function () { return 'AquaStar - Testing'; },
-    wrap: { preferDirectWmode: true, ruffleEligible: true },
-    flashTrust: true
+    wrap: { preferDirectWmode: true, ruffleEligible: true }
   }
 ]);
 host.registerKeybindDefaults({ newTest: 'Alt+Q' });
@@ -158,8 +153,6 @@ host.registerKeybinds([{
   action: function () { host.windows.openLaunch('my-testing'); }
 }]);
 ```
-
-Include every trusted SWF URL in `host.trustFlashUrls([...])` (permission `flash-trust`).
 
 **How a game window is opened is decided by your `wrap` config, not by the platform.** The platform asks the active plugin which primary/launch entry owns a URL (`pluginRuntime.findGameEntry`) and reads these optional fields:
 
@@ -481,7 +474,6 @@ for file IO, dialogs or windows: those stay in main and reach the page as messag
 | `web-request` | `registerSessionRules` |
 | `inject-scripts` | `registerNavigationHooks` when it injects |
 | `net-fetch` | `net.fetchText` (+ allowlist) |
-| `flash-trust` | `trustFlashUrls` |
 | `persistent-store` | `getStore` |
 | `unsafe-renderer` | Feature windows with Flash plugins / `webSecurity: false` |
 | `game-origin` | `host.declareGameOrigin` |
@@ -566,7 +558,7 @@ Available on `host` inside `activate(host)`:
 
 **Identity / paths:** `pluginId`, `pluginRoot`, `pluginDataDirectory`, `appRootPath`, `appDataDirectory`, `appVersion`
 
-**Game:** `setPrimaryGame(cfg)`, `registerLaunches([...])`, `trustFlashUrls([...])`
+**Game:** `setPrimaryGame(cfg)`, `registerLaunches([...])`
 
 **Game access:** `declareGameOrigin({ routes, files, userAgent })` (4.9), `bridge.attach()` / `bridge.call(name, args)` (4.11), `registerPacketSteering(declaration)` (the packet layer)
 
@@ -654,7 +646,6 @@ Ship it: commit under `plugins/`, bump AquaStar if needed, tag a release. Portab
 - Watch the terminal / console for `[AquaStar:plugins]`.
 - Manifest errors appear at discovery (unknown permission, bad `main`, etc.).
 - Duplicate `ipcMain.handle` channels crash Electron 11 — do not register the same channel twice.
-- Flash trust: if the SWF is blank/blocked, confirm `trustFlashUrls` and `flash-trust` permission.
 - Settings fields missing: confirm `registerSettingsSection` ran and locales merged; open the **plugin** tab (not General).
 
 ### Flags in `aquastar.json`
@@ -674,7 +665,7 @@ Ship it: commit under `plugins/`, bump AquaStar if needed, tag a release. Portab
 Checklist:
 
 - [ ] Valid `plugin.json` (`apiVersion` supported by the app, permissions match Host calls)
-- [ ] `setPrimaryGame` + `isGameUrl` + `trustFlashUrls`
+- [ ] `setPrimaryGame` + `isGameUrl`
 - [ ] At least one way to open a new game window (keybind and/or menu)
 - [ ] No use of platform-reserved keybind ids
 - [ ] Locales for any Settings fields you register

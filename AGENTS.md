@@ -6,7 +6,7 @@ Plugin authoring (full guide): [`docs/PLUGINS.md`](docs/PLUGINS.md). Architectur
 
 ## Commands
 
-- `npm install` – install deps (Electron 11.5.0, electron-builder 22.14.x, nw-flash-trust, electron-localshortcut)
+- `npm install` – install deps (Electron, electron-builder, electron-localshortcut)
 - `npm start` – run in dev
 - `npm run dist` – package for current OS (`dist/`)
 - `npm run dist-w` / `dist-l` / `dist-m` – Windows / Linux (AppImage + deb) / Mac (zip + dmg locally; CI builds zip only)
@@ -32,7 +32,7 @@ The test workflow runs `npm test` on pull requests and packages the Windows app 
 | `main.js` | Entry point. Activates the selected plugin, creates main window, registers platform ad-block + plugin session rules, sets up menu |
 | `res/platform/` | PluginHost, loader, manifest schema, session-rules applicator, namespaced store, menu registry |
 | `plugins/_template/` | Starter plugin for third-party games |
-| `res/flash.js` | Picks platform/arch-specific PPAPI binary from `FlashPlayer/` and registers it with `app.commandLine.appendSwitch` |
+| `res/flash.js` | Appends performance and background-throttling switches to `app.commandLine` |
 | `res/const.js` | Core app-wide constants (no game URLs: those live in plugins; exposes `customSwfUrl` for the platform SWF override) |
 | `res/instances.js` | Window factory and context menus; delegates did-finish-load to plugin navigation hooks when set |
 | `res/keybindings.js` | Registers app keybinds; Settings IPC for `aquastar.json` |
