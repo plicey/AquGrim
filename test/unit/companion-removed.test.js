@@ -81,6 +81,29 @@ test('booting the client leaves existing companion data files and the plugins fo
   }
 });
 
+test('the removed web-tools manifest contract is gone', () => {
+  assert.strictEqual(platform.manifestSchema.KNOWN_CAPABILITIES.web, undefined);
+  const result = platform.manifestSchema.validateManifest(
+    {
+      id: 'web-probe',
+      name: 'Web probe',
+      version: '1.0.0',
+      apiVersion: 1,
+      main: 'main.js',
+      minAppVersion: '0.0.0',
+      capabilities: ['web'],
+      web: { contribute: 'web/contribute.js' }
+    },
+    { appVersion: appVersion }
+  );
+  assert.strictEqual(result.ok, false);
+  assert.ok(
+    result.errors.some(function (error) {
+      return /Unknown capability: web/.test(error);
+    })
+  );
+});
+
 test('helper-process dispatch and its permission are gone', () => {
   assert.strictEqual(fs.existsSync(path.join(repoRoot, 'res/platform/helper-process.js')), false);
   const main = fs.readFileSync(path.join(repoRoot, 'main.js'), 'utf8');

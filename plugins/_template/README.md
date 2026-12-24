@@ -15,7 +15,7 @@ Starter stub for a new Flash-game companion plugin.
 
 The short steps above are not enough for real plugins. Read the full guide:
 
-**[`docs/PLUGINS.md`](../../docs/PLUGINS.md)** — discovery, packaging, Host API, session rules, injections, Settings sections, locales, storage, IPC, web build, debugging.
+**[`docs/PLUGINS.md`](../../docs/PLUGINS.md)** — discovery, packaging, Host API, session rules, injections, Settings sections, locales, storage, IPC, debugging.
 
 Also useful:
 

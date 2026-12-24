@@ -23,8 +23,7 @@ const KNOWN_CAPABILITIES = {
     'feature-windows': true,
     'menus': true,
     'keybinds': true,
-    'locales': true,
-    'web': true
+    'locales': true
 };
 
 const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -178,15 +177,6 @@ function validateManifest(manifest, opts) {
         }
     } else if (manifest.injectHostPatterns != null && !isStringArray(manifest.injectHostPatterns)) {
         errors.push('injectHostPatterns must be an array of strings');
-    }
-
-    if (manifest.web != null) {
-        if (typeof manifest.web !== 'object' || Array.isArray(manifest.web)) {
-            errors.push('web must be an object');
-        } else if (manifest.web.contribute != null &&
-            (!isNonEmptyString(manifest.web.contribute) || hasPathEscape(manifest.web.contribute))) {
-            errors.push('web.contribute must be a relative path without ".."');
-        }
     }
 
     // Optional declarative fields the platform reads instead of knowing any plugin by id.

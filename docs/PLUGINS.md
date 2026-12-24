@@ -468,7 +468,6 @@ for file IO, dialogs or windows: those stay in main and reach the page as messag
 | `capabilities` | no | Advisory list for humans/UI |
 | `fetchAllowlist` | if `net-fetch` | URL prefixes; `*` suffix allowed |
 | `injectHostPatterns` | if `inject-scripts` | Exact page hostnames; the plugin's own `file:` pages are implicit |
-| `web.contribute` | no | Relative path to Node module |
 | `bundledDefault` | no | `true` on exactly one **bundled** plugin: the one that runs when `activePluginId` is empty and in safe mode. Ignored for local plugins |
 | `unprefixedIpc` | no | Bundled plugins only: keep IPC channel names unprefixed (back-compat). Everyone else is namespaced `plugin:<id>:<channel>` |
 | `customSwfAliases` | no | Older file names for the platform's custom SWF override that this plugin used to read (plain `*.swf` names) |
@@ -621,8 +620,6 @@ plugins/my-flash-game/
       tracker.js          # ipcMain side effects on require
       tracker.html
       preload_tracker.js
-  web/
-    contribute.js         # optional
 ```
 
 Keep `activate()` thin: require submodules and call `host.*`, as in `plugins/example-companion/`.
