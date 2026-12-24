@@ -47,7 +47,7 @@ test('feature window controller creates, focuses and releases singleton windows'
 });
 
 test('feature window controller opens ad-hoc defs and resolves relative preload', () => {
-  const pluginRoot = path.join(__dirname, '../fixtures/sample-plugin');
+  const pluginRoot = path.join(__dirname, '../fixtures');
   const controller = createController({}, FakeWindow);
   const win = controller.open(
     'tracker',

@@ -2,60 +2,28 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
-const platform = require('../../res/platform');
+const repoRoot = path.join(__dirname, '../..');
 
-test('settings registry exposes adopted plugin sections and fields', () => {
-  platform.settingsRegistry.clear();
-  platform.settingsRegistry.adoptHostState(
-    {
-      settingsSections: [
-        {
-          id: 'sample-account',
-          title: 'Sample Account',
-          titleKey: 'account',
-          order: 10,
-          fields: [
-            { key: 'sampleText', type: 'text' },
-            { key: 'sampleFlag', type: 'boolean' }
-          ]
-        }
-      ]
-    },
-    { id: 'grimlite-parity', name: 'AquGrim' }
-  );
-
-  const layout = platform.settingsRegistry.buildSettingsLayout();
-  assert.strictEqual(layout.plugin.id, 'grimlite-parity');
-  assert.strictEqual(layout.pluginSections.length, 1);
-  assert.strictEqual(layout.pluginSections[0].id, 'sample-account');
-  const keys = layout.pluginSections[0].fields.map((f) => f.key);
-  assert.deepStrictEqual(keys, ['sampleText', 'sampleFlag']);
-});
-
-test('settings registry has no built-in sections: empty means empty', () => {
-  platform.settingsRegistry.clear();
-  const layout = platform.settingsRegistry.buildSettingsLayout();
-  assert.deepStrictEqual(layout.pluginSections, []);
-});
-
-test('Settings UI uses tabs and plugin section rendering', () => {
-  const html = fs.readFileSync(path.join(__dirname, '../../res/features/settings/settings.html'), 'utf8');
-  const preload = fs.readFileSync(path.join(__dirname, '../../res/features/settings/preload_settings.js'), 'utf8');
+test('Settings UI uses General and Keybinds tabs without a plugin tab', () => {
+  const html = fs.readFileSync(path.join(repoRoot, 'res/features/settings/settings.html'), 'utf8');
+  const preload = fs.readFileSync(path.join(repoRoot, 'res/features/settings/preload_settings.js'), 'utf8');
   assert.ok(html.indexOf('data-tab="general"') !== -1);
-  assert.ok(html.indexOf('data-tab="plugin"') !== -1);
   assert.ok(html.indexOf('data-tab="keybinds"') !== -1);
+  assert.strictEqual(html.indexOf('data-tab="plugin"'), -1);
+  assert.strictEqual(html.indexOf('panel-plugin'), -1);
   assert.ok(html.indexOf('panel-general') !== -1);
-  assert.ok(html.indexOf('buildPluginSectionsPanel') !== -1);
+  assert.strictEqual(html.indexOf('buildPluginSectionsPanel'), -1);
   assert.ok(html.indexOf('PLATFORM_OPTION_TYPES') !== -1);
-  assert.ok(preload.indexOf('getSettingsLayout') !== -1);
+  assert.strictEqual(preload.indexOf('getSettingsLayout'), -1);
+  assert.strictEqual(preload.indexOf('getPluginSettings'), -1);
 });
 
-test('platform locales include settings tab strings and generic SWF copy', () => {
+test('platform locales keep the remaining settings tabs and generic SWF copy', () => {
   ['en-US', 'pt-BR'].forEach((code) => {
-    const messages = require('../../res/po/' + code + '.js').settingsMessages;
+    const messages = require(path.join(repoRoot, 'res/po', code + '.js')).settingsMessages;
     assert.ok(messages.tabGeneral);
     assert.ok(messages.tabKeybinds);
-    assert.ok(messages.pluginSettingsEmpty);
+    assert.strictEqual(messages.pluginSettingsEmpty, undefined);
     assert.ok(messages.customSwfHeading);
     assert.ok(messages.customSwfHint);
     assert.ok(messages.customSwfInactiveLabel);
@@ -66,7 +34,7 @@ test('platform locales include settings tab strings and generic SWF copy', () =>
 });
 
 test('Settings header description switches per tab', () => {
-  const html = fs.readFileSync(path.join(__dirname, '../../res/features/settings/settings.html'), 'utf8');
+  const html = fs.readFileSync(path.join(repoRoot, 'res/features/settings/settings.html'), 'utf8');
   assert.ok(html.indexOf('descriptionForTab') !== -1);
   assert.ok(html.indexOf('setActiveTab') !== -1);
   assert.ok(html.indexOf('descriptionKeybinds') !== -1);

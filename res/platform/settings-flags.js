@@ -1,7 +1,5 @@
-// Lightweight aquagrim.json read for plugin boot flags (no Electron UI).
+// Lightweight aquagrim.json read for the plugin boot path (no Electron UI).
 const fs = require('fs');
-const path = require('path');
-const { resolvePluginFlags } = require('./plugin-loader.js');
 
 function readSettingsObject(candidates) {
     const list = Array.isArray(candidates) ? candidates : [candidates];
@@ -18,16 +16,6 @@ function readSettingsObject(candidates) {
     return {};
 }
 
-function readPluginFlagsFromDisk(appDataDirectory, env) {
-    const appdataJson = path.join(appDataDirectory, 'aquagrim.json');
-    const settings = readSettingsObject([appdataJson]);
-    return {
-        settings: settings,
-        flags: resolvePluginFlags(settings, env)
-    };
-}
-
 module.exports = {
-    readSettingsObject: readSettingsObject,
-    readPluginFlagsFromDisk: readPluginFlagsFromDisk
+    readSettingsObject: readSettingsObject
 };

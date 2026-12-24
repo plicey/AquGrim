@@ -25,7 +25,7 @@ test('Host exposes getLocaleStrings and getAppIconPath', () => {
       minAppVersion: '1.12.2',
       permissions: []
     },
-    pluginRoot: path.join(__dirname, '../fixtures/sample-plugin'),
+    pluginRoot: path.join(__dirname, '../..'),
     appRootPath: path.join(__dirname, '../..'),
     deps: {}
   });
@@ -87,27 +87,4 @@ test('locale resolveLangFile maps pt to pt-BR', () => {
   });
   assert.strictEqual(locale.getLang(), 'pt-BR');
   assert.ok(locale.strings.dialogMessages.helpTitle.indexOf('Ajuda') !== -1);
-});
-
-test('example menus.js reads labels from ctx.labels', () => {
-  const menus = require('../../plugins/example-companion/menus.js');
-  const pages = menus.describeAppUsefulPages({
-    labels: { exampleGithub: 'GitHub PT' },
-    keybinds: {}
-  });
-  assert.strictEqual(pages[0].label, 'GitHub PT');
-  const chrome = menus.register && true;
-  assert.ok(chrome);
-});
-
-test('example companion ships Flex-built SWFs and sandboxed dashboard preload', () => {
-  const root = path.join(__dirname, '../../plugins/example-companion');
-  const box = fs.readFileSync(path.join(root, 'assets/boxmover.swf'));
-  const rect = fs.readFileSync(path.join(root, 'assets/rectangle.swf'));
-  assert.ok(box.length > 500);
-  assert.ok(rect.length > 500);
-  const preload = fs.readFileSync(path.join(root, 'features/dashboard/preload_dashboard.js'), 'utf8');
-  assert.ok(preload.indexOf("require('electron')") !== -1);
-  assert.ok(preload.indexOf('preload-bridge') === -1);
-  assert.ok(fs.existsSync(path.join(root, 'flash/StaticRect.as')));
 });

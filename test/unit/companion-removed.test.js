@@ -125,7 +125,7 @@ test('orphaned browser-preload and screenshot helpers are gone', () => {
       permissions: ['inject-scripts'],
       injectHostPatterns: ['example.com']
     },
-    pluginRoot: path.join(repoRoot, 'test/fixtures/sample-plugin'),
+    pluginRoot: repoRoot,
     deps: {}
   });
   assert.strictEqual(typeof host.registerBrowserPreload, 'undefined');

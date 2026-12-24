@@ -7,10 +7,7 @@ const root = path.join(__dirname, '../..');
 // Everything that is the platform's: the entry point, res/, and the build tooling that
 // serves every plugin. Vendored code (the Ruffle player) is not ours to police.
 function platformFiles() {
-  const files = [
-    path.join(root, 'main.js'),
-    path.join(root, 'scripts', 'make-locale-templates.js')
-  ];
+  const files = [path.join(root, 'main.js'), path.join(root, 'scripts', 'make-locale-templates.js')];
   (function walk(dir) {
     fs.readdirSync(dir, { withFileTypes: true }).forEach(function (entry) {
       const full = path.join(dir, entry.name);
@@ -83,7 +80,6 @@ test('the bundled game plugin is the default because its manifest says so, not b
   const platform = require('../../res/platform');
   const discovered = platform.discoverPlugins({
     bundledDir: path.join(root, 'plugins'),
-    enableLocalPlugins: false,
     appVersion: '1.12.2'
   });
   // Exactly one bundled plugin may claim to be the default.
@@ -106,30 +102,17 @@ test('plugin selection: the bundled default wins unless another plugin is reques
   const local = fakePlugin('my-local', 'local');
   const all = [other, local, game];
 
-  assert.strictEqual(loader.selectPlugin(all, {}).selected, game, 'no request -> bundled default');
-  assert.strictEqual(loader.selectPlugin(all, { activePluginId: 'other-game' }).selected, other);
-  assert.strictEqual(loader.selectPlugin(all, { activePluginId: 'my-local' }).selected, local);
-  const missing = loader.selectPlugin(all, { activePluginId: 'does-not-exist' });
-  assert.strictEqual(missing.selected, game, 'unknown id -> bundled default');
-  assert.ok(missing.notes[0].indexOf('does-not-exist') !== -1);
-});
-
-test('safe mode ignores the requested plugin and local plugins: only the bundled default runs', () => {
-  const loader = require('../../res/platform/plugin-loader.js');
-  const game = fakePlugin('some-game', 'bundled', { bundledDefault: true });
-  const other = fakePlugin('other-game', 'bundled');
-  const local = fakePlugin('my-local', 'local');
-  const all = [other, local, game];
-
-  ['other-game', 'my-local', 'does-not-exist'].forEach(function (requested) {
-    const choice = loader.selectPlugin(all, { activePluginId: requested }, { safeMode: true });
-    assert.strictEqual(choice.selected, game, 'safe mode must pick the default for ' + requested);
-    assert.deepStrictEqual(choice.plugins, [game]);
-  });
-  // Without any declared default, safe mode still never reaches a local plugin.
-  const noDefault = loader.selectPlugin([local, other], { activePluginId: 'my-local' }, { safeMode: true });
-  assert.strictEqual(noDefault.selected, other);
-  assert.strictEqual(loader.selectPlugin([local], {}, { safeMode: true }).selected, null);
+  const choice = loader.selectPlugin(all, { activePluginId: 'other-game' });
+  assert.strictEqual(choice.selected, game, 'old activePluginId must be ignored');
+  const safe = loader.selectPlugin(all, { activePluginId: 'my-local' }, { safeMode: true });
+  assert.strictEqual(safe.selected, game, 'old safe mode must still pick the bundled default');
+  assert.strictEqual(
+    safe.plugins.some(function (p) {
+      return p.source !== 'bundled';
+    }),
+    false,
+    'local plugins are never selectable'
+  );
 });
 
 test('a local plugin can never become the bundled default', () => {

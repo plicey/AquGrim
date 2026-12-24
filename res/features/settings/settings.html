@@ -144,12 +144,10 @@
 
   <nav id="tabs" class="tabs" role="tablist" aria-label="Settings sections">
     <button type="button" class="tab active" data-tab="general" id="tab-general"></button>
-    <button type="button" class="tab" data-tab="plugin" id="tab-plugin"></button>
     <button type="button" class="tab" data-tab="keybinds" id="tab-keybinds"></button>
   </nav>
   <div id="panels" class="panels">
     <div id="panel-general" class="panel active" role="tabpanel"></div>
-    <div id="panel-plugin" class="panel" role="tabpanel"></div>
     <div id="panel-keybinds" class="panel" role="tabpanel"></div>
   </div>
 
@@ -184,7 +182,7 @@
 
   const MAC_ONLY_KEYS = new Set(['forward', 'backward']);
 
-  // Platform-owned options on the General tab (plugin fields come from registerSettingsSection).
+  // Platform-owned options on the General tab.
   const PLATFORM_OPTION_TYPES = {
     appLanguage:       'select',
     customUrl:         'text',
@@ -195,9 +193,6 @@
     showGameMenu:      'boolean',
     enableDevTools:    'boolean'
   };
-
-  // Plugin field keys that need alphanumeric sanitization (filled from layout).
-  const SANITIZE_ALPHANUMERIC_KEYS = new Set();
 
   // Rendered inside the primary-game override section instead of the generic options loop.
   const CUSTOM_SWF_SECTION_KEYS = new Set(['customUrl']);
@@ -251,31 +246,11 @@
     const st = rowState[key];
     if (!st) return;
     if (st.recording) stopRecording(key);
-    if (st.type === 'object-option') {
-      st.value = _cloneTrustedMap(st.initial);
-      return;
-    }
     if (st.type === 'text-option' || st.type === 'select-option') {
-      if (key === 'activePluginId' || key === 'enableLocalPlugins' || key === 'allowLocalPluginOverride') {
-        st.value = st.initial;
-        if (st.comboEl) {
-          if (st.type === 'boolean-option' || st.comboEl.type === 'checkbox') st.comboEl.checked = st.value;
-          else st.comboEl.value = st.value;
-          if (st.comboEl.classList && st.comboEl.classList.toggle) {
-            st.comboEl.classList.toggle('changed', st.value !== st.initial);
-          }
-        }
-        return;
-      }
       st.value = options[key] || '';
       st.comboEl.value = st.value;
       st.comboEl.classList.toggle('changed', st.value !== st.initial);
     } else if (st.type === 'boolean-option') {
-      if (key === 'enableLocalPlugins' || key === 'allowLocalPluginOverride') {
-        st.value = st.initial;
-        st.comboEl.checked = st.value;
-        return;
-      }
       st.value = options[key] === true;
       st.comboEl.checked = st.value;
     } else {
@@ -298,11 +273,7 @@
   }
 
   function anyChanges() {
-    return Object.keys(rowState).some((k) => {
-      const st = rowState[k];
-      if (st.type === 'object-option') return !_trustedMapsEqual(st.value, st.initial);
-      return st.value !== st.initial;
-    });
+    return Object.keys(rowState).some((k) => rowState[k].value !== rowState[k].initial);
   }
 
   function refreshSaveState() {
@@ -418,10 +389,6 @@
     inputEl.spellcheck = false;
     inputEl.value = initialValue;
     inputEl.addEventListener('input', () => {
-      if (SANITIZE_ALPHANUMERIC_KEYS.has(key)) {
-        const sanitized = inputEl.value.replace(/[^a-zA-Z0-9]/g, '');
-        if (sanitized !== inputEl.value) inputEl.value = sanitized;
-      }
       const st = rowState[key];
       st.value = inputEl.value;
       st.comboEl.classList.toggle('changed', st.value !== st.initial);
@@ -531,8 +498,8 @@
     return row;
   }
 
-  // Primary-game override (platform): customUrl + local SWF file. Applies to whichever
-  // plugin is active; the on-disk SWF wins over the URL when both are set.
+  // Primary-game override (platform): customUrl + local SWF file. The on-disk SWF wins over
+  // the URL when both are set.
   let customSwfStatusEl, customSwfRemoveBtn;
   function buildCustomSwfSection() {
     const heading = document.createElement('div');
@@ -685,313 +652,9 @@
     return status;
   }
 
-  function _cloneTrustedMap(map) {
-    const out = {};
-    Object.keys(map || {}).forEach((id) => { out[id] = map[id]; });
-    return out;
-  }
-
-  function _trustedMapsEqual(a, b) {
-    const ak = Object.keys(a || {}).sort();
-    const bk = Object.keys(b || {}).sort();
-    if (ak.length !== bk.length) return false;
-    for (let i = 0; i < ak.length; i++) {
-      if (ak[i] !== bk[i]) return false;
-      if (!!a[ak[i]] !== !!b[bk[i]]) return false;
-    }
-    return true;
-  }
-
-  function buildPluginsSection(pluginList, pluginSettings) {
-    const nodes = [];
-    const heading = document.createElement('div');
-    heading.className = 'section-heading';
-    heading.textContent = messages.pluginsHeading || 'Plugins';
-    nodes.push(heading);
-
-    const initialTrusted = _cloneTrustedMap(pluginSettings.trustedLocalPlugins);
-    rowState.trustedLocalPlugins = {
-      initial: initialTrusted,
-      value: _cloneTrustedMap(initialTrusted),
-      recording: false,
-      type: 'object-option',
-      comboEl: { classList: { toggle: function () {} } }
-    };
-
-    function currentPluginQuery() {
-      return {
-        enableLocalPlugins: rowState.enableLocalPlugins
-          ? rowState.enableLocalPlugins.value === true
-          : !!pluginSettings.enableLocalPlugins,
-        allowLocalPluginOverride: rowState.allowLocalPluginOverride
-          ? rowState.allowLocalPluginOverride.value === true
-          : !!pluginSettings.allowLocalPluginOverride,
-        trustedLocalPlugins: rowState.trustedLocalPlugins
-          ? rowState.trustedLocalPlugins.value
-          : initialTrusted
-      };
-    }
-
-    function fillActivePluginSelect(selectEl, list, preferredId) {
-      const plugins = (list && list.plugins) || [];
-      selectEl.innerHTML = '';
-      if (!plugins.length) {
-        const empty = document.createElement('option');
-        empty.value = preferredId || '';
-        empty.textContent = messages.pluginsEmptyLabel || 'No plugins discovered.';
-        selectEl.appendChild(empty);
-        selectEl.disabled = true;
-        return preferredId || '';
-      }
-      selectEl.disabled = false;
-      plugins.forEach((plugin) => {
-        const optionEl = document.createElement('option');
-        optionEl.value = plugin.id;
-        const sourceLabel = plugin.source === 'local'
-          ? (messages.pluginsSourceLocal || 'local')
-          : (messages.pluginsSourceBundled || 'bundled');
-        optionEl.textContent = plugin.name + ' (' + sourceLabel + ')' +
-          (plugin.version ? ' · ' + plugin.version : '');
-        selectEl.appendChild(optionEl);
-      });
-      const ids = plugins.map((p) => p.id);
-      const chosen = ids.indexOf(preferredId) !== -1 ? preferredId : ids[0];
-      selectEl.value = chosen;
-      return chosen;
-    }
-
-    // --- enableLocalPlugins toggle ---
-    function buildFlagRow(key, labelText, hintText, initialBool) {
-      const row = document.createElement('div');
-      row.className = 'row';
-      const labelEl = document.createElement('div');
-      labelEl.className = 'label';
-      labelEl.textContent = labelText;
-      if (hintText) {
-        const hint = document.createElement('span');
-        hint.className = 'hint';
-        hint.textContent = hintText;
-        labelEl.appendChild(hint);
-      }
-      const switchLabel = document.createElement('label');
-      switchLabel.className = 'switch';
-      const inputEl = document.createElement('input');
-      inputEl.type = 'checkbox';
-      inputEl.checked = initialBool === true;
-      const sliderEl = document.createElement('span');
-      sliderEl.className = 'slider';
-      switchLabel.appendChild(inputEl);
-      switchLabel.appendChild(sliderEl);
-      const resetBtn = document.createElement('button');
-      resetBtn.className = 'small';
-      resetBtn.textContent = messages.resetButton;
-      row.appendChild(labelEl);
-      row.appendChild(switchLabel);
-      row.appendChild(resetBtn);
-      rowState[key] = {
-        comboEl: inputEl,
-        initial: initialBool === true,
-        value: initialBool === true,
-        recording: false,
-        type: 'boolean-option'
-      };
-      inputEl.addEventListener('change', () => {
-        rowState[key].value = inputEl.checked;
-        refreshSaveState();
-        refreshPluginDiscovery();
-      });
-      resetBtn.onclick = () => {
-        rowState[key].value = rowState[key].initial;
-        inputEl.checked = rowState[key].initial;
-        refreshSaveState();
-        refreshPluginDiscovery();
-      };
-      return row;
-    }
-
-    nodes.push(buildFlagRow(
-      'enableLocalPlugins',
-      messages.pluginsEnableLocalLabel || 'Load local plugins from AppData',
-      messages.pluginsEnableLocalHint || '',
-      pluginSettings.enableLocalPlugins
-    ));
-    nodes.push(buildFlagRow(
-      'allowLocalPluginOverride',
-      messages.pluginsAllowOverrideLabel || 'Allow local plugins to override bundled ids',
-      messages.pluginsAllowOverrideHint || '',
-      pluginSettings.allowLocalPluginOverride
-    ));
-
-    // --- active plugin select ---
-    const activeRow = document.createElement('div');
-    activeRow.className = 'row';
-    const activeLabel = document.createElement('div');
-    activeLabel.className = 'label';
-    activeLabel.textContent = messages.pluginsActiveLabel || 'Active plugin';
-    const activeHint = document.createElement('span');
-    activeHint.className = 'hint';
-    activeHint.textContent = messages.pluginsActiveHint ||
-      'Only one plugin can be active. Changing it requires restarting AquGrim.';
-    activeLabel.appendChild(activeHint);
-    const selectEl = document.createElement('select');
-    selectEl.className = 'select-input';
-    const initialActive = fillActivePluginSelect(
-      selectEl,
-      pluginList,
-      pluginSettings.activePluginId
-    );
-    selectEl.addEventListener('change', () => {
-      const st = rowState.activePluginId;
-      st.value = selectEl.value;
-      st.comboEl.classList.toggle('changed', st.value !== st.initial);
-      refreshSaveState();
-    });
-    const activeReset = document.createElement('button');
-    activeReset.className = 'small';
-    activeReset.textContent = messages.resetButton;
-    activeReset.onclick = () => {
-      const st = rowState.activePluginId;
-      st.value = st.initial;
-      selectEl.value = st.initial;
-      selectEl.classList.remove('changed');
-      refreshSaveState();
-    };
-    activeRow.appendChild(activeLabel);
-    activeRow.appendChild(selectEl);
-    activeRow.appendChild(activeReset);
-    rowState.activePluginId = {
-      comboEl: selectEl,
-      initial: initialActive,
-      value: initialActive,
-      recording: false,
-      type: 'select-option'
-    };
-    nodes.push(activeRow);
-
-    const dirRow = document.createElement('div');
-    dirRow.className = 'row';
-    const dirLabel = document.createElement('div');
-    dirLabel.className = 'label';
-    dirLabel.innerHTML = (messages.pluginsLocalDirLabel || 'Local plugins folder: ') +
-      '<code style="color:#cfcfcf;word-break:break-all;">' +
-      String((pluginList && pluginList.localPluginsDir) || '').replace(/</g, '&lt;') +
-      '</code>';
-    dirRow.appendChild(dirLabel);
-    nodes.push(dirRow);
-
-    const notesEl = document.createElement('div');
-    notesEl.className = 'row';
-    const notesLabel = document.createElement('div');
-    notesLabel.className = 'label';
-    notesEl.appendChild(notesLabel);
-    notesEl.style.display = 'none';
-    nodes.push(notesEl);
-
-    const trustHeading = document.createElement('div');
-    trustHeading.className = 'section-heading';
-    trustHeading.textContent = messages.pluginsTrustHeading || 'Trust local plugins';
-    nodes.push(trustHeading);
-
-    const trustHintRow = document.createElement('div');
-    trustHintRow.className = 'row';
-    const trustHintLabel = document.createElement('div');
-    trustHintLabel.className = 'label';
-    const trustHint = document.createElement('span');
-    trustHint.className = 'hint';
-    trustHint.textContent = messages.pluginsTrustHint || '';
-    trustHintLabel.appendChild(trustHint);
-    trustHintRow.appendChild(trustHintLabel);
-    nodes.push(trustHintRow);
-
-    const trustContainer = document.createElement('div');
-    nodes.push(trustContainer);
-
-    function renderTrustRows(list) {
-      trustContainer.innerHTML = '';
-      const localPlugins = ((list && list.plugins) || []).filter((p) => p.source === 'local');
-      trustHeading.style.display = localPlugins.length ? '' : 'none';
-      trustHintRow.style.display = localPlugins.length ? '' : 'none';
-      localPlugins.forEach((plugin) => {
-        const row = document.createElement('div');
-        row.className = 'row';
-        const labelEl = document.createElement('div');
-        labelEl.className = 'label';
-        labelEl.textContent = plugin.name + ' (' + plugin.id + ')' +
-          (plugin.version ? ' · ' + plugin.version : '');
-        const switchLabel = document.createElement('label');
-        switchLabel.className = 'switch';
-        const inputEl = document.createElement('input');
-        inputEl.type = 'checkbox';
-        inputEl.checked = !!rowState.trustedLocalPlugins.value[plugin.id];
-        inputEl.addEventListener('change', () => {
-          if (inputEl.checked) rowState.trustedLocalPlugins.value[plugin.id] = true;
-          else delete rowState.trustedLocalPlugins.value[plugin.id];
-          refreshSaveState();
-        });
-        const sliderEl = document.createElement('span');
-        sliderEl.className = 'slider';
-        switchLabel.appendChild(inputEl);
-        switchLabel.appendChild(sliderEl);
-        const trustText = document.createElement('span');
-        trustText.style.flex = '0 0 auto';
-        trustText.style.color = '#9a9a9a';
-        trustText.style.fontSize = '11px';
-        trustText.textContent = messages.pluginsTrustLabel || 'Trust';
-        row.appendChild(labelEl);
-        row.appendChild(trustText);
-        row.appendChild(switchLabel);
-        trustContainer.appendChild(row);
-      });
-    }
-
-    function renderDiscoveryNotes(list) {
-      const errors = (list && list.errors) || [];
-      if (!errors.length) {
-        notesEl.style.display = 'none';
-        notesLabel.textContent = '';
-        return;
-      }
-      notesEl.style.display = '';
-      notesLabel.innerHTML = '';
-      const title = document.createElement('div');
-      title.textContent = messages.pluginsCollisionLabel || 'Discovery notes:';
-      notesLabel.appendChild(title);
-      errors.forEach((err) => {
-        const line = document.createElement('span');
-        line.className = 'hint';
-        line.style.display = 'block';
-        line.textContent = err;
-        notesLabel.appendChild(line);
-      });
-    }
-
-    async function refreshPluginDiscovery() {
-      const list = await api.getPluginList(currentPluginQuery());
-      const preferred = rowState.activePluginId ? rowState.activePluginId.value : pluginSettings.activePluginId;
-      const chosen = fillActivePluginSelect(selectEl, list, preferred);
-      if (rowState.activePluginId) {
-        rowState.activePluginId.value = chosen;
-        rowState.activePluginId.comboEl.classList.toggle(
-          'changed',
-          rowState.activePluginId.value !== rowState.activePluginId.initial
-        );
-      }
-      renderDiscoveryNotes(list);
-      renderTrustRows(list);
-      refreshSaveState();
-    }
-
-    renderDiscoveryNotes(pluginList);
-    renderTrustRows(pluginList);
-    return nodes;
-  }
-
   function descriptionForTab(name) {
     if (name === 'general') {
       return messages.descriptionGeneral || messages.description || '';
-    }
-    if (name === 'plugin') {
-      return messages.descriptionPlugin || messages.description || '';
     }
     if (name === 'keybinds') {
       return messages.descriptionKeybinds || messages.description || '';
@@ -1002,7 +665,7 @@
   function setActiveTab(name) {
     const tabs = document.querySelectorAll('#tabs .tab');
     tabs.forEach((t) => t.classList.toggle('active', t.getAttribute('data-tab') === name));
-    ['general', 'plugin', 'keybinds'].forEach((id) => {
+    ['general', 'keybinds'].forEach((id) => {
       const panel = document.getElementById('panel-' + id);
       if (panel) panel.classList.toggle('active', id === name);
     });
@@ -1023,71 +686,10 @@
     (nodes || []).forEach((el) => parent.appendChild(el));
   }
 
-  function buildPluginSectionsPanel(layout, optionChoices) {
-    const nodes = [];
-    const sections = (layout && layout.pluginSections) || [];
-    if (!sections.length) {
-      const empty = document.createElement('div');
-      empty.className = 'empty-state';
-      empty.textContent = messages.pluginSettingsEmpty ||
-        'This plugin has no extra settings.';
-      nodes.push(empty);
-      return nodes;
-    }
-    sections.forEach((section) => {
-      const heading = document.createElement('div');
-      heading.className = 'section-heading';
-      const localized = section.titleKey && messages.settingsSections
-        ? messages.settingsSections[section.titleKey]
-        : null;
-      heading.textContent = localized || section.title || section.id;
-      nodes.push(heading);
-      (section.fields || []).forEach((field) => {
-        if (!field || !field.key) return;
-        if (field.sanitize === 'alphanumeric') SANITIZE_ALPHANUMERIC_KEYS.add(field.key);
-        const type = field.type || 'text';
-        if (type === 'boolean') nodes.push(buildBooleanOptionRow(field.key));
-        else if (type === 'select') {
-          nodes.push(buildSelectOptionRow(field.key, optionChoices[field.key] || []));
-        } else nodes.push(buildTextOptionRow(field.key));
-      });
-    });
-    return nodes;
-  }
-
-  function buildKeybindPanels(visibleIds) {
-    const appKeys = [];
-    const gameKeys = [];
-    Object.keys(defaults).forEach((key) => {
-      if (visibleIds && !visibleIds.has(key)) return;
-      if (PLATFORM_RESERVED_KEYBIND_IDS.has(key)) appKeys.push(key);
-      else gameKeys.push(key);
-    });
-    const nodes = [];
-    if (appKeys.length) {
-      const h = document.createElement('div');
-      h.className = 'keybind-group-heading';
-      h.textContent = messages.keybindsAppHeading || 'App';
-      nodes.push(h);
-      appKeys.forEach((key) => nodes.push(buildRow(key)));
-    }
-    if (gameKeys.length) {
-      const h = document.createElement('div');
-      h.className = 'keybind-group-heading';
-      h.textContent = messages.keybindsGameHeading || 'Game';
-      nodes.push(h);
-      gameKeys.forEach((key) => nodes.push(buildRow(key)));
-    }
-    return nodes;
-  }
-
   async function init() {
-    const [kb, msgs, pluginList, pluginSettings, layout] = await Promise.all([
+    const [kb, msgs] = await Promise.all([
       api.getKeybindings(),
-      api.getMessages(),
-      api.getPluginList(),
-      api.getPluginSettings(),
-      api.getSettingsLayout()
+      api.getMessages()
     ]);
     current = kb.current;
     defaults = kb.defaults;
@@ -1100,16 +702,12 @@
     document.getElementById('saveLocation').innerHTML =
       messages.saveLocationLabel + '<code>' + kb.savePath.replace(/</g, '&lt;') + '</code>';
 
-    const pluginName = (layout && layout.plugin && layout.plugin.name) ||
-      messages.tabPluginFallback || 'Active plugin';
     document.getElementById('tab-general').textContent = messages.tabGeneral || 'General';
-    document.getElementById('tab-plugin').textContent = pluginName;
     document.getElementById('tab-keybinds').textContent = messages.tabKeybinds || 'Keybinds';
     setupTabs();
     setActiveTab('general');
 
     const generalEl = document.getElementById('panel-general');
-    const pluginEl = document.getElementById('panel-plugin');
     const keybindsEl = document.getElementById('panel-keybinds');
 
     const visibleIds = Array.isArray(kb.visibleKeybindIds) ? new Set(kb.visibleKeybindIds) : null;
@@ -1124,9 +722,6 @@
       gameQuality:     kb.gameQualityChoices || []
     };
     updateChannelChoices = kb.ruffleUpdateChannelChoices || [];
-
-    // General: plugins meta first, then platform options, primary SWF override, Ruffle.
-    appendNodes(generalEl, buildPluginsSection(pluginList, pluginSettings || layout.pluginSettings || {}));
 
     const platformOptionKeys = Object.keys(options).filter((key) =>
       PLATFORM_OPTION_TYPES[key] &&
@@ -1151,8 +746,6 @@
     appendNodes(generalEl, buildRuffleSection());
     await refreshCustomSwfStatus();
 
-    appendNodes(pluginEl, buildPluginSectionsPanel(layout, optionChoices));
-
     document.getElementById('saveBtn').textContent = messages.saveButton;
     document.getElementById('resetAllBtn').textContent = messages.resetAllButton;
     document.getElementById('restartBtn').textContent = messages.restartButton;
@@ -1166,40 +759,20 @@
       const changed = {};
       Object.keys(rowState).forEach((key) => {
         const st = rowState[key];
-        if (st.type === 'object-option') {
-          if (!_trustedMapsEqual(st.value, st.initial)) changed[key] = _cloneTrustedMap(st.value);
-          return;
-        }
         if (st.value !== st.initial) changed[key] = st.value;
       });
       if (Object.keys(changed).length === 0) return;
 
-      const pluginChanged = Object.prototype.hasOwnProperty.call(changed, 'activePluginId') ||
-        Object.prototype.hasOwnProperty.call(changed, 'enableLocalPlugins') ||
-        Object.prototype.hasOwnProperty.call(changed, 'allowLocalPluginOverride') ||
-        Object.prototype.hasOwnProperty.call(changed, 'trustedLocalPlugins');
       document.getElementById('saveBtn').disabled = true;
       try {
         const result = await api.saveKeybindings(changed);
         Object.keys(changed).forEach((key) => {
-          const st = rowState[key];
-          if (st.type === 'object-option') st.initial = _cloneTrustedMap(st.value);
-          else st.initial = st.value;
+          rowState[key].initial = rowState[key].value;
         });
-        setStatus(
-          pluginChanged
-            ? (messages.pluginsRestartHint || messages.savedMessage)
-            : messages.savedMessage,
-          true
-        );
+        setStatus(messages.savedMessage, true);
         document.getElementById('saveLocation').innerHTML =
           messages.saveLocationLabel + '<code>' + result.savedTo.replace(/</g, '&lt;') + '</code>';
         document.getElementById('restartBtn').disabled = false;
-        if (Object.prototype.hasOwnProperty.call(changed, 'activePluginId')) {
-          const prompt = messages.pluginsRestartPrompt ||
-            'Active plugin changed. Restart AquGrim now to apply it?';
-          if (window.confirm(prompt)) api.restartApp();
-        }
       } finally {
         refreshSaveState();
       }

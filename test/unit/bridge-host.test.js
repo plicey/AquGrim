@@ -26,7 +26,7 @@ function baseManifest(extra) {
 function makeHost(manifest, deps) {
   return platform.createPluginHost({
     manifest: manifest,
-    pluginRoot: path.join(__dirname, '../fixtures/sample-plugin'),
+    pluginRoot: path.join(__dirname, '../..'),
     appVersion: '2.0.0',
     log: function () {},
     deps: deps || {}
@@ -35,8 +35,12 @@ function makeHost(manifest, deps) {
 
 test('a plugin without the bridge permission cannot attach or call', async () => {
   const host = makeHost(baseManifest({ permissions: [] }), {
-    getGameWindow: function () { return null; },
-    executeJavaScript: function () { return Promise.resolve(null); }
+    getGameWindow: function () {
+      return null;
+    },
+    executeJavaScript: function () {
+      return Promise.resolve(null);
+    }
   });
 
   assert.throws(function () {
@@ -50,12 +54,18 @@ test('a plugin without the bridge permission cannot attach or call', async () =>
 test('a plugin with the bridge permission reaches the window and gets the call through', async () => {
   const executed = [];
   const win = {
-    isDestroyed: function () { return false; },
-    getURL: function () { return 'http://127.0.0.1:9/wrapper.html'; },
+    isDestroyed: function () {
+      return false;
+    },
+    getURL: function () {
+      return 'http://127.0.0.1:9/wrapper.html';
+    },
     webContents: { id: 1 }
   };
   const host = makeHost(baseManifest({ permissions: ['game-bridge'] }), {
-    getGameWindow: function () { return win; },
+    getGameWindow: function () {
+      return win;
+    },
     executeJavaScript: function (webContents, source) {
       executed.push(source);
       if (source.indexOf('probeNames') !== -1) return Promise.resolve(true);
@@ -70,7 +80,9 @@ test('a plugin with the bridge permission reaches the window and gets the call t
   assert.strictEqual(result.ok, true, result.error);
   assert.strictEqual(result.value, '{"strFrame":"frame"}');
   assert.ok(
-    executed.some(function (s) { return s.indexOf('"world.strFrame"') !== -1; }),
+    executed.some(function (s) {
+      return s.indexOf('"world.strFrame"') !== -1;
+    }),
     'the argument reached the page'
   );
 
@@ -87,13 +99,14 @@ test('the call surface a plugin declares is validated, so a manifest cannot ship
   assert.strictEqual(good.ok, true, (good.errors || []).join('; '));
 
   ['', 'a b', 'x();alert(1)', '-dash'].forEach(function (bad) {
-    const result = platform.manifestSchema.validateManifest(
-      baseManifest({ bridgeCallbacks: [bad] }),
-      { appVersion: '2.0.0' }
-    );
+    const result = platform.manifestSchema.validateManifest(baseManifest({ bridgeCallbacks: [bad] }), {
+      appVersion: '2.0.0'
+    });
     assert.strictEqual(result.ok, false, 'must refuse ' + JSON.stringify(bad));
     assert.ok(
-      result.errors.some(function (e) { return /bridgeCallbacks/.test(e); }),
+      result.errors.some(function (e) {
+        return /bridgeCallbacks/.test(e);
+      }),
       JSON.stringify(result.errors)
     );
   });
@@ -143,12 +156,18 @@ test('host.bridge.callMany is one hop and is gated on the same permission', asyn
 
   const executed = [];
   const win = {
-    isDestroyed: function () { return false; },
-    getURL: function () { return 'http://127.0.0.1:9/wrapper.html'; },
+    isDestroyed: function () {
+      return false;
+    },
+    getURL: function () {
+      return 'http://127.0.0.1:9/wrapper.html';
+    },
     webContents: { id: 21 }
   };
   const host = makeHost(baseManifest({ permissions: ['game-bridge'] }), {
-    getGameWindow: function () { return win; },
+    getGameWindow: function () {
+      return win;
+    },
     executeJavaScript: function (webContents, source) {
       executed.push(source);
       if (source.indexOf('probeNames') !== -1) return Promise.resolve(true);
@@ -162,19 +181,28 @@ test('host.bridge.callMany is one hop and is gated on the same permission', asyn
   const answer = await host.bridge.callMany([{ name: 'getGameObject', args: ['world.strFrame'] }]);
   assert.strictEqual(answer.ok, true, answer.error);
   assert.strictEqual(answer.value[0].value, 'one');
-  assert.strictEqual(executed.filter(function (source) {
-    return source.indexOf('.callMany(') !== -1;
-  }).length, 1);
+  assert.strictEqual(
+    executed.filter(function (source) {
+      return source.indexOf('.callMany(') !== -1;
+    }).length,
+    1
+  );
 });
 
 test('the host exposes the window the bridge page side was injected into', async () => {
   const win = {
-    isDestroyed: function () { return false; },
-    getURL: function () { return 'http://127.0.0.1:9/wrapper.html'; },
+    isDestroyed: function () {
+      return false;
+    },
+    getURL: function () {
+      return 'http://127.0.0.1:9/wrapper.html';
+    },
     webContents: { id: 5 }
   };
   const host = makeHost(baseManifest({ permissions: ['game-bridge'] }), {
-    getGameWindow: function () { return win; },
+    getGameWindow: function () {
+      return win;
+    },
     executeJavaScript: function (webContents, source) {
       return Promise.resolve(source.indexOf('probeNames') !== -1 ? true : { ok: true, value: 'x' });
     }

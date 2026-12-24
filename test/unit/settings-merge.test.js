@@ -49,6 +49,58 @@ test('mergeLoadedSettings falls back to top-level plugin keys when slice empty',
   assert.strictEqual(merged.grimliteMaidStopAttack, 'OnlyTop');
 });
 
+test('legacy plugin flags are ignored on read and kept untouched in the file', () => {
+  const existing = {
+    activePluginId: 'adventure-quest-worlds',
+    pluginSystem: false,
+    enableLocalPlugins: true,
+    allowLocalPluginOverride: true,
+    trustedLocalPlugins: { 'local-probe': true },
+    settings: 'Alt+9',
+    customUrl: 'https://top.example/swf',
+    plugins: {
+      'grimlite-parity': {
+        grimliteMaidUnfollow: 'Alt+Shift+N',
+        pluginSystem: false
+      },
+      'adventure-quest-worlds': {
+        pluginSystem: true
+      }
+    }
+  };
+  const merged = merge.mergeLoadedSettings({
+    activePluginId: 'grimlite-parity',
+    platformDefaults: { fullscreen: 'F11' },
+    pluginDefaults: { grimliteMaidUnfollow: 'Alt+Shift+U' },
+    topLevel: existing,
+    plugins: existing.plugins
+  });
+  ['activePluginId', 'pluginSystem', 'enableLocalPlugins', 'allowLocalPluginOverride', 'trustedLocalPlugins'].forEach(
+    function (key) {
+      assert.strictEqual(merged[key], undefined, key + ' must be ignored on read');
+    }
+  );
+  assert.strictEqual(merged.grimliteMaidUnfollow, 'Alt+Shift+N');
+  assert.strictEqual(merged.customUrl, 'https://top.example/swf');
+
+  const saved = merge.splitSavePatch(
+    {
+      grimliteMaidUnfollow: 'Alt+Shift+Y',
+      activePluginId: 'changed',
+      enableLocalPlugins: false
+    },
+    'grimlite-parity',
+    existing
+  );
+  assert.strictEqual(saved.activePluginId, 'adventure-quest-worlds');
+  assert.strictEqual(saved.pluginSystem, false);
+  assert.strictEqual(saved.enableLocalPlugins, true);
+  assert.strictEqual(saved.allowLocalPluginOverride, true);
+  assert.deepStrictEqual(saved.trustedLocalPlugins, { 'local-probe': true });
+  assert.strictEqual(saved.grimliteMaidUnfollow, 'Alt+Shift+Y');
+  assert.strictEqual(saved.plugins['adventure-quest-worlds'].pluginSystem, true);
+});
+
 test('splitSavePatch dual-writes plugin keys and keeps platform top-level', () => {
   const next = merge.splitSavePatch(
     {

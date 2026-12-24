@@ -25,7 +25,7 @@ function baseManifest(extra) {
 function makeHost(manifest) {
   return platform.createPluginHost({
     manifest: manifest,
-    pluginRoot: path.join(__dirname, '../fixtures/sample-plugin'),
+    pluginRoot: path.join(__dirname, '../..'),
     appVersion: '2.0.0',
     log: function () {}
   });

@@ -33,7 +33,6 @@ function verifyStaging(root) {
   }
   const discovered = platform.discoverPlugins({
     bundledDir: path.join(root, 'plugins'),
-    enableLocalPlugins: false,
     appVersion: appVersion
   });
   discovered.errors.forEach(function (err) { problems.push('plugin discovery: ' + err); });
