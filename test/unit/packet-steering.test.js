@@ -503,9 +503,6 @@ test('activating the parity plugin hands the platform exactly one steering decla
   ]);
   assert.strictEqual(recorded[0].policyDomain, '127.0.0.1');
 
-  const defaults = activated.host._getState().optionDefaults || {};
-  assert.strictEqual(defaults.packetSteering, undefined, 'packet tools must not require a separate settings switch');
-
   for (const settings of [{}, { packetSteering: false }]) {
     const layer = packetLayer.createPacketLayer({
       declarations: recorded,

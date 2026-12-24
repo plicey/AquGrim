@@ -67,5 +67,7 @@ test('plugin settings layout plumbing has no remaining consumer or producer', ()
     deps: {}
   });
   assert.strictEqual(typeof host.registerSettingsSection, 'undefined');
+  assert.strictEqual(typeof host.registerOptionDefaults, 'undefined');
   assert.strictEqual(host._getState().settingsSections, undefined);
+  assert.strictEqual(host._getState().optionDefaults, undefined);
 });

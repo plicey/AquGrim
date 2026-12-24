@@ -39,9 +39,7 @@ const locale  = require('./res/locale.js');
 const platform = require('./res/platform');
 const packetLayer = require('./res/platform/packet-layer.js');
 
-const bootSettings = platform.readSettingsObject([
-    path.join(constant.appDataDirectory, 'aquagrim.json')
-]);
+const bootSettings = platform.readSettingsObject([constant.appdataJsonPath]);
 
 let activePluginRuntime = null;
 let packetLayerState = null;

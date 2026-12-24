@@ -51,7 +51,6 @@ function createPluginHost(options) {
         menus: [],
         menuProviders: null,
         locales: {},
-        optionDefaults: {},
         ipcHandlers: [],
         ipcListeners: [],
         stores: {}
@@ -244,15 +243,6 @@ function createPluginHost(options) {
             }
             Object.keys(defs).forEach(function (key) {
                 state.keybindDefaults[key] = defs[key];
-            });
-        },
-
-        registerOptionDefaults: function (defs) {
-            if (!defs || typeof defs !== 'object') {
-                throw new Error('[AquGrim:plugins] registerOptionDefaults expects an object');
-            }
-            Object.keys(defs).forEach(function (key) {
-                state.optionDefaults[key] = defs[key];
             });
         },
 

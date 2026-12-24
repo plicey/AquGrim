@@ -36,12 +36,7 @@ const CACHE_STORAGES = [
 
 function customKeybinds() {
     var list = constant.listValidKeybindLocations;
-    const pluginDefaults = Object.assign(
-        {},
-        platform.pluginRuntime.getKeybindDefaults(),
-        (platform.pluginRuntime.getState() &&
-            platform.pluginRuntime.getState().optionDefaults) || {}
-    );
+    const pluginDefaults = platform.pluginRuntime.getKeybindDefaults();
     const platformDefaults = Object.assign(
         {},
         constant.originalKeybinds,
@@ -304,9 +299,7 @@ ipcMain.handle('getKeybindings', () => {
     return {
         current:  Object.assign({}, finalKeybinds),
         defaults: defaults,
-        // Platform option defaults plus the active plugin's, so Reset restores both.
-        options:  Object.assign({}, constant.originalOptions,
-            (platform.pluginRuntime.getState() && platform.pluginRuntime.getState().optionDefaults) || {}),
+        options:  Object.assign({}, constant.originalOptions),
         renderModeChoices: constant.renderModeChoices,
         gameQualityChoices: constant.gameQualityChoices,
         ruffleUpdateChannelChoices: constant.ruffleUpdateChannelChoices,

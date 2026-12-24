@@ -161,13 +161,13 @@ function pickBundledDefault(plugins) {
 /**
  * Pick the plugin to run. Old plugin selection flags are ignored: the manifest's
  * bundledDefault wins, else the first discovered plugin.
- * @returns {{ selected: object|null, bundledDefault: object|null, plugins: object[] }}
+ * @returns {{ selected: object|null, bundledDefault: object|null }}
  */
 function selectPlugin(discoveredPlugins) {
-    const plugins = (discoveredPlugins || []).slice();
+    const plugins = discoveredPlugins || [];
     const bundledDefault = pickBundledDefault(plugins);
     const selected = bundledDefault || plugins[0] || null;
-    return { selected: selected, bundledDefault: bundledDefault, plugins: plugins };
+    return { selected: selected, bundledDefault: bundledDefault };
 }
 
 /**
