@@ -29,7 +29,7 @@ AquaStar’s runtime is organized roughly as:
 | Layer | Location | Role today |
 |-------|----------|------------|
 | Argv early exit | `main.js` top | `--aquastar-helper=<script>` runs a bundled-plugin script in its own process before normal boot (`res/platform/helper-process.js`); the platform names no helper |
-| Entry / session filters | `main.js` `createWindow` | Single-instance lock, Flash trust bootstrap, ad block, `*.aq.com` / DragonFable UA spoof, SWF logging, media permission gate |
+| Entry / session filters | `main.js` `createWindow` | Single-instance lock, Flash trust bootstrap, ad block, `*.aq.com` / DragonFable UA spoof, SWF logging |
 | Flash / Chromium flags | `res/flash.js` | PPAPI path, performance switches, `nw-flash-trust` for **primary** SWF path only |
 | Constants + defaults | `res/const.js` | AQW/DF URLs, keybind/option defaults, Ruffle/SWF wrappers, settings paths |
 | Window factory | `res/instances.js` | Game vs browser windows, wrapping, WikiView + sync-button injection, Char Page print, Studio `spawn` |
@@ -97,7 +97,6 @@ Classification keys:
 | App entry, single-instance | `main.js` | P/H | Session filters become plugin-registered; entry stays platform |
 | Char Page Studio argv dispatch | `main.js` early return → `scripts/charpage-studio-*.js` | A (+P shim) | Second process; must stay plugin-aware after moves |
 | Flash manager | `res/flash.js` | P | Today trusts **one** path (`constant.mainPath`); Host wraps `trustManager.add` |
-| Media / display-capture permission | `main.js` `setPermissionRequestHandler` | H | Allows only when window’s `aquaStarSwfUrl` is Ruffle-eligible game URL |
 | App paths, icons, version | `res/const.js` (partial) | P | Keep platform paths; move game URLs |
 | AQW/DF URL catalog | `res/const.js` | A | Plugin `urls` + `games` |
 | Keybind/option defaults | `res/const.js` | H | Platform schema; AQW supplies defaults |

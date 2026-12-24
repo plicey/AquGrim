@@ -321,9 +321,6 @@ test('instances.js and const.js ask the active plugin about games and know no ga
   assert.strictEqual(instancesSrc.indexOf('constant.mainPath'), -1);
   assert.strictEqual(constSrc.indexOf('aqwUrls'), -1);
   assert.strictEqual(constSrc.indexOf('plugins/adventure-quest-worlds'), -1);
-
-  // Permission handler still goes through isRuffleEligible (which delegates to the runtime).
-  assert.ok(mainSrc.indexOf('constant.isRuffleEligible(swfUrl)') !== -1);
 });
 
 test('plugin-runtime isGameUrl drives eligibility for adopted primary and launches', () => {

@@ -364,7 +364,7 @@ like `{ prefix: '/assets/', origin: 'https://cdn.example' }` serves
 The window opens on whatever `getPrimaryUrl()` reports, so point the plugin's own primary at the
 origin: give the primary game a `toServeFromOrigin(url, baseUrl)` that returns the loopback URL
 for the paths the origin mirrors, and `isGameUrl` must recognise the loopback form too (window
-classification, the Flash trust list and the capture permission all key off it). A `file://`
+classification and the Flash trust list both key off it). A `file://`
 primary, `customUrl` and the platform's local SWF override keep working unchanged and win over
 the origin.
 
