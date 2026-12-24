@@ -73,8 +73,7 @@ function activateApp() {
         appDataDirectory: constant.appDataDirectory,
         persistentAppDataDirectory: constant.persistentAppDataDirectory,
         platformSettings: bootSettings,
-        log: function (msg) { console.log('[AquGrim] ' + msg); },
-        deps: platform.runtime.createWindowDeps()
+        log: function (msg) { console.log('[AquGrim] ' + msg); }
     }).then(function (booted) {
         const state = booted.context.getState();
         if (state.locales) {

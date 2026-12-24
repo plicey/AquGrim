@@ -354,9 +354,6 @@ function createAppContext(options) {
         },
 
         getPlatformSettings: function () {
-            if (typeof deps.getPlatformSettings === 'function') {
-                return deps.getPlatformSettings();
-            }
             try {
                 const keyb = require('../keybindings.js');
                 if (keyb.keybinds && typeof keyb.keybinds === 'object') {
