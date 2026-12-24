@@ -25,11 +25,11 @@ function bindStore(filePath) {
     };
 }
 
-function createNamespacedStore(options) {
+function createClientStore(options) {
     if (!options || !options.appDataDirectory) {
         throw new Error('createClientStore requires appDataDirectory');
     }
-    const clientId = options.clientId || options.pluginId;
+    const clientId = options.clientId;
     if (typeof clientId !== 'string' || !clientId) {
         throw new Error('createClientStore requires clientId');
     }
@@ -55,8 +55,7 @@ function createNamespacedStore(options) {
 }
 
 module.exports = {
-    createNamespacedStore: createNamespacedStore,
-    createClientStore: createNamespacedStore,
+    createClientStore: createClientStore,
     resolveStoreFileName: resolveStoreFileName,
     resolveStorePath: resolveStorePath
 };

@@ -12,7 +12,7 @@ test('keybind dispatcher runs platform reserved before plugin', () => {
         calls.push('platform-fullscreen');
       }
     },
-    pluginBindings: [
+    clientBindings: [
       {
         id: 'settings',
         action: function () {
@@ -32,8 +32,8 @@ test('keybind dispatcher runs platform reserved before plugin', () => {
   d.run('fullscreen');
   assert.deepStrictEqual(calls, ['platform-settings', 'plugin-bank', 'platform-fullscreen']);
   assert.ok(PLATFORM_RESERVED.settings);
-  assert.ok(d.listPluginIds().indexOf('grimliteBank') !== -1);
-  assert.ok(d.listPluginIds().indexOf('settings') === -1);
+  assert.ok(d.listClientIds().indexOf('grimliteBank') !== -1);
+  assert.ok(d.listClientIds().indexOf('settings') === -1);
 });
 
 test('keybindings.js uses internal runtime bindings when present', () => {

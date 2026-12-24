@@ -35,6 +35,7 @@ const LOGIN_BODY = JSON.stringify({
 
 function makeContext(deps) {
   return platform.createAppContext({
+    clientId: 'grimlite-parity',
     appVersion: '2.0.0',
     appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
     bridgeCallbacks: [],

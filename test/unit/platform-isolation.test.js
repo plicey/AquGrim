@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '../..');
+const { REMOVED_FILES, REMOVED_MODULE_RE, REMOVED_REQUIRE_RE } = require('../helpers/removed-plugin-machinery.js');
 
 // Names of the bundled game and of what only it does. If one of these shows up in shell
 // code, the shell has started to know a game again; that belongs in src/client.
@@ -182,38 +183,21 @@ test('the main entry requires the composition root for app wiring and no removed
   const src = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
   assert.ok(src.indexOf("require('./src/app')") !== -1);
   assert.strictEqual(src.indexOf('src/client'), -1);
-  const removed =
-    /plugin-loader|plugin-host|plugin-runtime|manifest-schema|settings-flags|settings-resolve|menu-registry|preload-bridge|preload-sandbox-template/;
-  assert.strictEqual(removed.test(src), false);
+  assert.strictEqual(REMOVED_MODULE_RE.test(src), false);
 });
 
 test('plugins/ and all plugin machinery files are gone', () => {
   assert.strictEqual(fs.existsSync(path.join(root, 'plugins')), false, 'plugins/ directory must be removed');
-  [
-    'res/platform/plugin-loader.js',
-    'res/platform/plugin-host.js',
-    'res/platform/plugin-runtime.js',
-    'res/platform/manifest-schema.js',
-    'res/platform/settings-flags.js',
-    'res/platform/settings-resolve.js',
-    'res/platform/menu-registry.js',
-    'res/platform/preload-bridge.js',
-    'res/platform/preload-sandbox-template.js',
-    'res/platform/settings-registry.js',
-    'res/platform/helper-process.js',
-    'res/platform/legacy-channels.js'
-  ].forEach(function (rel) {
+  REMOVED_FILES.forEach(function (rel) {
     assert.strictEqual(fs.existsSync(path.join(root, rel)), false, rel + ' must be removed');
   });
 });
 
 test('production code requires no removed plugin module', () => {
   const offenders = [];
-  const removed =
-    /require\(\s*['"][^'"]*(?:plugin-loader|plugin-host|plugin-runtime|manifest-schema|settings-flags|settings-resolve|menu-registry|preload-bridge|preload-sandbox-template)[^'"]*['"]\s*\)/;
   productionJsFiles(root).forEach(function (file) {
     const source = fs.readFileSync(file, 'utf8');
-    if (removed.test(source)) offenders.push(path.relative(root, file));
+    if (REMOVED_REQUIRE_RE.test(source)) offenders.push(path.relative(root, file));
   });
   assert.deepStrictEqual(offenders, []);
 });

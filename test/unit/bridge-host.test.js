@@ -7,6 +7,7 @@ const CALLBACKS = ['getGameObject', 'callGameFunction', 'sendClientPacket'];
 
 function makeContext(deps, bridgeCallbacks) {
   return platform.createAppContext({
+    clientId: 'grimlite-parity',
     appVersion: '2.0.0',
     appDataDirectory: require('path').join(__dirname, '../tmp-plugin-data'),
     bridgeCallbacks: bridgeCallbacks || CALLBACKS,

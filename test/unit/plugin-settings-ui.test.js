@@ -4,6 +4,7 @@ const path = require('path');
 
 const platform = require('../../res/platform');
 const repoRoot = path.join(__dirname, '../..');
+const { REMOVED_FILES, REMOVED_PLATFORM_EXPORTS } = require('../helpers/removed-plugin-machinery.js');
 
 test('Settings UI exposes only General and Keybinds, with no plugin management surface', () => {
   const html = fs.readFileSync(path.join(repoRoot, 'res/features/settings/settings.html'), 'utf8');
@@ -65,37 +66,10 @@ test('platform locales omit plugin UI strings and copy that mentions plugins', (
 });
 
 test('plugin loader, manifest, host and runtime modules are removed', () => {
-  [
-    'plugin-loader.js',
-    'plugin-host.js',
-    'plugin-runtime.js',
-    'manifest-schema.js',
-    'settings-flags.js',
-    'settings-resolve.js',
-    'menu-registry.js',
-    'preload-bridge.js',
-    'preload-sandbox-template.js'
-  ].forEach(function (file) {
-    assert.strictEqual(fs.existsSync(path.join(repoRoot, 'res/platform', file)), false, file + ' must be removed');
+  REMOVED_FILES.forEach(function (file) {
+    assert.strictEqual(fs.existsSync(path.join(repoRoot, file)), false, file + ' must be removed');
   });
-  [
-    'pluginRuntime',
-    'manifestSchema',
-    'discoverPlugins',
-    'activatePlugin',
-    'activateSelected',
-    'selectPlugin',
-    'pickBundledDefault',
-    'createPluginHost',
-    'readSettingsObject',
-    'resolveOption',
-    'menuRegistry',
-    'settingsRegistry',
-    'legacyChannels',
-    'isLocalTrusted',
-    'resolvePluginFlags',
-    'readPluginFlagsFromDisk'
-  ].forEach(function (name) {
+  REMOVED_PLATFORM_EXPORTS.forEach(function (name) {
     assert.strictEqual(platform[name], undefined, 'platform.' + name + ' must be removed');
   });
 });

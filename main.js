@@ -62,6 +62,9 @@ function activateApp() {
         // did not come up, which is what packets.send reports rather than swallowing the frame.
         packetSender: function () {
             return packetLayerState ? packetLayerState.send : null;
+        },
+        getCustomUrl: function () {
+            return keyb.keybinds && keyb.keybinds.customUrl;
         }
     });
 
@@ -250,7 +253,10 @@ app.on('ready', () => {
     }
     createWindow();
   }).catch((error) => {
-    console.log('[AquGrim] Startup failed: ' + (error && error.message ? error.message : error));
+    const message = (error && error.message) || String(error);
+    console.log('[AquGrim] Startup failed: ' + message);
+    dialog.showErrorBox('AquGrim',
+      'The game could not be started.\n\n' + message + '\n\nCheck the console output or reinstall AquGrim.');
     app.quit();
   });
 })

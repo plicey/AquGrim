@@ -706,6 +706,7 @@ test('packets.on and packets.send are independent surfaces', async () => {
   );
 
   const noTap = platform.createAppContext({
+    clientId: 'grimlite-parity',
     appVersion: appVersion,
     appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
     bridgeCallbacks: [],
@@ -729,6 +730,7 @@ test('packets.on and packets.send are independent surfaces', async () => {
 
   const tap = platform.createPacketTap();
   const noSend = platform.createAppContext({
+    clientId: 'grimlite-parity',
     appVersion: appVersion,
     appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
     bridgeCallbacks: [],

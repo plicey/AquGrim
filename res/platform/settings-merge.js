@@ -42,10 +42,6 @@ const REMOVED_SETTING_KEYS = Object.assign({}, LEGACY_PLUGIN_FLAG_KEYS, {
     liveLoaderUrl: true
 });
 
-function isLegacyPluginFlag(key) {
-    return !!LEGACY_PLUGIN_FLAG_KEYS[key];
-}
-
 function isPlatformKey(key) {
     if (PLATFORM_RESERVED_KEYBIND_IDS[key]) return true;
     if (PLATFORM_OPTION_KEYS[key]) return true;
@@ -58,10 +54,6 @@ function isRemovedSettingKey(key) {
 
 function ignoredMap(ignoredKeys) {
     const map = {};
-    if (ignoredKeys === undefined) {
-        try { ignoredKeys = require('./runtime.js').getIgnoredSettingKeys(); }
-        catch (e) { ignoredKeys = []; }
-    }
     if (Array.isArray(ignoredKeys)) {
         ignoredKeys.forEach(function (key) { if (typeof key === 'string') map[key] = true; });
     } else if (isPlainObject(ignoredKeys)) {
@@ -82,15 +74,12 @@ function isPlainObject(value) {
 function mergeLoadedSettings(opts) {
     opts = opts || {};
     const platformDefaults = isPlainObject(opts.platformDefaults) ? opts.platformDefaults : {};
-    const clientDefaults = isPlainObject(opts.clientDefaults)
-        ? opts.clientDefaults
-        : (isPlainObject(opts.pluginDefaults) ? opts.pluginDefaults : {});
+    const clientDefaults = isPlainObject(opts.clientDefaults) ? opts.clientDefaults : {};
     const topLevel = isPlainObject(opts.topLevel) ? opts.topLevel : {};
     const plugins = isPlainObject(opts.plugins)
         ? opts.plugins
         : (isPlainObject(topLevel.plugins) ? topLevel.plugins : {});
-    const legacyId = opts.legacyClientId || LEGACY_CLIENT_ID;
-    const legacySlice = isPlainObject(plugins[legacyId]) ? plugins[legacyId] : {};
+    const legacySlice = isPlainObject(plugins[LEGACY_CLIENT_ID]) ? plugins[LEGACY_CLIENT_ID] : {};
     const ignored = ignoredMap(opts.ignoredKeys);
 
     const merged = {};
@@ -116,14 +105,7 @@ function mergeLoadedSettings(opts) {
  * in place; unknown keys and the existing plugins block stay untouched; removed keys are never
  * written even if present in the submitted map.
  */
-function splitSavePatch(changed, existingFileOrId, maybeExisting, maybeIgnored) {
-    let existingFile = existingFileOrId;
-    let ignoredKeys = maybeExisting;
-    // Accept the old (changed, activePluginId, existingFile) call shape without using the id.
-    if (typeof existingFileOrId === 'string') {
-        existingFile = maybeExisting;
-        ignoredKeys = maybeIgnored;
-    }
+function splitSavePatch(changed, existingFile, ignoredKeys) {
     existingFile = isPlainObject(existingFile) ? existingFile : {};
     const ignored = ignoredMap(ignoredKeys);
     const next = Object.assign({}, existingFile);
@@ -152,9 +134,6 @@ function readSettingsObject(candidates) {
 module.exports = {
     LEGACY_CLIENT_ID: LEGACY_CLIENT_ID,
     PLATFORM_OPTION_KEYS: PLATFORM_OPTION_KEYS,
-    LEGACY_PLUGIN_FLAG_KEYS: LEGACY_PLUGIN_FLAG_KEYS,
-    REMOVED_SETTING_KEYS: REMOVED_SETTING_KEYS,
-    isLegacyPluginFlag: isLegacyPluginFlag,
     isPlatformKey: isPlatformKey,
     isRemovedSettingKey: isRemovedSettingKey,
     mergeLoadedSettings: mergeLoadedSettings,

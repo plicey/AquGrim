@@ -204,7 +204,7 @@ test('client stores resolve to exact legacy filenames and ignore manifest aliase
 
   const directory = tmp('aquagrim-client-store-');
   try {
-    const resolver = store.createNamespacedStore({
+    const resolver = store.createClientStore({
       appDataDirectory: directory,
       clientId: 'grimlite-parity',
       aliases: { options: 'ignored.json' }
@@ -378,6 +378,7 @@ test('context IPC keeps plugin:grimlite-parity channel names and refuses duplica
   const platform = require('../../res/platform');
   const recorded = [];
   const context = platform.createAppContext({
+    clientId: 'grimlite-parity',
     appVersion: '1.0.0',
     appDataDirectory: tmp('aquagrim-context-ipc-'),
     bridgeCallbacks: require('../../src/client/bridge-callbacks.js'),

@@ -15,15 +15,15 @@ const PLATFORM_RESERVED_KEYBIND_IDS = {
 /**
  * @param {{
  *   platformActions: Object.<string, Function>,
- *   pluginBindings: Array<{id: string, action: Function, global?: boolean}>,
+ *   clientBindings: Array<{id: string, action: Function, global?: boolean}>,
  * }} sources
- * @returns {{ run: function(string, any): any, listPluginIds: function(): string[] }}
+ * @returns {{ run: function(string, any): any, listClientIds: function(): string[] }}
  */
 function createDispatcher(sources) {
     sources = sources || {};
     const platformActions = sources.platformActions || {};
     const clientMap = {};
-    (sources.pluginBindings || sources.clientBindings || []).forEach(function (binding) {
+    (sources.clientBindings || []).forEach(function (binding) {
         if (!binding || !binding.id || typeof binding.action !== 'function') return;
         if (PLATFORM_RESERVED_KEYBIND_IDS[binding.id]) return;
         clientMap[binding.id] = binding;
@@ -38,18 +38,18 @@ function createDispatcher(sources) {
         return undefined;
     }
 
-    function listPluginIds() {
+    function listClientIds() {
         return Object.keys(clientMap);
     }
 
-    function getPluginBinding(id) {
+    function getClientBinding(id) {
         return clientMap[id] || null;
     }
 
     return {
         run: run,
-        listPluginIds: listPluginIds,
-        getPluginBinding: getPluginBinding,
+        listClientIds: listClientIds,
+        getClientBinding: getClientBinding,
         PLATFORM_RESERVED: PLATFORM_RESERVED_KEYBIND_IDS
     };
 }

@@ -16,13 +16,14 @@ let resolvePacketLayerApi = null;
 let gameOriginProxy = null;
 let gameOriginBaseUrl = '';
 let ignoredSettingKeys = [];
-let settingsProviderApi = null;
+let customUrlProvider = null;
 
 function clear() {
     appState = null;
     gameOriginProxy = null;
     gameOriginBaseUrl = '';
     ignoredSettingKeys = [];
+    customUrlProvider = null;
 }
 
 function setIgnoredSettingKeys(keys) {
@@ -50,8 +51,7 @@ function setDependencies(deps) {
     if (deps.BrowserWindow) BrowserWindowApi = deps.BrowserWindow;
     if (deps.createOriginProxy) createOriginProxyApi = deps.createOriginProxy;
     if (deps.packetTap) packetTapApi = deps.packetTap;
-    if (typeof deps.settings === 'function') settingsProviderApi = deps.settings;
-    if (typeof deps.getPlatformSettings === 'function') settingsProviderApi = deps.getPlatformSettings;
+    if (typeof deps.getCustomUrl === 'function') customUrlProvider = deps.getCustomUrl;
     // The packet layer is composed after the client registers, so the write path only exists
     // once the app is on its way to the first window. Resolvers keep that live.
     if (deps.packetSender) resolvePacketSenderApi = deps.packetSender;
@@ -160,17 +160,10 @@ function getCustomOverrides() {
         try { constant = require('../const.js'); } catch (e) { constant = {}; }
     }
     let customUrl = '';
-    try {
-        const keyb = require('../keybindings.js');
-        if (keyb.keybinds && keyb.keybinds.customUrl) customUrl = keyb.keybinds.customUrl;
-    } catch (e) { /* keybinds may not be ready */ }
-    if (!customUrl && typeof settingsProviderApi === 'function') {
-        try {
-            const settings = settingsProviderApi() || {};
-            if (settings.customUrl) customUrl = settings.customUrl;
-        } catch (e) { /* settings may not be ready */ }
+    if (typeof customUrlProvider === 'function') {
+        try { customUrl = customUrlProvider() || ''; }
+        catch (e) { customUrl = ''; }
     }
-    if (!customUrl && constant.customUrl) customUrl = constant.customUrl;
     return {
         customSwfUrl: constant.customSwfUrl || '',
         customSwfBasename: constant.activeCustomSwfPath

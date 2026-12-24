@@ -180,8 +180,8 @@ test('runtime getPrimaryUrl prefers custom SWF, then customUrl, then primary get
   assert.strictEqual(runtime.isGameUrl('file:///data/custom-game.swf'), true);
   runtime.setDependencies({
     constant: { customSwfUrl: '', activeCustomSwfPath: '' },
-    settings: function () {
-      return { customUrl: 'https://custom.example/loader.swf' };
+    getCustomUrl: function () {
+      return 'https://custom.example/loader.swf';
     }
   });
   assert.strictEqual(runtime.getPrimaryUrl(), 'https://custom.example/loader.swf');
@@ -195,12 +195,41 @@ test('runtime getPrimaryUrl prefers custom SWF, then customUrl, then primary get
   runtime.setDependencies({ constant: { customSwfUrl: '', activeCustomSwfPath: '' } });
   assert.strictEqual(runtime.getPrimaryUrl(), 'https://custom.example/loader.swf', 'customUrl beats the primary game');
   runtime.setDependencies({
-    settings: function () {
-      return {};
+    getCustomUrl: function () {
+      return '';
     },
     constant: { customSwfUrl: '', activeCustomSwfPath: '' }
   });
   assert.strictEqual(runtime.getPrimaryUrl(), 'https://client.example/game.swf');
+});
+
+test('runtime clear resets the customUrl provider', () => {
+  runtime.clear();
+  runtime.setDependencies({
+    getCustomUrl: function () {
+      return 'https://stale.example/x.swf';
+    }
+  });
+  const primary = {
+    id: 'p',
+    getUrl: function () {
+      return 'https://client.example/game.swf';
+    },
+    isGameUrl: function () {
+      return true;
+    }
+  };
+  runtime.setState(fakeState({ primaryGame: primary }));
+  assert.strictEqual(runtime.getPrimaryUrl(), 'https://stale.example/x.swf');
+  runtime.clear();
+  runtime.setState(fakeState({ primaryGame: primary }));
+  assert.strictEqual(runtime.getPrimaryUrl(), 'https://client.example/game.swf');
+});
+
+test('main wires the live customUrl provider for runtime', () => {
+  const mainSrc = fs.readFileSync(path.join(__dirname, '../../main.js'), 'utf8');
+  assert.ok(/getCustomUrl:\s*function/.test(mainSrc));
+  assert.ok(/keyb\.keybinds && keyb\.keybinds\.customUrl/.test(mainSrc));
 });
 
 test('runtime openUrl in-place uses focused window loadURL', () => {

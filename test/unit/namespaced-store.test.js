@@ -3,7 +3,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {
-  createNamespacedStore,
   createClientStore,
   resolveStoreFileName,
   resolveStorePath
@@ -49,17 +48,7 @@ test('namespaced store read/write/readOrCreate bind to the resolved legacy path'
     assert.deepStrictEqual(options.read(), { version: 2, items: ['daily'] });
     assert.ok(fs.existsSync(path.join(directory, 'aquagrim.grimlite-parity.options.json')));
 
-    // The legacy pluginId option name still maps to the same client id.
-    const legacyShape = createNamespacedStore({
-      appDataDirectory: directory,
-      pluginId: 'grimlite-parity'
-    });
-    assert.strictEqual(
-      legacyShape.resolveStorePath('hotkeys'),
-      path.join(directory, 'aquagrim.grimlite-parity.hotkeys.json')
-    );
-
-    const other = createNamespacedStore({
+    const other = createClientStore({
       appDataDirectory: directory,
       clientId: 'other-client'
     });

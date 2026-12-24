@@ -5,14 +5,14 @@
 
 const path = require('path');
 const { createBridgeChannel } = require('./bridge-channel.js');
-const { createNamespacedStore } = require('./storage/namespaced-store.js');
+const { createClientStore } = require('./storage/namespaced-store.js');
 const { PLATFORM_RESERVED_KEYBIND_IDS } = require('./keybind-dispatcher.js');
 
 function createAppContext(options) {
     if (!options || typeof options !== 'object') {
         throw new Error('createAppContext requires an options object');
     }
-    const clientId = options.clientId || options.pluginId || 'grimlite-parity';
+    const clientId = options.clientId;
     if (typeof clientId !== 'string' || !clientId) {
         throw new Error('createAppContext requires clientId');
     }
@@ -67,7 +67,7 @@ function createAppContext(options) {
     let storeResolver = null;
     if (typeof deps.createStore !== 'function' && options.appDataDirectory) {
         try {
-            storeResolver = createNamespacedStore({
+            storeResolver = createClientStore({
                 appDataDirectory: options.appDataDirectory,
                 clientId: clientId
             });
@@ -531,8 +531,7 @@ function createAppContext(options) {
 
         log: log,
 
-        getState: function () { return state; },
-        _getState: function () { return state; }
+        getState: function () { return state; }
     };
 
     return context;

@@ -7,6 +7,7 @@ const path = require('path');
 
 const platform = require('../../res/platform');
 const { bootClient } = require('../helpers/client-context.js');
+const { REMOVED_PLATFORM_EXPORTS } = require('../helpers/removed-plugin-machinery.js');
 
 const repoRoot = path.join(__dirname, '../..');
 
@@ -56,7 +57,9 @@ test('booting the client leaves existing companion data files and the plugins fo
 
 test('the removed manifest schema and web capability contract are gone', () => {
   assert.strictEqual(platform.manifestSchema, undefined);
-  assert.strictEqual(fs.existsSync(path.join(repoRoot, 'res/platform/manifest-schema.js')), false);
+  REMOVED_PLATFORM_EXPORTS.forEach(function (name) {
+    assert.strictEqual(platform[name], undefined, 'platform.' + name + ' must be removed');
+  });
   const settingsMerge = require('../../res/platform/settings-merge.js');
   assert.strictEqual(settingsMerge.PLATFORM_OPTION_KEYS.localOrigin, undefined);
   ['en-US', 'pt-BR'].forEach(function (code) {
@@ -81,7 +84,6 @@ test('orphaned browser-preload and screenshot helpers are gone', () => {
 });
 
 test('orphaned channel inventory, Flash bootstrap and trust API are gone', () => {
-  assert.strictEqual(fs.existsSync(path.join(repoRoot, 'res/platform/legacy-channels.js')), false);
   assert.strictEqual(platform.legacyChannels, undefined);
   assert.strictEqual(typeof platform.runtime.applyFlashTrust, 'undefined');
   assert.strictEqual(typeof platform.runtime.getTrustedFlashUrls, 'undefined');

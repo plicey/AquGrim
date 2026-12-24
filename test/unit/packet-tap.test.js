@@ -14,6 +14,7 @@ const NUL = String.fromCharCode(0);
 
 function makeContext(deps) {
   return platform.createAppContext({
+    clientId: 'grimlite-parity',
     appVersion: '2.0.0',
     appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
     bridgeCallbacks: [],
