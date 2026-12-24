@@ -1,6 +1,6 @@
 // The packet send path (spec #19 / ticket #27): writing a frame back through the relay is a
-// permission of its own, because the risk is different from reading. The spammer and the tamperer
-// are the tools that hold it; the logger never does.
+// surface of its own, independent from reading the tap. The spammer and the tamperer write; the
+// logger never does.
 //
 // A tool that only sends cannot be told a connection id, because reading frames is what carries
 // ids (the tap). So the layer writes on the live connection itself, and the frame it writes is
@@ -17,24 +17,11 @@ const socketRelay = require('../../res/socketRelay.js');
 
 const NUL = String.fromCharCode(0);
 
-function manifest(permissions) {
-  return {
-    id: 'send-probe',
-    name: 'Send probe',
-    version: '1.0.0',
-    apiVersion: 2,
-    main: 'main.js',
-    minAppVersion: '2.0.0',
-    permissions: permissions || []
-  };
-}
-
-function makeHost(permissions, deps) {
-  return platform.createPluginHost({
-    manifest: manifest(permissions),
-    pluginRoot: path.join(__dirname, '../..'),
+function makeContext(deps) {
+  return platform.createAppContext({
     appVersion: '2.0.0',
     appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
+    bridgeCallbacks: [],
     log: function () {},
     deps: deps || {}
   });
@@ -46,7 +33,7 @@ function delay(ms) {
   });
 }
 
-test('reading and writing game traffic are separate permissions, each naming its own method', () => {
+test('packets.on and packets.send are independent surfaces', () => {
   const sent = [];
   const tap = platform.createPacketTap();
   const wire = {
@@ -61,16 +48,22 @@ test('reading and writing game traffic are separate permissions, each naming its
     }
   };
 
-  // Send without tap: the write works, and the read is refused by name.
-  const sender = makeHost(['packet-send'], wire);
+  // Send without a tap: the write works, and reading refuses because no tap is wired.
+  const sender = makeContext({
+    getPacketSender: wire.getPacketSender
+  });
   assert.strictEqual(sender.packets.send({ direction: 'toServer', text: '%xt%zm%gar%1%2%w' }), true);
   assert.deepStrictEqual(sent, ['toServer %xt%zm%gar%1%2%w']);
   assert.throws(function () {
     sender.packets.on('frame', function () {});
-  }, /called packets\.on without permission "packet-tap"/);
+  }, /packet tap is not available/);
 
   // Tap without send: the logger's own surface, and nothing that writes.
-  const reader = makeHost(['packet-tap'], wire);
+  const reader = makeContext({
+    getPacketTap: function () {
+      return tap;
+    }
+  });
   const seen = [];
   reader.packets.on('frame', function (frame) {
     seen.push(frame.direction);
@@ -79,22 +72,22 @@ test('reading and writing game traffic are separate permissions, each naming its
   assert.deepStrictEqual(seen, ['toClient']);
   assert.throws(function () {
     reader.packets.send({ direction: 'toServer', text: 'x' });
-  }, /called packets\.send without permission "packet-send"/);
+  }, /not steering game traffic/);
   assert.deepStrictEqual(sent, ['toServer %xt%zm%gar%1%2%w'], 'a refused send writes nothing');
 
-  // A plugin holding neither gets both refusals, one per method.
-  const none = makeHost([], wire);
+  // A context with neither gets both refusals, one per method.
+  const none = makeContext({});
   assert.throws(function () {
     none.packets.on('frame', function () {});
-  }, /packet-tap/);
+  }, /packet tap/);
   assert.throws(function () {
     none.packets.send({ direction: 'toClient', text: 'x' });
-  }, /packet-send/);
+  }, /not steering game traffic/);
 });
 
 test('packets.send refuses a frame it cannot write, before anything reaches the wire', () => {
   const sent = [];
-  const host = makeHost(['packet-send'], {
+  const host = makeContext({
     getPacketSender: function () {
       return function (direction, text) {
         sent.push(direction + ' ' + text);
@@ -130,13 +123,13 @@ test('packets.send refuses a frame it cannot write, before anything reaches the 
 
   // A session that is not steering has no packet layer at all, and says so instead of
   // silently swallowing the frame.
-  const unsteered = makeHost(['packet-send'], {});
+  const unsteered = makeContext({});
   assert.throws(function () {
     unsteered.packets.send({ direction: 'toServer', text: '%xt%zm%x%' });
   }, /not steering game traffic/i);
 
   // A layer that is up but has nobody connected answers false: the frame was not written.
-  const idle = makeHost(['packet-send'], {
+  const idle = makeContext({
     getPacketSender: function () {
       return function () {
         return false;
@@ -223,7 +216,7 @@ test('an injected frame goes out NUL-framed on the side it was sent and lands on
   let started = null;
   let client = null;
 
-  const host = makeHost(['packet-tap', 'packet-send'], {
+  const host = makeContext({
     getPacketTap: function () {
       return tap;
     },
@@ -272,8 +265,8 @@ test('an injected frame goes out NUL-framed on the side it was sent and lands on
     client.write('%xt%zm%hello%' + NUL);
     await delay(150);
 
-    // A plugin holding packet-send alone never learns a connection id: the layer writes on the
-    // live connection itself.
+    // A caller with only the send surface never learns a connection id: the layer writes on
+    // the live connection itself.
     assert.strictEqual(host.packets.send({ direction: 'toServer', text: '%xt%zm%injected%' }), true);
     await delay(150);
     assert.ok(
@@ -397,27 +390,26 @@ test('the relay writes on the newest connection and refuses a side that is not o
 });
 
 // A human cannot check the boot wiring without a display, so the merge points are asserted here
-// the way the tap's are: the app hands the plugin host the running layer's send, and the layer
+// the way the tap's are: the app hands the context the running layer's send, and the layer
 // exposes it as one call.
-test("the boot path gives the plugin host the running layer's send path", () => {
+test("the boot path gives the context the running layer's send path", () => {
   const main = fs.readFileSync(path.join(__dirname, '../../main.js'), 'utf8');
   const wiring = main.match(/setDependencies\(\{([\s\S]*?)\}\);/);
-  assert.ok(wiring, "the boot path wires the plugin runtime's dependencies in one place");
+  assert.ok(wiring, 'the boot path wires the internal runtime dependencies in one place');
   assert.ok(/packetSender/.test(wiring[1]), 'the boot path hands over a packet sender');
-  // The layer is created after plugins activate (applySessionRules runs on the way to the first
-  // window), so the sender must read the live layer at call time rather than close over it.
+  // The layer is created after the client registers (applySessionRules runs on the way to the
+  // first window), so the sender reads the live layer at call time rather than closing over it.
   assert.ok(
     /packetLayerState\s*\?[\s\S]{0,80}packetLayerState\.send/.test(wiring[1]),
     'the sender reads the running layer when it is called'
   );
 
-  const runtime = fs.readFileSync(path.join(__dirname, '../../res/platform/plugin-runtime.js'), 'utf8');
+  const runtime = fs.readFileSync(path.join(__dirname, '../../res/platform/runtime.js'), 'utf8');
   assert.ok(/if \(deps\.packetSender\)/.test(runtime), 'the runtime stores the sender the boot path handed over');
-  assert.ok(/getPacketSender:\s*function/.test(runtime), 'and exposes it to the Host deps');
+  assert.ok(/getPacketSender:\s*function/.test(runtime), 'and exposes it to the context deps');
 
-  const host = fs.readFileSync(path.join(__dirname, '../../res/platform/plugin-host.js'), 'utf8');
-  assert.ok(
-    /requirePermission\('packets\.send', 'packet-send'\)/.test(host),
-    'packets.send is gated through requirePermission like every other guarded method'
-  );
+  const context = fs.readFileSync(path.join(__dirname, '../../res/platform/app-context.js'), 'utf8');
+  assert.ok(/packets\.send/.test(context), 'the context exposes packets.send');
+  assert.ok(/getPacketSender/.test(context), 'and reads its sender from the injected deps');
+  assert.strictEqual(context.indexOf('requirePermission'), -1, 'no permission gate remains');
 });

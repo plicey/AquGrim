@@ -50,30 +50,32 @@ function listCandidateAppRoots() {
   return roots.filter((root, i, all) => all.indexOf(root) === i);
 }
 
-test('source tree includes relocated AquGrim client files and the plugin shim', () => {
+test('source tree includes the internal app runtime and AquGrim client files, without plugins/', () => {
   assertFilesUnder(repoRoot, 'source tree');
+  assert.strictEqual(fs.existsSync(path.join(repoRoot, 'plugins')), false);
 });
 
-test('pack output includes relocated AquGrim client files and the plugin shim when dist exists', () => {
+test('pack output includes the internal app runtime and client files when dist exists', () => {
   const requirePack = process.env.AQUASTAR_ASSERT_PACK === '1';
   const appRoots = listCandidateAppRoots();
-  const packedRoots = appRoots.filter((root) =>
-    fs.existsSync(path.join(root, 'plugins/grimlite-parity/plugin.json'))
-  );
+  const packedRoots = appRoots.filter((root) => fs.existsSync(path.join(root, 'src/app/index.js')));
 
   if (packedRoots.length === 0) {
     if (requirePack) {
-      assert.fail(
-        'AQUASTAR_ASSERT_PACK=1 but plugins/grimlite-parity/plugin.json not found under dist/**/resources/app'
-      );
+      assert.fail('AQUASTAR_ASSERT_PACK=1 but src/app/index.js not found under dist/**/resources/app');
     }
     console.log(
-      '  (skip pack assert: no packed client files under dist/; pack is expensive — CI asserts after npm run pack)'
+      '  (skip pack assert: no packed runtime files under dist/; pack is expensive — CI asserts after npm run pack)'
     );
     return;
   }
 
   packedRoots.forEach((root) => {
     assertFilesUnder(root, 'pack ' + path.relative(distRoot, root));
+    assert.strictEqual(
+      fs.existsSync(path.join(root, 'plugins')),
+      false,
+      'pack output must not contain a plugins directory'
+    );
   });
 });

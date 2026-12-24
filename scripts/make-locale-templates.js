@@ -56,8 +56,8 @@ function renderTemplate(catalog, sourceLabel) {
   return parts.join('\n');
 }
 
-// res/locale.js merges plugin strings into the cached catalog module at runtime, so a process
-// that has booted the app sees more keys than the file declares. Always read the file afresh.
+// res/locale.js merges the client catalog into the cached catalog module at runtime, so a
+// process that has booted the app sees more keys than the file declares. Always read afresh.
 function loadCatalog(file) {
   const resolved = require.resolve(file);
   delete require.cache[resolved];

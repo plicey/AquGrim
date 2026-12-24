@@ -11,6 +11,7 @@ const platform = require('../../res/platform');
 const packetLayer = require('../../res/platform/packet-layer.js');
 const bodyService = require('../../res/platform/body-service.js');
 const { createOriginProxy } = require('../../res/platform/origin-proxy.js');
+const { bootClient } = require('../helpers/client-context.js');
 
 const DECLARATION = {
   id: 'steer-login',
@@ -32,26 +33,11 @@ const LOGIN_BODY = JSON.stringify({
   ]
 });
 
-function manifest(extra) {
-  return Object.assign(
-    {
-      id: 'steering-probe',
-      name: 'Steering probe',
-      version: '1.0.0',
-      apiVersion: 2,
-      main: 'main.js',
-      minAppVersion: '2.0.0'
-    },
-    extra || {}
-  );
-}
-
-function makeHost(extra, deps) {
-  return platform.createPluginHost({
-    manifest: manifest(extra),
-    pluginRoot: path.join(__dirname, '../..'),
+function makeContext(deps) {
+  return platform.createAppContext({
     appVersion: '2.0.0',
     appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
+    bridgeCallbacks: [],
     log: function () {},
     deps: deps || {}
   });
@@ -108,24 +94,19 @@ function fetchThrough(service, target, method) {
   });
 }
 
-test('the Host records a steering declaration only for a plugin holding packet-tap', () => {
-  const denied = makeHost({ permissions: [] });
-  assert.throws(function () {
-    denied.registerPacketSteering(DECLARATION);
-  }, /without permission "packet-tap"/);
-
-  const allowed = makeHost({ permissions: ['packet-tap'] });
-  const recorded = allowed.registerPacketSteering(DECLARATION);
+test('the context validates and records steering declarations with unique ids', () => {
+  const context = makeContext({});
+  const recorded = context.registerPacketSteering(DECLARATION);
   assert.strictEqual(recorded, undefined);
-  assert.deepStrictEqual(allowed._getState().packetSteering, [DECLARATION]);
+  assert.deepStrictEqual(context.getState().packetSteering, [DECLARATION]);
 
   // A second declaration with the same id is refused, like every other registration point.
   assert.throws(function () {
-    allowed.registerPacketSteering(DECLARATION);
+    context.registerPacketSteering(DECLARATION);
   }, /Duplicate/);
 
   assert.throws(function () {
-    allowed.registerPacketSteering({ id: 'incomplete' });
+    context.registerPacketSteering({ id: 'incomplete' });
   }, /urls|required/i);
 });
 
@@ -229,7 +210,7 @@ test('no relay comes up when the steering flag is off, and the reason is reporte
 });
 
 test('local login POST stays on its origin and uses the packet rule on the upstream response', async () => {
-  const runtime = require('../../res/platform/plugin-runtime.js');
+  const runtime = require('../../res/platform/runtime.js');
   const seen = [];
   const upstream = http.createServer(function (req, res) {
     const chunks = [];
@@ -359,7 +340,7 @@ test('local login POST stays on its origin and uses the packet rule on the upstr
   }
 });
 
-test('the parity plugin automatically steers traffic and names no platform fact', () => {
+test('the client automatically steers traffic and names no platform fact', () => {
   const declarations = require('../../src/client/packets.js').steeringDeclarations();
   assert.ok(Array.isArray(declarations) && declarations.length >= 1);
   const declaration = declarations[0];
@@ -374,7 +355,7 @@ test('the parity plugin automatically steers traffic and names no platform fact'
   assert.ok(declaration.allowedHosts.length >= 1, 'the relay forwards only to declared hosts');
   assert.ok(declaration.policyDomain.indexOf('*') === -1, 'a wildcard policy is never declared');
 
-  // Isolation: the declaration names the game, and it lives in the game's own plugin.
+  // Isolation: the declaration names the game, and it lives in the client.
   const platformSource = fs.readFileSync(path.join(__dirname, '../../res/platform/packet-layer.js'), 'utf8');
   ['aq.com', 'artix', 'aqw'].forEach(function (name) {
     assert.strictEqual(platformSource.toLowerCase().indexOf(name), -1, 'the platform must not name ' + name);
@@ -400,15 +381,15 @@ test('the boot path merges steering into its single session-rule registration', 
     'boot never registers a webRequest listener itself'
   );
   assert.ok(
-    /platform\.createPlatformSessionRules\(\)[\s\S]{0,120}concat\(pluginRules\)[\s\S]{0,120}concat\(packetRules\)/.test(
+    /platform\.createPlatformSessionRules\(\)[\s\S]{0,120}concat\(clientRules\)[\s\S]{0,120}concat\(packetRules\)/.test(
       main
     ),
-    'platform + plugin + steering rules share the one listener'
+    'platform + client + steering rules share the one listener'
   );
-  assert.ok(/\.packetSteering \|\| \[\]/.test(main), 'the boot path reads the plugin declarations');
+  assert.ok(/\.packetSteering \|\| \[\]/.test(main), 'the boot path reads the client declarations');
   assert.ok(/await applySessionRules\(\)/.test(main), 'steering may bind a listener, so the window waits for it');
   assert.ok(/packetLayerState\s*=\s*null/.test(main), 'a refused layer is dropped, not half-used');
-  assert.ok(/[AquGrim:packets]/.test(main), 'a refusal says so on the console');
+  assert.ok(/\[AquGrim:packets\]/.test(main), 'a refusal says so on the console');
 
   // The opt-in flag reaches the layer from settings, like every other platform flag.
   assert.ok(
@@ -465,25 +446,13 @@ test('steering is all-or-nothing: one row outside the allowlist leaves the whole
   }
 });
 
-// The plugin's own activation is what a human would otherwise have to eyeball on a display: the
-// declaration reaches the platform from a real activate() with the manifest's real permissions.
-test('activating the parity plugin hands the platform exactly one steering declaration', async () => {
+// The client's own activation is what a human would otherwise have to eyeball on a display: the
+// declaration reaches the platform from the integrated client registration.
+test('booting the client hands the platform exactly one steering declaration', async () => {
   const repoRoot = path.join(__dirname, '../..');
   const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
-  const discovered = platform.discoverPlugins({
-    bundledDir: path.join(repoRoot, 'plugins'),
-    appVersion: appVersion
-  });
-  const plugin = discovered.plugins.filter(function (p) {
-    return p.manifest.id === 'grimlite-parity';
-  })[0];
-  assert.ok(plugin, 'the parity plugin must be discovered: ' + discovered.errors.join('; '));
-
-  const activated = await platform.activatePlugin(plugin, {
+  const activated = await bootClient({
     appVersion: appVersion,
-    appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
-    clearRequireCache: true,
-    log: function () {},
     deps: {
       openFeatureWindow: function () {
         return {};
@@ -493,8 +462,8 @@ test('activating the parity plugin hands the platform exactly one steering decla
       }
     }
   });
-  const recorded = activated.host._getState().packetSteering;
-  assert.strictEqual(recorded.length, 1, 'exactly one declaration, from a plugin holding packet-tap');
+  const recorded = activated.state.packetSteering;
+  assert.strictEqual(recorded.length, 1, 'exactly one declaration from the client');
   assert.strictEqual(recorded[0].settingKey, undefined);
   assert.ok(recorded[0].urls.length >= 1);
   assert.deepStrictEqual(recorded[0].urls, [
@@ -556,7 +525,7 @@ test('a refused relay leaves no loopback listener behind', async () => {
 });
 
 test('login steering survives redirects to a URL outside the login pattern', async () => {
-  const runtime = require('../../res/platform/plugin-runtime.js');
+  const runtime = require('../../res/platform/runtime.js');
   const upstream = http.createServer((req, res) => {
     req.resume();
     if (req.url === '/login' || req.url === '/redirected') {

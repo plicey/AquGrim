@@ -8,7 +8,7 @@
 // CallGameFunction("world.myAvatar.loadMovieAtES", slot, SWFFile, Link).
 //
 // The bridge is injected, so every feature that reads the game can be tested without Flash. Its
-// two members are the platform's Host API (res/platform/plugin-host.js: host.bridge.attach/call).
+// two members are the internal app context's bridge API (context.bridge.attach/call).
 
 /**
  * @param {object} deps

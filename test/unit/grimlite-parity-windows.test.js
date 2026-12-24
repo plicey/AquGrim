@@ -1,11 +1,11 @@
 // The parity plugin's small surfacing windows (ticket #25): Notepad, Eye Dropper and About.
 // The reference is Grimlite-Li (Grimoire/UI/Notepad.cs, EyeDropper.cs, AboutForm.cs); the
 // expected values below are computed from that C# source, not from the code under test.
+const { bootClient } = require('../helpers/client-context.js');
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
-const platform = require('../../res/platform');
 const notepadDumps = require('../../src/client/features/notepad/dumps.js');
 const notepadSource = require('../../src/client/features/notepad/game-source.js');
 const eyedropper = require('../../src/client/features/eyedropper/colour.js');
@@ -13,7 +13,6 @@ const about = require('../../src/client/features/about/credits.js');
 const reload = require('../../src/client/features/about/reload.js');
 const { createAbout } = require('../../src/client/features/about/about.js');
 
-const pluginRoot = path.join(__dirname, '../../plugins/grimlite-parity');
 const clientRoot = path.join(__dirname, '../../src/client');
 const appVersion = JSON.parse(fs.readFileSync(path.join(__dirname, '../../package.json'), 'utf8')).version;
 // Root.cs puts Eye Dropper above Notepad in the Tools menu and About in a menu of its own;
@@ -21,18 +20,7 @@ const appVersion = JSON.parse(fs.readFileSync(path.join(__dirname, '../../packag
 const WINDOW_IDS = ['grimlite-parity-eyedropper', 'grimlite-parity-notepad', 'grimlite-parity-about'];
 
 function activateParity(deps) {
-  const plugin = {
-    source: 'bundled',
-    root: pluginRoot,
-    manifest: JSON.parse(fs.readFileSync(path.join(pluginRoot, 'plugin.json'), 'utf8'))
-  };
-  return platform.activatePlugin(plugin, {
-    appVersion: appVersion,
-    appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
-    clearRequireCache: true,
-    log: function () {},
-    deps: deps || {}
-  });
+  return bootClient({ appVersion: appVersion, deps: deps || {} });
 }
 
 // Ticket #25: three small surfacing windows, in the app's own conventions - sandboxed, no
@@ -41,7 +29,7 @@ function activateParity(deps) {
 // check for that).
 test('the parity plugin registers the notepad, eye dropper and about windows', async () => {
   const activated = await activateParity();
-  const windows = activated.host._getState().featureWindows;
+  const windows = activated.state.featureWindows;
 
   WINDOW_IDS.forEach(function (id) {
     const found = windows.filter(function (w) {
@@ -53,7 +41,7 @@ test('the parity plugin registers the notepad, eye dropper and about windows', a
     assert.strictEqual(config.webPreferences.plugins, false, id + ' must not load Flash');
     assert.strictEqual(config.webPreferences.contextIsolation, true, id + ' must isolate contexts');
     assert.strictEqual(config.webPreferences.nodeIntegration, false, id + ' must not expose Node');
-    assert.strictEqual(config.useContentSize, true, id + ' sizes its content, like the platform\'s');
+    assert.strictEqual(config.useContentSize, true, id + " sizes its content, like the platform's");
     assert.ok(/^file:\/\//.test(found[0].url), id + ' must be a local page');
     // The page is the plugin's own file, and it exists on disk.
     const pagePath = require('url').fileURLToPath(found[0].url);
@@ -79,7 +67,7 @@ test('the grimlite menu opens each of the three windows', async () => {
       return {};
     }
   });
-  const state = activated.host._getState();
+  const state = activated.state;
   const items = [];
   state.menus.forEach(function (contributor) {
     contributor({ labels: {}, keybinds: {} }).forEach(function (top) {
@@ -98,24 +86,24 @@ test('the grimlite menu opens each of the three windows', async () => {
   });
 
   ['Eye Dropper', 'Notepad', 'About'].forEach(function (label) {
-    items.filter(function (item) { return item.label === label; }).forEach(function (item) {
-      item.click();
-    });
+    items
+      .filter(function (item) {
+        return item.label === label;
+      })
+      .forEach(function (item) {
+        item.click();
+      });
   });
   assert.deepStrictEqual(opened, WINDOW_IDS);
 });
 
-// A window that declared webSecurity:false or plugins:true would need unsafe-renderer. These
-// three use neither (the bot-file window's store permission is #24's, not theirs): if
-// activating needed a permission the manifest does not declare, the Host would have thrown
-// above.
-test('the three windows need no permission the manifest does not already declare', async () => {
-  const manifest = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'plugin.json'), 'utf8'));
-  assert.ok(manifest.permissions.indexOf('unsafe-renderer') === -1, 'these windows need no unsafe renderer');
+test('the three windows are registered through the internal context', async () => {
   const activated = await activateParity();
   WINDOW_IDS.forEach(function (id) {
     assert.strictEqual(
-      activated.host._getState().featureWindows.filter(function (w) { return w.id === id; }).length,
+      activated.state.featureWindows.filter(function (w) {
+        return w.id === id;
+      }).length,
       1
     );
   });
@@ -134,21 +122,34 @@ test('the notepad game source reports nothing until a game source is attached', 
 test('the notepad game source hands the dumps what the attached provider reports', () => {
   const source = notepadSource.createGameSource();
   source.attach({
-    equippedClass: function () { return 'Void Highlord'; },
-    skillActions: function () { return [{ skillID: 1 }]; },
-    mapItems: function () { return { 7: 'Balmblossom (battleon)', 23725: 'Balmblossom (tercess)' }; }
+    equippedClass: function () {
+      return 'Void Highlord';
+    },
+    skillActions: function () {
+      return [{ skillID: 1 }];
+    },
+    mapItems: function () {
+      return { 7: 'Balmblossom (battleon)', 23725: 'Balmblossom (tercess)' };
+    }
   });
   assert.strictEqual(source.equippedClass(), 'Void Highlord');
   assert.deepStrictEqual(source.skillActions(), [{ skillID: 1 }]);
   // Ids are handed over lowest first, the order Root.SaveRecentMapItemMerged writes the file in.
-  assert.deepStrictEqual(source.mapItems(), [[7, 'Balmblossom (battleon)'], [23725, 'Balmblossom (tercess)']]);
-  source.attach({ equippedClass: function () { throw new Error('no game'); } });
+  assert.deepStrictEqual(source.mapItems(), [
+    [7, 'Balmblossom (battleon)'],
+    [23725, 'Balmblossom (tercess)']
+  ]);
+  source.attach({
+    equippedClass: function () {
+      throw new Error('no game');
+    }
+  });
   assert.strictEqual(source.equippedClass(), '', 'a provider that throws is not a dump crash');
 });
 
 // A page calling a bridge method its preload does not expose does nothing at all, silently.
 // Both sides are plain text here, so the agreement can be checked without a renderer.
-test('every bridge call a page makes is exposed by that page\'s preload', () => {
+test("every bridge call a page makes is exposed by that page's preload", () => {
   const pages = [
     ['notepad', 'aquastarNotepad', 'notepad.html', 'preload_notepad.js'],
     ['eyedropper', 'aquastarEyedropper', 'eyedropper.html', 'preload_eyedropper.js'],
@@ -163,11 +164,9 @@ test('every bridge call a page makes is exposed by that page\'s preload', () => 
     // so calls are found through whatever identifier that page assigned it to.
     const bound = html.match(new RegExp('([A-Za-z0-9_]+)\\s*=\\s*window\\.' + page[1]));
     assert.ok(bound, page[0] + ' page never binds window.' + page[1]);
-    const called = (html.match(new RegExp('\\b' + bound[1] + '\\.([A-Za-z0-9_]+)\\(', 'g')) || []).map(
-      function (hit) {
-        return hit.slice(bound[1].length + 1, -1);
-      }
-    );
+    const called = (html.match(new RegExp('\\b' + bound[1] + '\\.([A-Za-z0-9_]+)\\(', 'g')) || []).map(function (hit) {
+      return hit.slice(bound[1].length + 1, -1);
+    });
     assert.ok(called.length > 0, page[0] + ' page never uses its bridge');
 
     const exposed = (preload.match(/^\s*([A-Za-z0-9_]+): function/gm) || []).map(function (line) {
@@ -183,7 +182,7 @@ test('every bridge call a page makes is exposed by that page\'s preload', () => 
     // Every window's page loads the shared focus stylesheet, like the platform's own windows.
     assert.ok(html.indexOf('res/features/common/focus.css') !== -1, page[0] + ' needs the shared focus style');
     // Sandboxed preloads may only require electron.
-    const requires = (preload.match(/require\((['"])[^'"]+\1\)/g) || []);
+    const requires = preload.match(/require\((['"])[^'"]+\1\)/g) || [];
     requires.forEach(function (call) {
       assert.ok(call.indexOf('electron') !== -1, page[3] + ' must require electron only, got ' + call);
     });
@@ -194,7 +193,9 @@ test('every bridge call a page makes is exposed by that page\'s preload', () => 
     blocks.forEach(function (block, index) {
       const source = block.replace(/^<script[^>]*>/, '').replace(/<\/script>$/, '');
       assert.doesNotThrow(
-        function () { new (require('vm').Script)(source); },
+        function () {
+          new (require('vm').Script)(source);
+        },
         page[2] + ' inline script ' + index + ' does not parse'
       );
     });
@@ -238,7 +239,10 @@ test('the notepad skill dump prints an object value as JSON and skips any name c
 // with a missing value printed as null (Root.SaveRecentMapItemMerged writes that same shape).
 test('the notepad map-item dump lists the ids it is given', () => {
   assert.strictEqual(
-    notepadDumps.mapItemDump([[23725, 'Balmblossom (battleon)'], [7, null]]),
+    notepadDumps.mapItemDump([
+      [23725, 'Balmblossom (battleon)'],
+      [7, null]
+    ]),
     'Player map items :\n[23725] = Balmblossom (battleon)\n[7] = null'
   );
 });
@@ -251,19 +255,10 @@ test('the notepad map-item dump is just the header when nothing is known yet', (
 // EyeDropper.cs prints one line per capture, built from Color.ToArgb() ("X2" on the packed
 // ARGB int, so always eight digits), the three decimal channels and the RRGGBB half of it.
 test('the eye dropper prints ARGB hex, decimal channels and RRGGBB, as the reference does', () => {
-  assert.strictEqual(
-    eyedropper.formatColour({ r: 0, g: 0, b: 0, a: 255 }),
-    '#FF000000 / 0, 0, 0 / #000000'
-  );
-  assert.strictEqual(
-    eyedropper.formatColour({ r: 255, g: 0, b: 128, a: 255 }),
-    '#FFFF0080 / 255, 0, 128 / #FF0080'
-  );
+  assert.strictEqual(eyedropper.formatColour({ r: 0, g: 0, b: 0, a: 255 }), '#FF000000 / 0, 0, 0 / #000000');
+  assert.strictEqual(eyedropper.formatColour({ r: 255, g: 0, b: 128, a: 255 }), '#FFFF0080 / 255, 0, 128 / #FF0080');
   // A one-digit channel is zero padded, never printed short.
-  assert.strictEqual(
-    eyedropper.formatColour({ r: 5, g: 10, b: 15, a: 255 }),
-    '#FF050A0F / 5, 10, 15 / #050A0F'
-  );
+  assert.strictEqual(eyedropper.formatColour({ r: 5, g: 10, b: 15, a: 255 }), '#FF050A0F / 5, 10, 15 / #050A0F');
 });
 
 // EyeDropper.cs picks the readout text colour with Color.GetBrightness() > 0.7, which is the
@@ -280,21 +275,21 @@ test('the eye dropper readout text follows the reference brightness rule', () =>
 // (in DIP, relative to the display's own origin) has to be mapped onto the image's pixels.
 test('the eye dropper maps a screen point onto the captured image, per display', () => {
   const primary = { bounds: { x: 0, y: 0 }, size: { width: 1920, height: 1080 } };
-  assert.deepStrictEqual(
-    eyedropper.imagePoint({ width: 3840, height: 2160 }, primary, { x: 100, y: 50 }),
-    { x: 200, y: 100 }
-  );
+  assert.deepStrictEqual(eyedropper.imagePoint({ width: 3840, height: 2160 }, primary, { x: 100, y: 50 }), {
+    x: 200,
+    y: 100
+  });
   // A second display starts at its own origin, so the point is made relative to it first.
   const second = { bounds: { x: 1920, y: 0 }, size: { width: 1280, height: 720 } };
-  assert.deepStrictEqual(
-    eyedropper.imagePoint({ width: 1280, height: 720 }, second, { x: 2000, y: 300 }),
-    { x: 80, y: 300 }
-  );
+  assert.deepStrictEqual(eyedropper.imagePoint({ width: 1280, height: 720 }, second, { x: 2000, y: 300 }), {
+    x: 80,
+    y: 300
+  });
   // A point outside the display lands on the nearest edge instead of reading out of bounds.
-  assert.deepStrictEqual(
-    eyedropper.imagePoint({ width: 1920, height: 1080 }, primary, { x: -40, y: 2000 }),
-    { x: 0, y: 1079 }
-  );
+  assert.deepStrictEqual(eyedropper.imagePoint({ width: 1920, height: 1080 }, primary, { x: -40, y: 2000 }), {
+    x: 0,
+    y: 1079
+  });
 });
 
 test('the eye dropper reads a BGRA pixel out of a raw bitmap buffer', () => {
@@ -313,8 +308,7 @@ test("the eye dropper preview is the reference's 10x10 block at 15x", () => {
 
   // Four pixels, 2x2: the read is clamped at the image edges.
   const bitmap = Buffer.from([
-    0x00, 0x00, 0xff, 0xff, 0xff, 0x00, 0x00, 0xff,
-    0x00, 0xff, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff
+    0x00, 0x00, 0xff, 0xff, 0xff, 0x00, 0x00, 0xff, 0x00, 0xff, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff
   ]);
   const preview = eyedropper.previewPixels(bitmap, { width: 2, height: 2 }, { x: 1, y: 1 }, 2);
   assert.deepStrictEqual(preview, {
@@ -347,16 +341,27 @@ test('the about window presents AquGrim and attributes the upstream client', () 
 // The project credit, the AquaStar shell, then AboutForm.Designer.cs's three team headings in
 // its own order, and rtbCredits.Text.
 test('the about window carries the project and upstream team headings with the credits prose', () => {
-  assert.deepStrictEqual(about.teams().map(function (team) { return team.heading; }), [
-    'The AquGrim Project', 'The AquaStar Platform', 'The Grimlite Li Team', 'The Grimlite Team',
-    'The Previous Grimoire Team'
-  ]);
+  assert.deepStrictEqual(
+    about.teams().map(function (team) {
+      return team.heading;
+    }),
+    [
+      'The AquGrim Project',
+      'The AquaStar Platform',
+      'The Grimlite Li Team',
+      'The Grimlite Team',
+      'The Previous Grimoire Team'
+    ]
+  );
   assert.deepStrictEqual(about.teams()[1].links, [
     { label: 'aquaspy/AquaStar', url: 'https://github.com/aquaspy/AquaStar' }
   ]);
-  assert.deepStrictEqual(about.teams()[2].links.map(function (link) { return link.label; }), [
-    'Froztt13', 'Kuzyph', 'Zee', 'Dropbox link'
-  ]);
+  assert.deepStrictEqual(
+    about.teams()[2].links.map(function (link) {
+      return link.label;
+    }),
+    ['Froztt13', 'Kuzyph', 'Zee', 'Dropbox link']
+  );
   assert.ok(about.CREDITS_PROSE.indexOf('133spider https://github.com/133spider/') !== -1);
   assert.ok(about.CREDITS_PROSE.indexOf('\u2937 AQLite https://github.com/133spider/AQLite') !== -1);
   assert.ok(about.CREDITS_PROSE.indexOf('\u2937 for wanting to be credited') !== -1);
@@ -392,9 +397,16 @@ test('the about window lists the reference credit links, and only the reachable 
 // Labels the parity plugin must not claim: the jib-akbr and Vicinity4519 GitHub links exist in
 // AboutForm.cs as handlers, but no control on the form is wired to them.
 test('the about window invents no credit the reference does not reach', () => {
-  const urls = about.creditLinks().map(function (link) { return link.url; }).filter(Boolean);
+  const urls = about
+    .creditLinks()
+    .map(function (link) {
+      return link.url;
+    })
+    .filter(Boolean);
   assert.strictEqual(urls.length, 9);
-  urls.forEach(function (url) { assert.ok(/^https:\/\//.test(url), 'not a link: ' + url); });
+  urls.forEach(function (url) {
+    assert.ok(/^https:\/\//.test(url), 'not a link: ' + url);
+  });
   assert.ok(urls.indexOf('https://github.com/Vicinity4519/Grimlite-Li') === -1);
   assert.ok(urls.indexOf('https://github.com/jib-akbr/Grimlite-Li') === -1);
 });
@@ -412,17 +424,43 @@ test('Load Game SWF checks the managed path, logs out and reloads the game', asy
   const feature = createAbout({
     appVersion: '9.9.9',
     customSwfPath: managed,
-    getMessages: function () { return {}; },
-    getWindows: function () {
-      return [{ id: 1, webContents: { getURL: function () { return 'http://game/'; },
-        reload: function () { reloaded.push(1); } } }];
+    getMessages: function () {
+      return {};
     },
-    isGameUrl: function () { return true; },
-    game: { loaderCall: function (name, args) { calls.push([name, args]); return Promise.resolve(); } }
+    getWindows: function () {
+      return [
+        {
+          id: 1,
+          webContents: {
+            getURL: function () {
+              return 'http://game/';
+            },
+            reload: function () {
+              reloaded.push(1);
+            }
+          }
+        }
+      ];
+    },
+    isGameUrl: function () {
+      return true;
+    },
+    game: {
+      loaderCall: function (name, args) {
+        calls.push([name, args]);
+        return Promise.resolve();
+      }
+    }
   });
-  feature.register({ appDataDirectory: dir, ipc: { handle: function (channel, fn) {
-    handlers[channel] = fn;
-  } }, log: function () {} });
+  feature.register({
+    appDataDirectory: dir,
+    ipc: {
+      handle: function (channel, fn) {
+        handlers[channel] = fn;
+      }
+    },
+    log: function () {}
+  });
 
   const loaded = await handlers.aboutLoadSwf({}, managed);
   assert.deepStrictEqual(loaded, { loaded: 1, status: '' });
@@ -448,15 +486,21 @@ test('the about reload control re-initialises exactly the game windows', () => {
     return {
       aquaStarSwfUrl: entry.url,
       webContents: {
-        getURL: function () { return entry.url; },
-        reload: function () { reloaded.push(entry.url); }
+        getURL: function () {
+          return entry.url;
+        },
+        reload: function () {
+          reloaded.push(entry.url);
+        }
       }
     };
   });
 
   const count = reload.gameMovie({
     windows: windows,
-    isGameUrl: function (url) { return /Loader4\.swf|\.aq\.com/.test(url); }
+    isGameUrl: function (url) {
+      return /Loader4\.swf|\.aq\.com/.test(url);
+    }
   });
 
   assert.strictEqual(count, 2);
@@ -464,16 +508,36 @@ test('the about reload control re-initialises exactly the game windows', () => {
     'http://127.0.0.1:1234/game/gamefiles/Loader4.swf?ver=b',
     'https://game.aq.com/game/'
   ]);
-  assert.strictEqual(reload.gameMovie({ windows: [], isGameUrl: function () { return true; } }), 0);
-  assert.strictEqual(reload.gameMovie({ windows: null, isGameUrl: function () { return true; } }), 0);
+  assert.strictEqual(
+    reload.gameMovie({
+      windows: [],
+      isGameUrl: function () {
+        return true;
+      }
+    }),
+    0
+  );
+  assert.strictEqual(
+    reload.gameMovie({
+      windows: null,
+      isGameUrl: function () {
+        return true;
+      }
+    }),
+    0
+  );
 });
 
 test('the about reload control skips a window whose webContents is gone', () => {
   let reloaded = 0;
   const count = reload.gameMovie({
     windows: [{ aquaStarSwfUrl: 'https://game.aq.com/game/', webContents: null }],
-    isGameUrl: function () { return true; },
-    onError: function () { reloaded += 100; }
+    isGameUrl: function () {
+      return true;
+    },
+    onError: function () {
+      reloaded += 100;
+    }
   });
   assert.strictEqual(count, 0);
   assert.strictEqual(reloaded, 0, 'a missing webContents is not an error, it is a closed window');
@@ -490,21 +554,33 @@ test('the notepad save dialog writes the text it was given, with the reference f
       dialogs.push(options);
       return Promise.resolve({ canceled: false, filePath: '/tmp/notes.txt' });
     },
-    writeFile: function (filePath, text) { written.push([filePath, text]); },
-    getMessages: function () { return {}; }
+    writeFile: function (filePath, text) {
+      written.push([filePath, text]);
+    },
+    getMessages: function () {
+      return {};
+    }
   });
   const handlers = {};
   window.register({
     ipc: {
-      handle: function (channel, listener) { handlers[channel] = listener; }
+      handle: function (channel, listener) {
+        handlers[channel] = listener;
+      }
     }
   });
 
   const result = await handlers['notepadSave']({}, 'hello');
   assert.deepStrictEqual(written, [['/tmp/notes.txt', 'hello']]);
   assert.deepStrictEqual(
-    dialogs[0].filters.map(function (f) { return [f.name, f.extensions]; }),
-    [['txt files', ['txt']], ['gbot files', ['gbot']], ['All files', ['*']]]
+    dialogs[0].filters.map(function (f) {
+      return [f.name, f.extensions];
+    }),
+    [
+      ['txt files', ['txt']],
+      ['gbot files', ['gbot']],
+      ['All files', ['*']]
+    ]
   );
   // SaveFileDialog's own default title: the reference never sets one.
   assert.strictEqual(dialogs[0].title, 'Save As');
@@ -515,12 +591,24 @@ test('a cancelled notepad save writes nothing', async () => {
   const notepad = require('../../src/client/features/notepad/notepad.js');
   let writes = 0;
   const window = notepad.createNotepad({
-    showSaveDialog: function () { return Promise.resolve({ canceled: true }); },
-    writeFile: function () { writes++; },
-    getMessages: function () { return {}; }
+    showSaveDialog: function () {
+      return Promise.resolve({ canceled: true });
+    },
+    writeFile: function () {
+      writes++;
+    },
+    getMessages: function () {
+      return {};
+    }
   });
   const handlers = {};
-  window.register({ ipc: { handle: function (c, l) { handlers[c] = l; } } });
+  window.register({
+    ipc: {
+      handle: function (c, l) {
+        handlers[c] = l;
+      }
+    }
+  });
   const result = await handlers['notepadSave']({}, 'hello');
   assert.deepStrictEqual(result, { canceled: true });
   assert.strictEqual(writes, 0);
@@ -529,12 +617,24 @@ test('a cancelled notepad save writes nothing', async () => {
 test('a failed notepad save reports the reason instead of throwing at the window', async () => {
   const notepad = require('../../src/client/features/notepad/notepad.js');
   const window = notepad.createNotepad({
-    showSaveDialog: function () { return Promise.resolve({ canceled: false, filePath: '/nope/x.txt' }); },
-    writeFile: function () { throw new Error('EACCES'); },
-    getMessages: function () { return {}; }
+    showSaveDialog: function () {
+      return Promise.resolve({ canceled: false, filePath: '/nope/x.txt' });
+    },
+    writeFile: function () {
+      throw new Error('EACCES');
+    },
+    getMessages: function () {
+      return {};
+    }
   });
   const handlers = {};
-  window.register({ ipc: { handle: function (c, l) { handlers[c] = l; } } });
+  window.register({
+    ipc: {
+      handle: function (c, l) {
+        handlers[c] = l;
+      }
+    }
+  });
   const result = await handlers['notepadSave']({}, 'hello');
   assert.ok(/EACCES/.test(result.error), JSON.stringify(result));
 });
@@ -543,13 +643,14 @@ test('a failed notepad save reports the reason instead of throwing at the window
 // and a Backspace guard; the page carries those and no permanent formatting toolbar.
 test('the notepad page formats through the right-click menu, not a toolbar', () => {
   const page = fs.readFileSync(path.join(clientRoot, 'features/notepad/notepad.html'), 'utf8');
-  assert.ok(page.indexOf('id="menu"') !== -1 && page.indexOf('id="menuFont"') !== -1 &&
-    page.indexOf('id="menuColor"') !== -1, 'the right-click menu must offer Font and Color');
+  assert.ok(
+    page.indexOf('id="menu"') !== -1 && page.indexOf('id="menuFont"') !== -1 && page.indexOf('id="menuColor"') !== -1,
+    'the right-click menu must offer Font and Color'
+  );
   assert.ok(page.indexOf('contextmenu') !== -1, 'the menu must open on a right-click');
   assert.strictEqual(page.indexOf('id="bar"'), -1, 'the permanent toolbar is gone');
   assert.strictEqual(/id="save"/.test(page), false, 'saving is Ctrl+S only');
-  assert.ok(page.indexOf("'\\r\\n' + String(reader.result) + '\\r\\n'") !== -1,
-    'a dropped file is appended with CRLF');
+  assert.ok(page.indexOf("'\\r\\n' + String(reader.result) + '\\r\\n'") !== -1, 'a dropped file is appended with CRLF');
   assert.ok(/Backspace/.test(page), 'an empty box must swallow Backspace');
 });
 
@@ -561,12 +662,16 @@ test('the eye dropper picks the pixel under the cursor, in the reference formats
   const display = { id: 7, bounds: { x: 0, y: 0, width: 4, height: 2 }, size: { width: 4, height: 2 } };
   // Four pixels: black, red, green, blue in BGRA.
   const bitmap = Buffer.from([
-    0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0xff, 0xff, 0x00, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00, 0xff,
-    0x10, 0x20, 0x30, 0xff, 0x40, 0x50, 0x60, 0xff, 0x70, 0x80, 0x90, 0xff, 0xa0, 0xb0, 0xc0, 0xff
+    0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0xff, 0xff, 0x00, 0xff, 0x00, 0xff, 0xff, 0x00, 0x00, 0xff, 0x10, 0x20, 0x30,
+    0xff, 0x40, 0x50, 0x60, 0xff, 0x70, 0x80, 0x90, 0xff, 0xa0, 0xb0, 0xc0, 0xff
   ]);
   const picker = eyedropperWindow.createEyedropper({
-    getCursorPoint: function () { return { x: 2, y: 1 }; },
-    getDisplayNearestPoint: function () { return display; },
+    getCursorPoint: function () {
+      return { x: 2, y: 1 };
+    },
+    getDisplayNearestPoint: function () {
+      return display;
+    },
     captureDisplay: function () {
       return Promise.resolve({ bitmap: bitmap, size: { width: 4, height: 2 } });
     }
@@ -583,9 +688,15 @@ test('the eye dropper picks the pixel under the cursor, in the reference formats
 test('a screen the eye dropper cannot capture reports an error instead of a colour', async () => {
   const eyedropperWindow = require('../../src/client/features/eyedropper/eyedropper.js');
   const picker = eyedropperWindow.createEyedropper({
-    getCursorPoint: function () { return { x: 0, y: 0 }; },
-    getDisplayNearestPoint: function () { return { size: { width: 1, height: 1 }, bounds: { x: 0, y: 0 } }; },
-    captureDisplay: function () { return Promise.resolve(null); }
+    getCursorPoint: function () {
+      return { x: 0, y: 0 };
+    },
+    getDisplayNearestPoint: function () {
+      return { size: { width: 1, height: 1 }, bounds: { x: 0, y: 0 } };
+    },
+    captureDisplay: function () {
+      return Promise.resolve(null);
+    }
   });
   const picked = await picker.pick();
   assert.strictEqual(picked.colour, null);

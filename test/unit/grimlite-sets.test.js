@@ -22,7 +22,7 @@ function inventoryItem(name, category, isEquipped) {
   };
 }
 
-test('the .gset reader takes the reference\'s document shape', () => {
+test("the .gset reader takes the reference's document shape", () => {
   const text = fs.readFileSync(path.join(FIXTURES, 'reference-set.gset'), 'utf8');
   const parsed = sets.parseSet(text);
 
@@ -34,24 +34,26 @@ test('the .gset reader takes the reference\'s document shape', () => {
   ]);
 });
 
-test('a set the app writes is byte-for-byte the reference\'s own document', () => {
+test("a set the app writes is byte-for-byte the reference's own document", () => {
   const text = fs.readFileSync(path.join(FIXTURES, 'reference-set.gset'), 'utf8');
   const parsed = sets.parseSet(text);
   assert.strictEqual(sets.serializeSet(parsed.entries), text);
 });
 
-test('the .gset writer names the reference\'s types, as the corpus does', () => {
+test("the .gset writer names the reference's types, as the corpus does", () => {
   const document = JSON.parse(sets.serializeSet([{ type: 'Weapon', name: 'Sword of Awe' }]));
   assert.strictEqual(document.$type, 'Grimoire.UI.SetItem, Grimoire');
   assert.strictEqual(
     document.Set.$type,
     'System.Collections.Generic.List`1[[Grimoire.UI.ISetInterface, Grimoire]], mscorlib'
   );
-  assert.deepStrictEqual(document.Set.$values, [{
-    $type: 'Grimoire.UI.Item, Grimoire',
-    Type: 'Weapon',
-    Name: 'Sword of Awe'
-  }]);
+  assert.deepStrictEqual(document.Set.$values, [
+    {
+      $type: 'Grimoire.UI.Item, Grimoire',
+      Type: 'Weapon',
+      Name: 'Sword of Awe'
+    }
+  ]);
 });
 
 test('a set file with no type information still loads, as the reference tolerates', () => {
@@ -75,50 +77,100 @@ test('a file that is not a set is refused with a message the window can show', (
   assert.deepStrictEqual(sets.parseSet('{ "Set": { "$values": [] } }').entries, []);
 });
 
-test('Add turns an inventory item into the reference\'s entry, weapon categories folded to Weapon', () => {
+test("Add turns an inventory item into the reference's entry, weapon categories folded to Weapon", () => {
   // Set.cs btnAdd_Click: the type is the item's category, except that every weapon category
   // is written as the single type "Weapon".
-  assert.deepStrictEqual(sets.entryFor(inventoryItem('Blinding Light of Destiny', 'Sword')),
-    { type: 'Weapon', name: 'Blinding Light of Destiny' });
-  assert.deepStrictEqual(sets.entryFor(inventoryItem('Rusty Wand', 'Wand')),
-    { type: 'Weapon', name: 'Rusty Wand' });
-  assert.deepStrictEqual(sets.entryFor(inventoryItem('ArchPaladin', 'Class')),
-    { type: 'Class', name: 'ArchPaladin' });
-  assert.deepStrictEqual(sets.entryFor(inventoryItem('Moglin Cape', 'Cape')),
-    { type: 'Cape', name: 'Moglin Cape' });
+  assert.deepStrictEqual(sets.entryFor(inventoryItem('Blinding Light of Destiny', 'Sword')), {
+    type: 'Weapon',
+    name: 'Blinding Light of Destiny'
+  });
+  assert.deepStrictEqual(sets.entryFor(inventoryItem('Rusty Wand', 'Wand')), { type: 'Weapon', name: 'Rusty Wand' });
+  assert.deepStrictEqual(sets.entryFor(inventoryItem('ArchPaladin', 'Class')), { type: 'Class', name: 'ArchPaladin' });
+  assert.deepStrictEqual(sets.entryFor(inventoryItem('Moglin Cape', 'Cape')), { type: 'Cape', name: 'Moglin Cape' });
 });
 
-test('the item combo lists the reference\'s five groups in its order, headers not selectable', () => {
+test("the item combo lists the reference's five groups in its order, headers not selectable", () => {
   const rows = sets.inventoryRows([
     inventoryItem('Blinding Light of Destiny', 'Sword'),
     inventoryItem('ArchPaladin', 'Class'),
-    inventoryItem('Sepulchure\'s Armor', 'Armor'),
+    inventoryItem("Sepulchure's Armor", 'Armor'),
     inventoryItem('Golden Helm', 'Helm'),
     inventoryItem('Moglin Cape', 'Cape'),
     inventoryItem('Treasure Potion', 'Item')
   ]);
 
-  assert.deepStrictEqual(rows.map(function (row) { return row.label; }), [
-    '', '[Weapons]', '', 'Blinding Light of Destiny',
-    '', '[Classes]', '', 'ArchPaladin',
-    '', '[Armors]', '', "Sepulchure's Armor",
-    '', '[Helmets]', '', 'Golden Helm',
-    '', '[Capes]', '', 'Moglin Cape',
-    '', '[Pets]', '', '', '[Necklaces]', '', '', '[Misc]', '', '', '[Earrings]', '', '', '[Amulets]', '',
-    '', '[Belts]', '', '', '[Rings]', ''
-  ]);
+  assert.deepStrictEqual(
+    rows.map(function (row) {
+      return row.label;
+    }),
+    [
+      '',
+      '[Weapons]',
+      '',
+      'Blinding Light of Destiny',
+      '',
+      '[Classes]',
+      '',
+      'ArchPaladin',
+      '',
+      '[Armors]',
+      '',
+      "Sepulchure's Armor",
+      '',
+      '[Helmets]',
+      '',
+      'Golden Helm',
+      '',
+      '[Capes]',
+      '',
+      'Moglin Cape',
+      '',
+      '[Pets]',
+      '',
+      '',
+      '[Necklaces]',
+      '',
+      '',
+      '[Misc]',
+      '',
+      '',
+      '[Earrings]',
+      '',
+      '',
+      '[Amulets]',
+      '',
+      '',
+      '[Belts]',
+      '',
+      '',
+      '[Rings]',
+      ''
+    ]
+  );
   // Only a real item can be added; the separators and headers are text.
-  assert.deepStrictEqual(rows.filter(function (row) { return row.entry !== null; }).map(function (row) {
-    return row.entry;
-  }), [
-    { type: 'Weapon', name: 'Blinding Light of Destiny' },
-    { type: 'Class', name: 'ArchPaladin' },
-    { type: 'Armor', name: "Sepulchure's Armor" },
-    { type: 'Helm', name: 'Golden Helm' },
-    { type: 'Cape', name: 'Moglin Cape' }
-  ]);
+  assert.deepStrictEqual(
+    rows
+      .filter(function (row) {
+        return row.entry !== null;
+      })
+      .map(function (row) {
+        return row.entry;
+      }),
+    [
+      { type: 'Weapon', name: 'Blinding Light of Destiny' },
+      { type: 'Class', name: 'ArchPaladin' },
+      { type: 'Armor', name: "Sepulchure's Armor" },
+      { type: 'Helm', name: 'Golden Helm' },
+      { type: 'Cape', name: 'Moglin Cape' }
+    ]
+  );
   // Item and other non-equipped categories are not offered (the reference's own set of groups).
-  assert.strictEqual(rows.some(function (row) { return row.label === 'Treasure Potion'; }), false);
+  assert.strictEqual(
+    rows.some(function (row) {
+      return row.label === 'Treasure Potion';
+    }),
+    false
+  );
 });
 
 test('the saved-set listing finds .gset files, folders included, and nothing else', () => {
@@ -138,14 +190,16 @@ test('the saved-set listing finds .gset files, folders included, and nothing els
   assert.deepStrictEqual(sets.listSets(path.join(directory, 'nowhere')), []);
 });
 
-test('the set dialogs use the reference\'s titles, filter and file extension', async () => {
+test("the set dialogs use the reference's titles, filter and file extension", async () => {
   const appData = fs.mkdtempSync(path.join(os.tmpdir(), 'aquastar-setdialogs-'));
   const asked = [];
   const dialogs = createSetDialogs({
-    store: require('../../res/platform/storage/namespaced-store.js').createNamespacedStore({
-      appDataDirectory: appData,
-      pluginId: 'grimlite-parity'
-    }).getStore('sets'),
+    store: require('../../res/platform/storage/namespaced-store.js')
+      .createClientStore({
+        appDataDirectory: appData,
+        clientId: 'grimlite-parity'
+      })
+      .getStore('sets'),
     defaultDirectory: path.join(appData, 'Sets'),
     showOpenDialog: function (win, options) {
       asked.push(options);
@@ -177,10 +231,12 @@ test('saving and opening a set round-trips through the file system, and the fold
   fs.mkdirSync(home, { recursive: true });
   const written = path.join(home, 'paladin.gset');
   const dialogs = createSetDialogs({
-    store: require('../../res/platform/storage/namespaced-store.js').createNamespacedStore({
-      appDataDirectory: appData,
-      pluginId: 'grimlite-parity'
-    }).getStore('sets'),
+    store: require('../../res/platform/storage/namespaced-store.js')
+      .createClientStore({
+        appDataDirectory: appData,
+        clientId: 'grimlite-parity'
+      })
+      .getStore('sets'),
     defaultDirectory: path.join(appData, 'Sets'),
     showOpenDialog: function () {
       return Promise.resolve({ canceled: false, filePaths: [written] });
@@ -247,9 +303,20 @@ test('loading a set found by the listing needs no second dialog', async () => {
   assert.strictEqual(escaped.error, sets.ERRORS.outside);
 });
 
-
 test('snapshot keeps every equipped slot and round trips as an ordinary named gset', () => {
-  const categories = sets.WEAPON_CATEGORIES.concat(['Class', 'Armor', 'Helm', 'Cape', 'Pet', 'Necklace', 'Misc', 'Earring', 'Amulet', 'Belt', 'Ring']);
+  const categories = sets.WEAPON_CATEGORIES.concat([
+    'Class',
+    'Armor',
+    'Helm',
+    'Cape',
+    'Pet',
+    'Necklace',
+    'Misc',
+    'Earring',
+    'Amulet',
+    'Belt',
+    'Ring'
+  ]);
   const inventory = categories.map((category) => inventoryItem(category, category, true));
   inventory.push(inventoryItem('Not worn', 'Cape', false), inventoryItem('Potion', 'Item', true));
   const entries = sets.equippedEntries(inventory);
@@ -264,7 +331,11 @@ test('equip sends sequential paced ordinary requests, skips worn items and repor
   const game = {
     readInventory: async () => inventory,
     sleep: async (ms) => calls.push(ms),
-    equipItem: async (name) => { calls.push(name); if (name === 'Pet') return false; if (name === 'Misc') throw new Error('restricted'); }
+    equipItem: async (name) => {
+      calls.push(name);
+      if (name === 'Pet') return false;
+      if (name === 'Misc') throw new Error('restricted');
+    }
   };
   const entries = inventory.map(sets.entryFor).concat([{ type: 'Armor', name: 'Banked' }]);
   const result = await sets.equipSet(game, entries);

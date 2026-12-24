@@ -2,16 +2,16 @@
 // so lifecycle behavior can be tested with a small fake BrowserWindow.
 const path = require('path');
 
-function resolveFeatureDefinition(definition, pluginRoot) {
+function resolveFeatureDefinition(definition, baseDir) {
     if (!definition || !definition.config || !definition.config.webPreferences) {
         return definition;
     }
     const preload = definition.config.webPreferences.preload;
-    if (typeof preload !== 'string' || path.isAbsolute(preload) || !pluginRoot) {
+    if (typeof preload !== 'string' || path.isAbsolute(preload) || !baseDir) {
         return definition;
     }
     const webPreferences = Object.assign({}, definition.config.webPreferences, {
-        preload: path.join(pluginRoot, preload)
+        preload: path.join(baseDir, preload)
     });
     const config = Object.assign({}, definition.config, { webPreferences: webPreferences });
     return Object.assign({}, definition, { config: config });
@@ -20,10 +20,10 @@ function resolveFeatureDefinition(definition, pluginRoot) {
 function createFeatureWindowController(definitions, BrowserWindow) {
     const windows = new Map();
 
-    function open(featureId, overrideDefinition, pluginRoot) {
+    function open(featureId, overrideDefinition, baseDir) {
         const raw = overrideDefinition || (definitions && definitions[featureId]);
         if (!raw) throw new Error('Unknown local feature window: ' + featureId);
-        const definition = resolveFeatureDefinition(raw, pluginRoot);
+        const definition = resolveFeatureDefinition(raw, baseDir);
         const existing = windows.get(featureId);
         if (existing && !existing.isDestroyed()) {
             existing.focus();

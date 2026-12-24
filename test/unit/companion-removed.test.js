@@ -1,25 +1,24 @@
+// Removed companion/local-plugin surfaces and their data compatibility: orphaned files are left
+// on disk untouched and nothing loads the old companion anymore.
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
 const platform = require('../../res/platform');
+const { bootClient } = require('../helpers/client-context.js');
 
 const repoRoot = path.join(__dirname, '../..');
-const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
 
-test('the AQW companion plugin is no longer discovered while the client stays the default', () => {
-  const discovered = platform.discoverPlugins({
-    bundledDir: path.join(repoRoot, 'plugins'),
-    appVersion: appVersion
-  });
-  assert.deepStrictEqual(discovered.errors, []);
-  const ids = discovered.plugins.map(function (plugin) {
-    return plugin.manifest.id;
-  });
-  assert.strictEqual(ids.indexOf('adventure-quest-worlds'), -1);
-  assert.ok(ids.indexOf('grimlite-parity') !== -1);
-  assert.strictEqual(platform.pickBundledDefault(discovered.plugins).manifest.id, 'grimlite-parity');
+test('the companion plugin and plugin directory are gone, and the client is still the only client', () => {
+  assert.strictEqual(fs.existsSync(path.join(repoRoot, 'plugins')), false);
+  assert.strictEqual(fs.existsSync(path.join(repoRoot, 'plugins/adventure-quest-worlds')), false);
+  assert.strictEqual(fs.existsSync(path.join(repoRoot, 'plugins/grimlite-parity')), false);
+  assert.strictEqual(platform.discoverPlugins, undefined);
+  assert.strictEqual(platform.activatePlugin, undefined);
+  const client = require('../../src/client/main.js');
+  assert.strictEqual(typeof client.register, 'function');
+  assert.strictEqual(client.CLIENT_ID, 'grimlite-parity');
 });
 
 test('booting the client leaves existing companion data files and the plugins folder untouched', async () => {
@@ -39,32 +38,8 @@ test('booting the client leaves existing companion data files and the plugins fo
     const localFile = path.join(appData, 'plugins', 'local-plugin', 'plugin.json');
     fs.writeFileSync(localFile, '{"keep":true}');
 
-    const plugin = {
-      root: path.join(repoRoot, 'plugins/grimlite-parity'),
-      manifest: JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugins/grimlite-parity/plugin.json'), 'utf8'))
-    };
-    const activated = await platform.activatePlugin(plugin, {
-      appVersion: appVersion,
-      appDataDirectory: appData,
-      persistentAppDataDirectory: appData,
-      clearRequireCache: true,
-      log: function () {},
-      deps: {
-        startGameOrigin: function () {
-          return Promise.resolve('http://127.0.0.1:41234');
-        },
-        openFeatureWindow: function () {
-          return {};
-        },
-        getGameWindow: function () {
-          return null;
-        },
-        executeJavaScript: function () {
-          return Promise.resolve(null);
-        }
-      }
-    });
-    assert.ok(activated && activated.host);
+    const booted = await bootClient({ appDataDirectory: appData });
+    assert.ok(booted && booted.context);
 
     orphaned.forEach(function (name) {
       assert.strictEqual(
@@ -79,31 +54,11 @@ test('booting the client leaves existing companion data files and the plugins fo
   }
 });
 
-test('the removed web-tools manifest contract is gone', () => {
-  assert.strictEqual(platform.manifestSchema.KNOWN_CAPABILITIES.web, undefined);
-  const result = platform.manifestSchema.validateManifest(
-    {
-      id: 'web-probe',
-      name: 'Web probe',
-      version: '1.0.0',
-      apiVersion: 1,
-      main: 'main.js',
-      minAppVersion: '0.0.0',
-      capabilities: ['web']
-    },
-    { appVersion: appVersion }
-  );
-  assert.strictEqual(result.ok, false);
-  assert.ok(
-    result.errors.some(function (error) {
-      return /Unknown capability: web/.test(error);
-    })
-  );
-});
-
-test('the removed companion local-origin opt-in setting is gone', () => {
-  const merge = require('../../res/platform/settings-merge.js');
-  assert.strictEqual(merge.PLATFORM_OPTION_KEYS.localOrigin, undefined);
+test('the removed manifest schema and web capability contract are gone', () => {
+  assert.strictEqual(platform.manifestSchema, undefined);
+  assert.strictEqual(fs.existsSync(path.join(repoRoot, 'res/platform/manifest-schema.js')), false);
+  const settingsMerge = require('../../res/platform/settings-merge.js');
+  assert.strictEqual(settingsMerge.PLATFORM_OPTION_KEYS.localOrigin, undefined);
   ['en-US', 'pt-BR'].forEach(function (code) {
     const messages = require('../../res/po/' + code + '.js').settingsMessages;
     assert.strictEqual(messages.optionLabels.localOrigin, undefined);
@@ -112,22 +67,15 @@ test('the removed companion local-origin opt-in setting is gone', () => {
 });
 
 test('orphaned browser-preload and screenshot helpers are gone', () => {
-  const host = platform.createPluginHost({
-    manifest: {
-      id: 'removal-probe',
-      name: 'Removal probe',
-      version: '1.0.0',
-      apiVersion: 1,
-      main: 'main.js',
-      minAppVersion: '0.0.0',
-      permissions: ['inject-scripts'],
-      injectHostPatterns: ['example.com']
-    },
-    pluginRoot: repoRoot,
+  const context = platform.createAppContext({
+    clientId: 'removal-probe',
+    appVersion: '1.0.0',
+    appDataDirectory: repoRoot,
+    bridgeCallbacks: [],
     deps: {}
   });
-  assert.strictEqual(typeof host.registerBrowserPreload, 'undefined');
-  assert.strictEqual(typeof platform.pluginRuntime.getBrowserPreload, 'undefined');
+  assert.strictEqual(typeof context.registerBrowserPreload, 'undefined');
+  assert.strictEqual(typeof platform.runtime.getBrowserPreload, 'undefined');
   const chrome = require('../../res/windows/game-chrome.js');
   assert.strictEqual(typeof chrome.captureRect, 'undefined');
 });
@@ -135,9 +83,8 @@ test('orphaned browser-preload and screenshot helpers are gone', () => {
 test('orphaned channel inventory, Flash bootstrap and trust API are gone', () => {
   assert.strictEqual(fs.existsSync(path.join(repoRoot, 'res/platform/legacy-channels.js')), false);
   assert.strictEqual(platform.legacyChannels, undefined);
-  assert.strictEqual(platform.manifestSchema.KNOWN_PERMISSIONS['flash-trust'], undefined);
-  assert.strictEqual(typeof platform.pluginRuntime.applyFlashTrust, 'undefined');
-  assert.strictEqual(typeof platform.pluginRuntime.getTrustedFlashUrls, 'undefined');
+  assert.strictEqual(typeof platform.runtime.applyFlashTrust, 'undefined');
+  assert.strictEqual(typeof platform.runtime.getTrustedFlashUrls, 'undefined');
   const flash = require('../../res/flash.js');
   assert.strictEqual(typeof flash.flashManager, 'undefined');
   assert.strictEqual(typeof flash.refreshTrust, 'undefined');
@@ -145,23 +92,12 @@ test('orphaned channel inventory, Flash bootstrap and trust API are gone', () =>
 
 test('helper-process dispatch and its permission are gone', () => {
   assert.strictEqual(fs.existsSync(path.join(repoRoot, 'res/platform/helper-process.js')), false);
-  assert.strictEqual(platform.manifestSchema.KNOWN_PERMISSIONS['spawn-helper-process'], undefined);
-  const schema = platform.manifestSchema.validateManifest(
-    {
-      id: 'helper-probe',
-      name: 'Helper probe',
-      version: '1.0.0',
-      apiVersion: 1,
-      main: 'main.js',
-      minAppVersion: '0.0.0',
-      permissions: ['spawn-helper-process']
-    },
-    { appVersion: appVersion }
-  );
-  assert.strictEqual(schema.ok, false);
-  assert.ok(
-    schema.errors.some(function (error) {
-      return /Unknown permission: spawn-helper-process/.test(error);
-    })
+  assert.strictEqual(platform.manifestSchema, undefined);
+  const helpers = fs.readdirSync(path.join(repoRoot, 'res/platform'));
+  assert.strictEqual(
+    helpers.some(function (name) {
+      return /manifest|settings-flags|settings-resolve/.test(name);
+    }),
+    false
   );
 });

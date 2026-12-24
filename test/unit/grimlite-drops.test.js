@@ -5,12 +5,13 @@
 //
 // The frame half is the platform's tap (ticket #26) and the detail half is the bridge (ticket
 // #28/#48); this file drives both with stand-ins, so the whole window is checked without a game.
+const { bootClient } = require('../helpers/client-context.js');
+const platform = require('../../res/platform');
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const url = require('url');
 
-const platform = require('../../res/platform');
 const drops = require('../../src/client/features/drops/drops.js');
 const { createDropWindow } = require('../../src/client/features/drops/drop-window.js');
 const dropWindowModule = require('../../src/client/features/drops/drop-window.js');
@@ -18,7 +19,6 @@ const { createDropGame } = require('../../src/client/features/drops/drop-game.js
 const bridgeModule = require('../../src/client/bridge.js');
 
 const repoRoot = path.join(__dirname, '../..');
-const pluginRoot = path.join(repoRoot, 'plugins/grimlite-parity');
 const clientRoot = path.join(repoRoot, 'src/client');
 const fixtures = path.join(__dirname, '../fixtures/grimlite-drops');
 const reference = require(path.join(fixtures, 'reference.json'));
@@ -30,15 +30,18 @@ const DROP_WINDOW_ID = 'grimlite-parity-drop';
 // item, carrying the fields DropUi reads - sName, sType, bCoins, bUpg, iQty - and the two
 // InvCat.isFullFor needs to decide whether the player can take it).
 function item(over) {
-  return Object.assign({
-    ItemID: 10414,
-    sName: 'Blinding Light of Destiny',
-    sType: 'Sword',
-    bCoins: 0,
-    bUpg: 0,
-    iQty: 1,
-    iStk: 1
-  }, over || {});
+  return Object.assign(
+    {
+      ItemID: 10414,
+      sName: 'Blinding Light of Destiny',
+      sType: 'Sword',
+      bCoins: 0,
+      bUpg: 0,
+      iQty: 1,
+      iStk: 1
+    },
+    over || {}
+  );
 }
 
 /** A stand-in for the tap: `on('frame', fn)` hands frames over, so emit drives the window. */
@@ -46,7 +49,9 @@ function fakeTap() {
   const listeners = [];
   return {
     sends: [],
-    subscribers: function () { return listeners.length; },
+    subscribers: function () {
+      return listeners.length;
+    },
     on: function (event, listener) {
       assert.strictEqual(event, 'frame');
       listeners.push(listener);
@@ -73,11 +78,21 @@ function fakeWindow() {
     sent: [],
     handlers: {},
     destroyed: false,
-    on: function (name, handler) { this.handlers[name] = handler; },
-    once: function (name, handler) { this.handlers[name] = handler; },
-    isDestroyed: function () { return this.destroyed; },
-    send: function (channel, payload) { this.sent.push({ channel: channel, payload: payload }); },
-    getURL: function () { return 'file:///drops.html'; }
+    on: function (name, handler) {
+      this.handlers[name] = handler;
+    },
+    once: function (name, handler) {
+      this.handlers[name] = handler;
+    },
+    isDestroyed: function () {
+      return this.destroyed;
+    },
+    send: function (channel, payload) {
+      this.sent.push({ channel: channel, payload: payload });
+    },
+    getURL: function () {
+      return 'file:///drops.html';
+    }
   };
 }
 
@@ -90,20 +105,36 @@ function build(options) {
   const window = createDropWindow({
     packets: tap,
     game: opts.game || {
-      readInventory: function () { return Promise.resolve(inventory); },
+      readInventory: function () {
+        return Promise.resolve(inventory);
+      },
       readSlots: function () {
         return Promise.resolve({ bag: 100, house: 100 });
       },
-      readHouseItems: function () { return Promise.resolve([]); },
-      readRoomId: function () { return Promise.resolve('battleon-1234'); }
+      readHouseItems: function () {
+        return Promise.resolve([]);
+      },
+      readRoomId: function () {
+        return Promise.resolve('battleon-1234');
+      }
     },
     messages: { title: 'DropList' },
     // Clear is the one action the reference puts a dialog in front of.
-    confirmClear: opts.confirmClear || function () { return Promise.resolve(true); },
-    showRejectInfo: opts.showRejectInfo || function () { return Promise.resolve(); },
+    confirmClear:
+      opts.confirmClear ||
+      function () {
+        return Promise.resolve(true);
+      },
+    showRejectInfo:
+      opts.showRejectInfo ||
+      function () {
+        return Promise.resolve();
+      },
     channel: 'plugin:grimlite-parity:dropRows',
     now: opts.now,
-    log: function (msg) { opened.push(msg); }
+    log: function (msg) {
+      opened.push(msg);
+    }
   });
   return { window: window, tap: tap, log: opened };
 }
@@ -154,10 +185,13 @@ test('a frame that is not a drop is never read as one', () => {
 
 test('the answer to a take is read the way the reference reads it', () => {
   // Flash.cs:690-693's own case: `Convert.ToInt32(data.bSuccess) == 1` removes the item.
-  reference.frames.filter(function (entry) { return entry.taken; }).forEach(function (entry) {
-    assert.deepStrictEqual(
-      JSON.parse(JSON.stringify(drops.parseGetDropFrame(entry.frame))), entry.taken, entry.why);
-  });
+  reference.frames
+    .filter(function (entry) {
+      return entry.taken;
+    })
+    .forEach(function (entry) {
+      assert.deepStrictEqual(JSON.parse(JSON.stringify(drops.parseGetDropFrame(entry.frame))), entry.taken, entry.why);
+    });
 
   [
     '',
@@ -179,14 +213,16 @@ test('a drop appears with its name, quantity, category and both flags', () => {
   const outcome = list.offer(drops.parseDropFrame(reference.frames[1].frame));
 
   assert.strictEqual(outcome, 'added');
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(list.rows())), [{
-    id: 5315,
-    name: 'Mystic Parchment',
-    category: 'Item',
-    isAcItem: true,
-    isMemberOnly: true,
-    quantity: 3
-  }]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(list.rows())), [
+    {
+      id: 5315,
+      name: 'Mystic Parchment',
+      category: 'Item',
+      isAcItem: true,
+      isMemberOnly: true,
+      quantity: 3
+    }
+  ]);
   // DropUi.UpdateDropCount: the label counts the list's rows, not the items in them.
   assert.strictEqual(list.count(), 1);
 });
@@ -226,10 +262,15 @@ test('reject and blacklist stops that item being offered again in this session',
   // The name is the key, case-insensitively, as the reference's own list comparison is.
   assert.strictEqual(list.offer(item({ ItemID: 9, sName: 'trash drop' })), 'blacklisted');
   assert.strictEqual(list.count(), 1);
-  assert.deepStrictEqual(list.rows().map(function (r) { return r.name; }), ['Keeper']);
+  assert.deepStrictEqual(
+    list.rows().map(function (r) {
+      return r.name;
+    }),
+    ['Keeper']
+  );
 });
 
-test('Take Drop sends the reference\'s own frame, once per item', () => {
+test("Take Drop sends the reference's own frame, once per item", () => {
   const list = drops.createDropList({});
   list.offer(item({ ItemID: 10414, sName: 'Blinding Light of Destiny' }));
 
@@ -240,7 +281,11 @@ test('Take Drop sends the reference\'s own frame, once per item', () => {
 
 test('a take is refused while the item is cooling down, and allowed after three seconds', () => {
   let clock = 1000;
-  const list = drops.createDropList({ now: function () { return clock; } });
+  const list = drops.createDropList({
+    now: function () {
+      return clock;
+    }
+  });
   list.offer(item({ ItemID: 10414, sName: 'Blinding Light of Destiny' }));
 
   assert.deepStrictEqual(list.beginTake(10414), { ok: true, reason: null });
@@ -287,7 +332,7 @@ test('Clear empties the list and the blacklist', () => {
   assert.strictEqual(list.offer(item({ ItemID: 9, sName: 'Trash Drop' })), 'added');
 });
 
-test('an item the player cannot take is marked so, in the game\'s own words', () => {
+test("an item the player cannot take is marked so, in the game's own words", () => {
   const bagFull = [];
   const miscFull = [];
   for (let i = 0; i < 100; i++) {
@@ -296,41 +341,57 @@ test('an item the player cannot take is marked so, in the game\'s own words', ()
   }
 
   // DFrame2MC.yClick's own gate: InvCat.isFullFor(items, item, iBagSlots).
-  assert.deepStrictEqual(drops.takeable(item({ sType: 'Sword' }), bagFull, { bag: 100, house: 100 }),
-    { ok: false, reason: 'Item Inventory Full!' });
-  assert.deepStrictEqual(drops.takeable(item({ sType: 'Note' }), miscFull, { bag: 100, house: 100 }),
-    { ok: false, reason: 'Misc Inventory Full!' });
+  assert.deepStrictEqual(drops.takeable(item({ sType: 'Sword' }), bagFull, { bag: 100, house: 100 }), {
+    ok: false,
+    reason: 'Item Inventory Full!'
+  });
+  assert.deepStrictEqual(drops.takeable(item({ sType: 'Note' }), miscFull, { bag: 100, house: 100 }), {
+    ok: false,
+    reason: 'Misc Inventory Full!'
+  });
 
   // InvCat.isFullFor's misc branch counts the *misc* items already held, against the bag's own
   // slot count - so a bag full of weapons does not block a misc drop in the game's own logic,
   // and neither does this. The same fact the other way round: a note is not bag space either.
-  assert.deepStrictEqual(drops.takeable(item({ sType: 'Note' }), bagFull, { bag: 100, house: 100 }),
-    { ok: true, reason: null });
-  assert.deepStrictEqual(drops.takeable(item({ sType: 'Sword' }), miscFull, { bag: 100, house: 100 }),
-    { ok: true, reason: null });
+  assert.deepStrictEqual(drops.takeable(item({ sType: 'Note' }), bagFull, { bag: 100, house: 100 }), {
+    ok: true,
+    reason: null
+  });
+  assert.deepStrictEqual(drops.takeable(item({ sType: 'Sword' }), miscFull, { bag: 100, house: 100 }), {
+    ok: true,
+    reason: null
+  });
 
   // A stack with room is not full: the game tests the owned stack before the bag.
   const stacks = [item({ ItemID: 10414, sName: 'Arrow', sType: 'Item', iQty: 1, iStk: 99 })];
-  assert.deepStrictEqual(drops.takeable(item({ ItemID: 10414, sType: 'Item' }), stacks, { bag: 1, house: 1 }),
-    { ok: true, reason: null });
+  assert.deepStrictEqual(drops.takeable(item({ ItemID: 10414, sType: 'Item' }), stacks, { bag: 1, house: 1 }), {
+    ok: true,
+    reason: null
+  });
 
   // Classes are never blocked by a full bag (InvCat.isFullFor returns false for them).
-  assert.deepStrictEqual(drops.takeable(item({ sType: 'Class' }), bagFull, { bag: 100, house: 100 }),
-    { ok: true, reason: null });
+  assert.deepStrictEqual(drops.takeable(item({ sType: 'Class' }), bagFull, { bag: 100, house: 100 }), {
+    ok: true,
+    reason: null
+  });
 
   // A house item is gated on the house slots instead, and says so in the game's words.
-  assert.deepStrictEqual(
-    drops.takeable(item({ sType: 'House' }), [], { bag: 0, house: 1 }, [item({ ItemID: 5 })]),
-    { ok: false, reason: 'House Inventory Full!' });
-  assert.deepStrictEqual(
-    drops.takeable(item({ sType: 'House' }), [], { bag: 0, house: 2 }, [item({ ItemID: 5 })]),
-    { ok: true, reason: null });
+  assert.deepStrictEqual(drops.takeable(item({ sType: 'House' }), [], { bag: 0, house: 1 }, [item({ ItemID: 5 })]), {
+    ok: false,
+    reason: 'House Inventory Full!'
+  });
+  assert.deepStrictEqual(drops.takeable(item({ sType: 'House' }), [], { bag: 0, house: 2 }, [item({ ItemID: 5 })]), {
+    ok: true,
+    reason: null
+  });
 });
 
 test('a slot count nobody could read leaves the item takeable rather than wrongly blocked', () => {
   // "cannot take it" and "nobody knows" must not look the same: an unknown bag is not a full bag.
-  assert.deepStrictEqual(drops.takeable(item({ sType: 'Sword' }), [], { bag: null, house: null }),
-    { ok: true, reason: null });
+  assert.deepStrictEqual(drops.takeable(item({ sType: 'Sword' }), [], { bag: null, house: null }), {
+    ok: true,
+    reason: null
+  });
 });
 
 test('the window hands the page its list, its count and its two switches', async () => {
@@ -358,9 +419,13 @@ test('a drop frame on the tap becomes a row in the window that is watching', asy
 
   const drop = reference.frames[0];
   tap.emit('toClient', drop.frame);
-  await new Promise(function (resolve) { setTimeout(resolve, 0); });
+  await new Promise(function (resolve) {
+    setTimeout(resolve, 0);
+  });
 
-  const sent = watcher.sent.filter(function (item_) { return item_.channel === built.window.channel; });
+  const sent = watcher.sent.filter(function (item_) {
+    return item_.channel === built.window.channel;
+  });
   assert.ok(sent.length >= 1, 'the window is told what dropped');
   const last = sent[sent.length - 1].payload;
   assert.strictEqual(last.count, 1);
@@ -370,7 +435,9 @@ test('a drop frame on the tap becomes a row in the window that is watching', asy
   // The client's own traffic is not a drop: an XT frame changes nothing.
   const before = watcher.sent.length;
   tap.emit('toServer', reference.frames[3].frame);
-  await new Promise(function (resolve) { setTimeout(resolve, 0); });
+  await new Promise(function (resolve) {
+    setTimeout(resolve, 0);
+  });
   assert.strictEqual(watcher.sent.length, before);
 });
 
@@ -380,17 +447,23 @@ test('a take the game confirms takes the row out; one it refuses leaves it stand
   const watcher = fakeWindow();
   await built.window.handle('dropWatch', { sender: watcher });
   built.window.offer(item({ ItemID: 10414, sName: 'Blinding Light of Destiny' }));
-  await new Promise(function (resolve) { setTimeout(resolve, 0); });
+  await new Promise(function (resolve) {
+    setTimeout(resolve, 0);
+  });
   assert.strictEqual((await built.window.handle('dropState')).count, 1);
 
   // bSuccess == 0: the row stays, so the user can try again (Game.as leaves the button live).
   tap.emit('toClient', reference.frames[5].frame);
-  await new Promise(function (resolve) { setTimeout(resolve, 0); });
+  await new Promise(function (resolve) {
+    setTimeout(resolve, 0);
+  });
   assert.strictEqual((await built.window.handle('dropState')).count, 1, 'a failed take keeps the row');
 
   // bSuccess == 1: the item is in the bag, and the row goes without another click.
   tap.emit('toClient', reference.frames[4].frame);
-  await new Promise(function (resolve) { setTimeout(resolve, 0); });
+  await new Promise(function (resolve) {
+    setTimeout(resolve, 0);
+  });
   assert.strictEqual((await built.window.handle('dropState')).count, 0, 'a confirmed take removes the row');
 });
 
@@ -430,9 +503,7 @@ test('a full bag does not pre-gate a take: the reference asks the game anyway', 
   const result = await built.window.handle('dropTake', {}, [['Blinding Light of Destiny']]);
   // DropUi.btnTakeDrop_Click calls DropStack.GetDrop for the row and lets the game refuse it;
   // the window's bag check is not allowed to block a take the reference would send.
-  assert.deepStrictEqual(tap.sends, [
-    { direction: 'toServer', text: '%xt%zm%getDrop%battleon-1234%10414%' }
-  ]);
+  assert.deepStrictEqual(tap.sends, [{ direction: 'toServer', text: '%xt%zm%getDrop%battleon-1234%10414%' }]);
   assert.deepStrictEqual(result.taken, ['Blinding Light of Destiny']);
   assert.deepStrictEqual(result.failed, []);
 });
@@ -441,10 +512,18 @@ test('the window with no game access says so rather than offering a take it cann
   const built = build({
     tap: fakeTap(),
     game: {
-      readInventory: function () { return Promise.reject(new Error('this app has no game bridge channel')); },
-      readSlots: function () { return Promise.reject(new Error('this app has no game bridge channel')); },
-      readHouseItems: function () { return Promise.reject(new Error('this app has no game bridge channel')); },
-      readRoomId: function () { return Promise.reject(new Error('this app has no game bridge channel')); }
+      readInventory: function () {
+        return Promise.reject(new Error('this app has no game bridge channel'));
+      },
+      readSlots: function () {
+        return Promise.reject(new Error('this app has no game bridge channel'));
+      },
+      readHouseItems: function () {
+        return Promise.reject(new Error('this app has no game bridge channel'));
+      },
+      readRoomId: function () {
+        return Promise.reject(new Error('this app has no game bridge channel'));
+      }
     }
   });
   built.window.offer(item({ ItemID: 10414, sName: 'Blinding Light of Destiny' }));
@@ -468,7 +547,12 @@ test('Reject the ingame drop stops the list accepting them, and reaches the page
   // A drop arriving now is not offered: that is what "stops accepting drops" means here.
   built.window.offer(item({ ItemID: 10, sName: 'Later Drop' }));
   const state = await built.window.handle('dropState');
-  assert.deepStrictEqual(state.rows.map(function (r) { return r.name; }), ['Trash Drop']);
+  assert.deepStrictEqual(
+    state.rows.map(function (r) {
+      return r.name;
+    }),
+    ['Trash Drop']
+  );
 
   await built.window.handle('dropReject', {}, [false]);
   built.window.offer(item({ ItemID: 10, sName: 'Later Drop' }));
@@ -482,7 +566,12 @@ test('Reject and Blacklist removes the selected rows and holds the names for the
 
   const answer = await built.window.handle('dropBlacklist', {}, [['Trash Drop']]);
   assert.strictEqual(answer.blacklisted, 1);
-  assert.deepStrictEqual(answer.rows.map(function (r) { return r.name; }), ['Keeper']);
+  assert.deepStrictEqual(
+    answer.rows.map(function (r) {
+      return r.name;
+    }),
+    ['Keeper']
+  );
 
   // It is held for the session: the same name arriving again is not offered.
   built.window.offer(item({ ItemID: 9, sName: 'Trash Drop' }));
@@ -493,7 +582,10 @@ test('Clear asks only until the first Yes, then clears the rows without the blac
   const asked = [];
   let answer = false;
   const built = build({
-    confirmClear: function () { asked.push(true); return Promise.resolve(answer); },
+    confirmClear: function () {
+      asked.push(true);
+      return Promise.resolve(answer);
+    },
     tap: fakeTap()
   });
   built.window.offer(item({ ItemID: 9, sName: 'Trash Drop' }));
@@ -517,8 +609,7 @@ test('Clear asks only until the first Yes, then clears the rows without the blac
   assert.strictEqual(asked.length, 2, 'the confirmation is a one-time dialog');
   assert.strictEqual(later.cleared, true);
   assert.strictEqual(later.count, 0);
-  assert.ok(built.window.list().blacklisted().indexOf('keeper') !== -1,
-    'a later Clear leaves the blacklist standing');
+  assert.ok(built.window.list().blacklisted().indexOf('keeper') !== -1, 'a later Clear leaves the blacklist standing');
   // ...so the blacklisted name is still refused when it drops again.
   built.window.offer(item({ ItemID: 10, sName: 'Keeper' }));
   assert.strictEqual((await built.window.handle('dropState')).count, 0);
@@ -528,37 +619,49 @@ test('Clear asks only until the first Yes, then clears the rows without the blac
 test('ticking Reject ingame drop shows the reference information box once', async () => {
   const shown = [];
   const built = build({
-    showRejectInfo: function () { shown.push(dropWindowModule.REJECT_INFO); return Promise.resolve(); }
+    showRejectInfo: function () {
+      shown.push(dropWindowModule.REJECT_INFO);
+      return Promise.resolve();
+    }
   });
   await built.window.handle('dropReject', {}, [true]);
-  assert.deepStrictEqual(shown, [
-    'This option will not override Reject drop & whitelist system from bot manager'
-  ]);
+  assert.deepStrictEqual(shown, ['This option will not override Reject drop & whitelist system from bot manager']);
   await built.window.handle('dropReject', {}, [false]);
   await built.window.handle('dropReject', {}, [true]);
   assert.strictEqual(shown.length, 1, 'the box is shown once per session');
 });
 
-test('the drop window is the app\'s own kind: a sandboxed page, no Flash, its own preload', async () => {
-  const activated = await platform.activatePlugin({
-    source: 'bundled',
-    root: pluginRoot,
-    manifest: JSON.parse(fs.readFileSync(path.join(pluginRoot, 'plugin.json'), 'utf8'))
-  }, {
+test("the drop window is the app's own kind: a sandboxed page, no Flash, its own preload", async () => {
+  const activated = await bootClient({
     appVersion: appVersion,
-    appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
-    clearRequireCache: true,
-    log: function () {},
     deps: {
-      openFeatureWindow: function () { return {}; },
-      getPacketTap: function () { return platform.createPacketTap(); },
-      getPacketSender: function () { return function () { return true; }; }
+      openFeatureWindow: function () {
+        return {};
+      },
+      getPacketTap: function () {
+        return platform.createPacketTap();
+      },
+      getPacketSender: function () {
+        return function () {
+          return true;
+        };
+      }
     }
   });
-  const windows = activated.host._getState().featureWindows;
-  const found = windows.filter(function (w) { return w.id === DROP_WINDOW_ID; });
-  assert.strictEqual(found.length, 1, 'missing the drop window: ' +
-    JSON.stringify(windows.map(function (w) { return w.id; })));
+  const windows = activated.state.featureWindows;
+  const found = windows.filter(function (w) {
+    return w.id === DROP_WINDOW_ID;
+  });
+  assert.strictEqual(
+    found.length,
+    1,
+    'missing the drop window: ' +
+      JSON.stringify(
+        windows.map(function (w) {
+          return w.id;
+        })
+      )
+  );
 
   const config = found[0].config;
   assert.strictEqual(config.webPreferences.sandbox, true);
@@ -576,58 +679,89 @@ test('the drop window is the app\'s own kind: a sandboxed page, no Flash, its ow
 
   // The reference's own words for the window, and the menu and hotkey action it reaches it from.
   assert.strictEqual(found[0].title(), 'DropList');
-  const state = activated.host._getState();
+  const state = activated.state;
   const items = state.menus
     .map(function (contributor) {
       return contributor({ labels: { grimliteMenu: 'Grimlite' }, keybinds: {} });
     })
-    .reduce(function (all, group) { return all.concat(group); }, [])
-    .filter(function (menu) { return menu.label === 'Grimlite'; })
-    .reduce(function (all, menu) { return all.concat(menu.submenu); }, []);
-  const entry = items.filter(function (i) { return i.label === 'Drop Ui'; });
-  assert.strictEqual(entry.length, 1, 'the menu needs the reference\'s own Drop Ui entry (has ' +
-    items.map(function (i) { return i.label; }).join(', ') + ')');
+    .reduce(function (all, group) {
+      return all.concat(group);
+    }, [])
+    .filter(function (menu) {
+      return menu.label === 'Grimlite';
+    })
+    .reduce(function (all, menu) {
+      return all.concat(menu.submenu);
+    }, []);
+  const entry = items.filter(function (i) {
+    return i.label === 'Drop Ui';
+  });
+  assert.strictEqual(
+    entry.length,
+    1,
+    "the menu needs the reference's own Drop Ui entry (has " +
+      items
+        .map(function (i) {
+          return i.label;
+        })
+        .join(', ') +
+      ')'
+  );
 
   const opened = [];
-  const openedState = await platform.activatePlugin({
-    source: 'bundled',
-    root: pluginRoot,
-    manifest: JSON.parse(fs.readFileSync(path.join(pluginRoot, 'plugin.json'), 'utf8'))
-  }, {
+  const openedState = await bootClient({
     appVersion: appVersion,
-    appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
-    clearRequireCache: true,
-    log: function () {},
     deps: {
-      openFeatureWindow: function (id) { opened.push(id); return {}; },
-      getPacketTap: function () { return platform.createPacketTap(); },
-      getPacketSender: function () { return function () { return true; }; }
+      openFeatureWindow: function (id) {
+        opened.push(id);
+        return {};
+      },
+      getPacketTap: function () {
+        return platform.createPacketTap();
+      },
+      getPacketSender: function () {
+        return function () {
+          return true;
+        };
+      }
     }
   });
-  const live = openedState.host._getState();
+  const live = openedState.state;
   live.menus
     .map(function (contributor) {
       return contributor({ labels: { grimliteMenu: 'Grimlite' }, keybinds: {} });
     })
-    .reduce(function (all, group) { return all.concat(group); }, [])
-    .filter(function (menu) { return menu.label === 'Grimlite'; })
-    .reduce(function (all, menu) { return all.concat(menu.submenu); }, [])
-    .filter(function (i) { return i.label === 'Drop Ui'; })[0].click();
+    .reduce(function (all, group) {
+      return all.concat(group);
+    }, [])
+    .filter(function (menu) {
+      return menu.label === 'Grimlite';
+    })
+    .reduce(function (all, menu) {
+      return all.concat(menu.submenu);
+    }, [])
+    .filter(function (i) {
+      return i.label === 'Drop Ui';
+    })[0]
+    .click();
   assert.strictEqual(opened.length, 1, 'the entry opens exactly one window');
   assert.strictEqual(opened[0], DROP_WINDOW_ID);
 
-  const binding = live.keybinds.filter(function (k) { return k.id === 'grimliteDrop'; });
+  const binding = live.keybinds.filter(function (k) {
+    return k.id === 'grimliteDrop';
+  });
   assert.strictEqual(binding.length, 1, 'the reference\'s own "Show DropUi" action must be bindable');
-  assert.strictEqual(live.keybindDefaults.grimliteDrop, undefined,
-    'Grimlite ships no default hotkeys');
+  assert.strictEqual(live.keybindDefaults.grimliteDrop, undefined, 'Grimlite ships no default hotkeys');
   opened.length = 0;
   binding[0].action();
   assert.deepStrictEqual(opened, [DROP_WINDOW_ID]);
 });
 
-test('the drop window reaches its model through the window\'s own channels, and its own only', async () => {
+test("the drop window reaches its model through the window's own channels, and its own only", async () => {
   const built = build({});
-  assert.throws(function () { built.window.handle('nonsense'); }, /unknown drops channel/);
+  assert.throws(function () {
+    built.window.handle('nonsense');
+  }, /unknown drops channel/);
 
   const state = await built.window.handle('dropState');
   assert.ok(Array.isArray(state.rows));
@@ -635,14 +769,16 @@ test('the drop window reaches its model through the window\'s own channels, and 
   assert.ok(state.messages);
 });
 
-test('the drop window\'s game reads go through the reference loader\'s own names', async () => {
+test("the drop window's game reads go through the reference loader's own names", async () => {
   // The adapter is a mapping from a want to a name, and the names are the reference loader's
   // (ticket #48's surface). This drives the real surface with a stand-in bridge, so a name that
   // drifts or a path this test does not expect shows up here rather than in a live client.
   const bridge = bridgeModule.createGameAccess({
     log: function () {},
     bridge: {
-      attach: function () { return Promise.resolve({ ok: true }); },
+      attach: function () {
+        return Promise.resolve({ ok: true });
+      },
       call: function (callback, args) {
         const answers = {
           'world.myAvatar.items': [item({ ItemID: 10414, sName: 'Blinding Light of Destiny', sType: 'Sword' })],
@@ -661,28 +797,44 @@ test('the drop window\'s game reads go through the reference loader\'s own names
   const game = createDropGame(bridge);
 
   const inventory = await game.readInventory();
-  assert.deepStrictEqual(inventory.map(function (i) { return i.sName; }), ['Blinding Light of Destiny']);
+  assert.deepStrictEqual(
+    inventory.map(function (i) {
+      return i.sName;
+    }),
+    ['Blinding Light of Destiny']
+  );
   assert.deepStrictEqual(await game.readSlots(), { bag: 100, house: 25 });
-  assert.deepStrictEqual((await game.readHouseItems()).map(function (i) { return i.sName; }), ['Chair']);
+  assert.deepStrictEqual(
+    (await game.readHouseItems()).map(function (i) {
+      return i.sName;
+    }),
+    ['Chair']
+  );
   assert.strictEqual(await game.readRoomId(), 'battleon-1234');
 
   // A slot the game will not answer for is null, not 0: an unknown count must not read as a
   // full bag and block every drop.
-  const refusing = createDropGame(bridgeModule.createGameAccess({
-    log: function () {},
-    bridge: {
-      attach: function () { return Promise.resolve({ ok: true }); },
-      call: function (callback, args) {
-        if (args[0] === 'world.myAvatar.objData.iBagSlots') {
-          return Promise.resolve({ ok: true, value: JSON.stringify(50) });
+  const refusing = createDropGame(
+    bridgeModule.createGameAccess({
+      log: function () {},
+      bridge: {
+        attach: function () {
+          return Promise.resolve({ ok: true });
+        },
+        call: function (callback, args) {
+          if (args[0] === 'world.myAvatar.objData.iBagSlots') {
+            return Promise.resolve({ ok: true, value: JSON.stringify(50) });
+          }
+          return Promise.resolve({ ok: false, error: 'no member ' + args[0] });
         }
-        return Promise.resolve({ ok: false, error: 'no member ' + args[0] });
       }
-    }
-  }));
+    })
+  );
   assert.deepStrictEqual(await refusing.readSlots(), { bag: 50, house: null });
 
   // A read that fails rejects: an empty inventory would read as "nothing is owned", which would
   // make a stack look unstackable and block a takeable drop.
-  await assert.rejects(function () { return refusing.readInventory(); }, /no member/);
+  await assert.rejects(function () {
+    return refusing.readInventory();
+  }, /no member/);
 });

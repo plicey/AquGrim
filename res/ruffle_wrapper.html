@@ -23,7 +23,7 @@
   // Some Flash games talk to their servers over raw TCP, which Ruffle (sandboxed, no raw
   // sockets) cannot do directly. Every (host, port) pair such a game may connect to must be
   // pre-registered and redirected through our local WebSocket<->TCP relay (res/socketProxy.js).
-  // The owning plugin declares them in its wrap config (wrap.ruffle.socket), passed here as
+  // The owning game entry declares them in its wrap config (wrap.ruffle.socket), passed here as
   // the "cfg" parameter: { socket: { serversApi, fallbackHosts, policyPort } }. A game
   // without a socket section simply gets no relay.
   var cfg = {};

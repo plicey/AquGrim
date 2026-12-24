@@ -48,26 +48,20 @@ test('Settings keybinds tab builds its groups and rows from visible ids', () => 
   assert.ok(html.indexOf('PLATFORM_RESERVED_KEYBIND_IDS.has(key)') !== -1);
 });
 
-test('plugin settings layout plumbing has no remaining consumer or producer', () => {
-  const repoRoot = path.join(__dirname, '../..');
+test('plugin settings layout plumbing and host registration are removed', () => {
   const platform = require('../../res/platform');
   assert.strictEqual(platform.settingsRegistry, undefined);
   assert.strictEqual(fs.existsSync(path.join(repoRoot, 'res/platform/settings-registry.js')), false);
-  const { createPluginHost } = require('../../res/platform/plugin-host.js');
-  const host = createPluginHost({
-    manifest: {
-      id: 'settings-probe',
-      name: 'Settings probe',
-      version: '1.0.0',
-      apiVersion: 2,
-      main: 'main.js',
-      minAppVersion: '0.0.0'
-    },
-    pluginRoot: repoRoot,
+  const context = platform.createAppContext({
+    clientId: 'settings-probe',
+    appVersion: '1.0.0',
+    appDataDirectory: repoRoot,
+    bridgeCallbacks: [],
     deps: {}
   });
-  assert.strictEqual(typeof host.registerSettingsSection, 'undefined');
-  assert.strictEqual(typeof host.registerOptionDefaults, 'undefined');
-  assert.strictEqual(host._getState().settingsSections, undefined);
-  assert.strictEqual(host._getState().optionDefaults, undefined);
+  assert.strictEqual(typeof context.registerSettingsSection, 'undefined');
+  assert.strictEqual(typeof context.registerOptionDefaults, 'undefined');
+  const state = context.getState();
+  assert.strictEqual(state.settingsSections, undefined);
+  assert.strictEqual(state.optionDefaults, undefined);
 });

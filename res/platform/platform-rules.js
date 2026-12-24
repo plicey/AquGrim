@@ -1,6 +1,6 @@
-// Session rules owned by the platform itself (not by any plugin). They go through the
-// same applicator as plugin rules so that a plugin rule on the same webRequest event can
-// never replace them (Electron keeps one listener per event).
+// Session rules owned by the platform itself. They go through the same applicator as client
+// rules so that a client rule on the same webRequest event can never replace them (Electron
+// keeps one listener per event).
 
 // Ad / tracker hosts blocked in every window. Game traffic is never filtered here.
 const BLOCKED_HOST_PATTERNS = [

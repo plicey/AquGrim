@@ -6,7 +6,7 @@
 const REFERENCE_VERSION = 'Li 1.9.3b';
 const REFERENCE_RELEASE_DATE = '10-10-2026';
 
-const ABOUT_SUMMARY = 'AquGrim is a free desktop companion for AdventureQuest Worlds. ' +
+const ABOUT_SUMMARY = 'AquGrim is a free desktop client for AdventureQuest Worlds. ' +
     'It runs the classic Flash client in its own window and adds the Grimlite tools for it: ' +
     'the bot manager, auto attack, Maid, item pickup, equipment sets, packet tools and ' +
     'quality-of-life options.';

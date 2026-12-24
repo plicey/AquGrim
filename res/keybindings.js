@@ -36,7 +36,7 @@ const CACHE_STORAGES = [
 
 function customKeybinds() {
     var list = constant.listValidKeybindLocations;
-    const pluginDefaults = platform.pluginRuntime.getKeybindDefaults();
+    const clientDefaults = platform.runtime.getKeybindDefaults();
     const platformDefaults = Object.assign(
         {},
         constant.originalKeybinds,
@@ -59,14 +59,13 @@ function customKeybinds() {
                 const errorMsg = e.error + " " + e.message + "\n" +
                 "Check out " + jsonPath;
                 console.log(errorMsg);
-                const { dialog } = require('electron')
+                const dialog = require('electron').dialog;
                 const dialog_options = {
                     buttons: ['Oh no...'],
                     title:   "Error",
                     message: e.message,
                     detail:  "Check out " + jsonPath + " for the mistake.\n"+
                     "The program might continue as normal, but the custom keybings wont work.\n\n" +
-                    "Try checking out the KEYBINDING.MD file on github.\n" +
                     "Also try a JSON validation website/program if you are lost!\n"
                 };
                 dialog.showMessageBox(null,dialog_options);
@@ -74,15 +73,12 @@ function customKeybinds() {
         });
     }
 
-    const info = platform.pluginRuntime.getPluginInfo();
-    const activeId = (info && info.id) || '';
-
     finalKeybinds = platform.settingsMerge.mergeLoadedSettings({
-        activePluginId: activeId,
         platformDefaults: platformDefaults,
-        pluginDefaults: pluginDefaults,
+        clientDefaults: clientDefaults,
         topLevel: topLevel,
-        plugins: pluginsBlock
+        plugins: pluginsBlock,
+        ignoredKeys: platform.runtime.getIgnoredSettingKeys()
     });
     _migrateRuffleDefaults(topLevel);
     return finalKeybinds;
@@ -158,7 +154,7 @@ const processKeybings = function (){
     // REMEMBER, ADD KEYBIDING FUNC ALREADY EXECUTE ON THE FOCUSED WINDOW!!!
     
     if(constant.isDebugBuild){
-        // Debug-only shortcut. Alt+I is left free for plugins.
+        // Debug-only shortcut. Alt+I is left free for client shortcuts.
         addKeybind('Alt+Shift+I', (fw)=>{fw.webContents.openDevTools()},true);
     }
     
@@ -166,20 +162,20 @@ const processKeybings = function (){
     
     /// Shhh... secreat stuff
     if (k.swfLog == true) constant.enableSWFLogging();
-    // customUrl (and the local SWF override) are applied by the plugin runtime on top of the
-    // active plugin primary game: see plugin-runtime getPrimaryUrl().
+    // customUrl (and the local SWF override) are applied by the runtime on top of the
+    // client's primary game: see runtime getPrimaryUrl().
     if (k.useDirectWmode !== undefined) constant.setUseDirectWmode(k.useDirectWmode);
     if (k.enableDevTools == true) constant.enableDevTools();
 
-    const pluginBindings = platform.pluginRuntime.listKeybindBindings();
+    const clientBindings = platform.runtime.listKeybindBindings();
     activeDispatcher = platform.keybindDispatcher
         ? platform.keybindDispatcher.createDispatcher({
             platformActions: buildPlatformActions(),
-            pluginBindings: pluginBindings
+            clientBindings: clientBindings
         })
         : require('./platform/keybind-dispatcher.js').createDispatcher({
             platformActions: buildPlatformActions(),
-            pluginBindings: pluginBindings
+            clientBindings: clientBindings
         });
 
     // Platform chrome (always).
@@ -195,8 +191,8 @@ const processKeybings = function (){
         addKeybind(k.forward, function (fw) { activeDispatcher.run('forward', fw); }, true);
     }
 
-    if (pluginBindings.length) {
-        pluginBindings.forEach(function (binding) {
+    if (clientBindings.length) {
+        clientBindings.forEach(function (binding) {
             if (!binding || !binding.id || typeof binding.action !== 'function') return;
             if (activeDispatcher.PLATFORM_RESERVED[binding.id]) return;
             const accel = k[binding.id];
@@ -269,7 +265,7 @@ exports.runGameMenuAction = function(action, focusedWin) {
 };
 
 /// -------------------------------
-/// Settings screen IPC - reading/writing custom keybindings from aquastar.json
+/// Settings screen IPC - reading/writing custom keybindings from aquagrim.json
 /// -------------------------------
 
 // Whichever file is actually taking effect gets the write - inPathJsonPath wins the
@@ -282,14 +278,14 @@ ipcMain.handle('getKeybindings', () => {
     const defaults = Object.assign(
         {},
         constant.originalKeybinds,
-        platform.pluginRuntime.getKeybindDefaults()
+        platform.runtime.getKeybindDefaults()
     );
     let visibleIds = null;
     if (visibleKeybindIds) {
         visibleIds = Object.keys(defaults).filter(function (id) {
             return !!visibleKeybindIds[id];
         });
-        // Include plugin-only ids that are visible but not in originalKeybinds.
+        // Include client-only ids that are visible but not in originalKeybinds.
         Object.keys(visibleKeybindIds).forEach(function (id) {
             if (visibleIds.indexOf(id) === -1 && defaults[id] != null) {
                 visibleIds.push(id);
@@ -321,9 +317,8 @@ ipcMain.handle('saveKeybindings', (event, updatedBinds) => {
         try { existing = JSON.parse(fs.readFileSync(target)); }
         catch (e) { existing = {}; }
     }
-    const info = platform.pluginRuntime.getPluginInfo();
-    const activeId = (info && info.id) || '';
-    const next = platform.settingsMerge.splitSavePatch(updatedBinds || {}, activeId, existing);
+    const next = platform.settingsMerge.splitSavePatch(updatedBinds || {}, existing,
+        platform.runtime.getIgnoredSettingKeys());
     fs.writeFileSync(target, JSON.stringify(next, null, 4));
     return { savedTo: target };
 });
@@ -358,7 +353,7 @@ ipcMain.on('restartApp', () => {
 /// -------------------------------
 /// Settings screen IPC - custom SWF file management (see res/customSwf.js).
 /// A custom SWF found at boot puts the app in "custom swf" mode, which takes priority over
-/// the customUrl option above and over the active plugin's own primary game.
+/// the customUrl option above and over the client's own primary game.
 /// -------------------------------
 
 ipcMain.handle('getCustomSwfStatus', () => {

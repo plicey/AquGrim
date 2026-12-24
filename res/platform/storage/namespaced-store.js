@@ -1,18 +1,14 @@
-// Per-plugin JSON stores wrapping repositories/json-store.js.
-// A plugin may keep permanent legacy filenames by declaring storeAliases in its manifest;
-// otherwise stores are named aquagrim.<id>.<ns>.json.
+// Client JSON stores wrapping repositories/json-store.js.
+// The AquGrim client's legacy filenames are preserved exactly: aquagrim.<clientId>.<ns>.json.
 const path = require('path');
 const jsonStore = require('../../repositories/json-store.js');
 
-function resolveStoreFileName(pluginId, ns, aliases) {
-    if (aliases && Object.prototype.hasOwnProperty.call(aliases, ns)) {
-        return aliases[ns];
-    }
-    return 'aquagrim.' + pluginId + '.' + ns + '.json';
+function resolveStoreFileName(clientId, ns) {
+    return 'aquagrim.' + clientId + '.' + ns + '.json';
 }
 
-function resolveStorePath(appDataDirectory, pluginId, ns, aliases) {
-    return path.join(appDataDirectory, resolveStoreFileName(pluginId, ns, aliases));
+function resolveStorePath(appDataDirectory, clientId, ns) {
+    return path.join(appDataDirectory, resolveStoreFileName(clientId, ns));
 }
 
 function bindStore(filePath) {
@@ -31,36 +27,36 @@ function bindStore(filePath) {
 
 function createNamespacedStore(options) {
     if (!options || !options.appDataDirectory) {
-        throw new Error('[AquGrim:plugins] createNamespacedStore requires appDataDirectory');
+        throw new Error('createClientStore requires appDataDirectory');
     }
-    if (typeof options.pluginId !== 'string' || !options.pluginId) {
-        throw new Error('[AquGrim:plugins] createNamespacedStore requires pluginId');
+    const clientId = options.clientId || options.pluginId;
+    if (typeof clientId !== 'string' || !clientId) {
+        throw new Error('createClientStore requires clientId');
     }
 
     const appDataDirectory = options.appDataDirectory;
-    const pluginId = options.pluginId;
-    const aliases = options.aliases || null;
 
     function getStore(ns) {
         if (typeof ns !== 'string' || !ns) {
-            throw new Error('[AquGrim:plugins] getStore requires a namespace string');
+            throw new Error('getStore requires a namespace string');
         }
-        return bindStore(resolveStorePath(appDataDirectory, pluginId, ns, aliases));
+        return bindStore(resolveStorePath(appDataDirectory, clientId, ns));
     }
 
     return {
         getStore: getStore,
         resolveStorePath: function (ns) {
             if (typeof ns !== 'string' || !ns) {
-                throw new Error('[AquGrim:plugins] resolveStorePath requires a namespace string');
+                throw new Error('resolveStorePath requires a namespace string');
             }
-            return resolveStorePath(appDataDirectory, pluginId, ns, aliases);
+            return resolveStorePath(appDataDirectory, clientId, ns);
         }
     };
 }
 
 module.exports = {
     createNamespacedStore: createNamespacedStore,
+    createClientStore: createNamespacedStore,
     resolveStoreFileName: resolveStoreFileName,
     resolveStorePath: resolveStorePath
 };

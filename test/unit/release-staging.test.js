@@ -5,20 +5,28 @@ const path = require('path');
 
 const { verifyStaging, RUNTIME_ENTRIES, REQUIRED_FILES } = require('../../scripts/verify-staging.js');
 
-test('release staging copies the runtime tree, the client source and the plugin shim', () => {
+test('release staging copies the runtime tree and internal app/client entry files', () => {
   const buildScript = fs.readFileSync(path.join(__dirname, '../../scripts/build-arch.sh'), 'utf8');
 
-  // build-arch.sh stages by an explicit list. Every entry the app reads at runtime must be on it
-  // (plugins/ was missing once: the release started, found no game plugin and exited).
+  // build-arch.sh stages by an explicit list. Every entry the app reads at runtime must be on it.
   const staged = (buildScript.match(/cp -r \\\n([\s\S]*?)"\$WORKDIR\/"/) || [])[1] || '';
   RUNTIME_ENTRIES.filter((entry) => entry !== 'FlashPlayer').forEach((entry) => {
     assert.ok(staged.indexOf('"${ROOT}/' + entry + '"') !== -1, 'release staging must copy ' + entry);
   });
+  assert.strictEqual(staged.indexOf('"${ROOT}/plugins"'), -1, 'release staging no longer copies plugins/');
   assert.ok(buildScript.indexOf('verify-staging.js') !== -1, 'release staging must verify what it staged');
   assert.ok(buildScript.indexOf('FlashPlayer/') !== -1);
   REQUIRED_FILES.forEach((fileName) => {
     assert.ok(fs.existsSync(path.join(__dirname, '../..', fileName)), fileName + ' must exist');
   });
+  ['src/app/index.js', 'src/client/main.js', 'src/client/assets/aqua-bridge.swf'].forEach((file) => {
+    assert.ok(REQUIRED_FILES.indexOf(file) !== -1, 'required files must include ' + file);
+  });
+  assert.ok(
+    REQUIRED_FILES.some((file) => /^src\/client\/features\/.+\/.*\.html$/.test(file)),
+    'required files must include at least one client feature page'
+  );
+  assert.strictEqual(RUNTIME_ENTRIES.indexOf('plugins'), -1, 'plugins/ is no longer a runtime entry');
 });
 
 function tmpDir() {
@@ -42,11 +50,11 @@ test('verify-staging reports every runtime entry that is missing', () => {
   }
 });
 
-test('verify-staging fails a staged app missing the relocated client source or bridge asset', () => {
+test('verify-staging fails a staged app missing the internal runtime or client files', () => {
   const root = path.join(__dirname, '../..');
   const dir = tmpDir();
   try {
-    ['res', 'Icon', 'plugins', 'src'].forEach((name) =>
+    ['res', 'Icon', 'src'].forEach((name) =>
       fs.cpSync(path.join(root, name), path.join(dir, name), { recursive: true })
     );
     fs.mkdirSync(path.join(dir, 'FlashPlayer'));
@@ -65,42 +73,29 @@ test('verify-staging fails a staged app missing the relocated client source or b
       );
       fs.writeFileSync(full, saved);
     });
+
+    fs.rmSync(path.join(dir, 'src'), { recursive: true, force: true });
+    assert.ok(verifyStaging(dir).some((p) => p.indexOf("missing 'src'") !== -1));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('verify-staging fails a staged app that has no bundled game plugin (the release bug)', () => {
+test('verify-staging requires no plugins directory or manifest', () => {
   const root = path.join(__dirname, '../..');
   const dir = tmpDir();
   try {
-    // A staged folder as the old release built it: everything except plugins/ content.
     ['res', 'Icon', 'src'].forEach((name) =>
       fs.cpSync(path.join(root, name), path.join(dir, name), { recursive: true })
     );
     fs.mkdirSync(path.join(dir, 'FlashPlayer'));
     fs.mkdirSync(path.join(dir, 'node_modules'));
-    fs.mkdirSync(path.join(dir, 'plugins'));
     fs.copyFileSync(path.join(root, 'main.js'), path.join(dir, 'main.js'));
     fs.copyFileSync(path.join(root, 'package.json'), path.join(dir, 'package.json'));
-
-    const problems = verifyStaging(dir);
-    assert.ok(
-      problems.some((p) => p.indexOf('no bundled plugin can be discovered') !== -1),
-      problems.join('; ')
-    );
-    assert.ok(
-      problems.some((p) => p.indexOf('no bundled default plugin') !== -1),
-      problems.join('; ')
-    );
-
-    // Copy the real plugin back in: the same folder now passes.
-    fs.cpSync(path.join(root, 'plugins'), path.join(dir, 'plugins'), { recursive: true });
+    assert.strictEqual(fs.existsSync(path.join(dir, 'plugins')), false);
     assert.deepStrictEqual(verifyStaging(dir), []);
-
-    // A default plugin whose entry file is gone is caught too.
-    fs.rmSync(path.join(dir, 'plugins', 'grimlite-parity', 'main.js'));
-    assert.ok(verifyStaging(dir).some((p) => p.indexOf('default plugin main is missing') !== -1));
+    fs.rmSync(path.join(dir, 'src', 'client', 'main.js'));
+    assert.ok(verifyStaging(dir).some((p) => p.indexOf("missing 'src/client/main.js'") !== -1));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

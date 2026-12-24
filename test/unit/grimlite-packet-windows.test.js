@@ -10,12 +10,13 @@ const path = require('path');
 const vm = require('vm');
 
 const platform = require('../../res/platform');
-const { createNamespacedStore } = require('../../res/platform/storage/namespaced-store.js');
+const { createClientStore } = require('../../res/platform/storage/namespaced-store.js');
 const spammer = require('../../src/client/features/packets/spammer.js');
 const framesApi = require('../../src/client/features/packets/frames.js');
 
+const { bootClient } = require('../helpers/client-context.js');
+
 const repoRoot = path.join(__dirname, '../..');
-const pluginRoot = path.join(repoRoot, 'plugins/grimlite-parity');
 const clientRoot = path.join(repoRoot, 'src/client');
 const featureDir = path.join(clientRoot, 'features/packets');
 const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
@@ -23,19 +24,9 @@ const SPAMMER_ID = 'grimlite-parity-packet-spammer';
 const TAMPERER_ID = 'grimlite-parity-packet-tamperer';
 
 async function activateParity(deps) {
-  const discovered = platform.discoverPlugins({
-    bundledDir: path.join(repoRoot, 'plugins'),
-    appVersion: appVersion
-  });
-  const plugin = discovered.plugins.filter(function (p) {
-    return p.manifest.id === 'grimlite-parity';
-  })[0];
-  assert.ok(plugin, 'the parity plugin must be discovered: ' + discovered.errors.join('; '));
-  return platform.activatePlugin(plugin, {
+  return bootClient({
     appVersion: appVersion,
     appDataDirectory: fs.mkdtempSync(path.join(os.tmpdir(), 'aquastar-packetwin-')),
-    clearRequireCache: true,
-    log: function () {},
     deps: Object.assign(
       {
         openFeatureWindow: function () {
@@ -100,7 +91,7 @@ function tapHarness() {
 
 test("the two windows are the app's own kind: sandboxed pages, no Flash, each with a preload", async () => {
   const activated = await activateParity();
-  const windows = activated.host._getState().featureWindows;
+  const windows = activated.state.featureWindows;
 
   [
     [SPAMMER_ID, 'spammer.html'],
@@ -167,7 +158,7 @@ test("the Packets menu carries the reference's own three tools, in the reference
       return {};
     }
   });
-  const state = activated.host._getState();
+  const state = activated.state;
   const menus = [].concat.apply(
     [],
     state.menus.map(function (contributor) {
@@ -331,9 +322,9 @@ test("the spammer window keeps and loads the reference's own list, and remembers
   fs.copyFileSync(path.join(__dirname, '../fixtures/grimlite-spammer/elsewhere.xml'), file);
 
   const asked = [];
-  const store = createNamespacedStore({
+  const store = createClientStore({
     appDataDirectory: appData,
-    pluginId: 'grimlite-parity'
+    clientId: 'grimlite-parity'
   }).getStore('spammer');
   const window_ = require('../../src/client/features/packets/spammer-window.js').createSpammerWindow({
     packets: {
@@ -465,7 +456,7 @@ test('a Start from the page walks the list, tells that window which row is going
         };
       }
     })
-  ).host._getState();
+  ).state;
   const start = handlerFor(state, 'spammerStart');
   const stop = handlerFor(state, 'spammerStop');
   const window_ = fakeWindow();
@@ -529,7 +520,7 @@ test('the tamperer window captures per switch and sends each side through the sa
         };
       }
     })
-  ).host._getState();
+  ).state;
   const watch = handlerFor(state, 'tampererWatch');
   const unwatch = handlerFor(state, 'tampererUnwatch');
   const sendToServer = handlerFor(state, 'tampererSendToServer');
@@ -597,7 +588,7 @@ test("the tamperer filter is applied when a frame arrives, with the reference's 
         };
       }
     })
-  ).host._getState();
+  ).state;
   const watch = handlerFor(state, 'tampererWatch');
   const setFilter = handlerFor(state, 'tampererFilter');
   const window_ = fakeWindow();
@@ -640,7 +631,7 @@ test('a closed spammer window stops its loop instead of sending invisibly', asyn
         };
       }
     })
-  ).host._getState();
+  ).state;
   const start = handlerFor(state, 'spammerStart');
   const window_ = fakeWindow();
 
@@ -670,7 +661,7 @@ test('closing the tamperer window releases the tap and clears its switches', asy
         return harness.tap;
       }
     })
-  ).host._getState();
+  ).state;
   const watch = handlerFor(state, 'tampererWatch');
   const window_ = fakeWindow();
   const base = harness.tap.subscriberCount();
@@ -694,31 +685,16 @@ test('closing the tamperer window releases the tap and clears its switches', asy
   assert.strictEqual(fresh.sent.length, 0);
 });
 
-// The two permissions are separate on purpose, and each tool gets exactly the surface it holds.
-test('a plugin holding send but not tap, or tap but not send, gets its own surface', async () => {
-  const manifest = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'plugin.json'), 'utf8'));
-  ['packet-tap', 'packet-send'].forEach(function (permission) {
-    assert.ok(
-      manifest.permissions.indexOf(permission) !== -1,
-      'the plugin declares both, because it ships tools on both sides: ' + permission
-    );
-  });
-
-  // The spammer is the write-only tool: its window half never subscribes to the tap.
+// Reading and writing game traffic have separate surfaces, and each tool uses only its own.
+test('packets.on and packets.send are independent surfaces', async () => {
   const spammerSource = ['spammer.js', 'spammer-window.js']
     .map(function (file) {
       return fs.readFileSync(path.join(featureDir, file), 'utf8');
     })
     .join('\n');
-  assert.strictEqual(
-    /packets\.on\(/.test(spammerSource),
-    false,
-    'the spammer sends and never reads: it must not need packet-tap'
-  );
+  assert.strictEqual(/packets\.on\(/.test(spammerSource), false, 'the spammer sends and never reads the tap');
   assert.ok(/packets\.send\(/.test(spammerSource), 'the spammer sends through packets.send');
 
-  // The tamperer needs both, and says so rather than drawing a dead window: without the tap its
-  // watch call throws the Host's own refusal, which the page reports.
   const tampererSource = ['tamperer.js', 'tamperer-window.js']
     .map(function (file) {
       return fs.readFileSync(path.join(featureDir, file), 'utf8');
@@ -729,15 +705,10 @@ test('a plugin holding send but not tap, or tap but not send, gets its own surfa
     'the tamperer reads and writes'
   );
 
-  const noTap = platform.createPluginHost({
-    manifest: Object.assign({}, manifest, {
-      permissions: manifest.permissions.filter(function (p) {
-        return p !== 'packet-tap';
-      })
-    }),
-    pluginRoot: pluginRoot,
+  const noTap = platform.createAppContext({
     appVersion: appVersion,
     appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
+    bridgeCallbacks: [],
     log: function () {},
     deps: {
       getPacketSender: function () {
@@ -754,21 +725,17 @@ test('a plugin holding send but not tap, or tap but not send, gets its own surfa
   );
   assert.throws(function () {
     noTap.packets.on('frame', function () {});
-  }, /without permission "packet-tap"/);
+  }, /packet tap is not available/);
 
-  const noSend = platform.createPluginHost({
-    manifest: Object.assign({}, manifest, {
-      permissions: manifest.permissions.filter(function (p) {
-        return p !== 'packet-send';
-      })
-    }),
-    pluginRoot: pluginRoot,
+  const tap = platform.createPacketTap();
+  const noSend = platform.createAppContext({
     appVersion: appVersion,
     appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
+    bridgeCallbacks: [],
     log: function () {},
     deps: {
       getPacketTap: function () {
-        return platform.createPacketTap();
+        return tap;
       }
     }
   });
@@ -779,25 +746,19 @@ test('a plugin holding send but not tap, or tap but not send, gets its own surfa
   );
   assert.throws(function () {
     noSend.packets.send({ direction: 'toServer', text: '%xt%zm%x%' });
-  }, /without permission "packet-send"/);
+  }, /not steering game traffic/);
 });
 
-test('the packet windows need no permission the manifest does not declare', async () => {
-  const manifest = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'plugin.json'), 'utf8'));
-  assert.strictEqual(
-    manifest.permissions.indexOf('unsafe-renderer'),
-    -1,
-    'these windows need no unsafe renderer: they load no Flash'
-  );
+test('the packet windows are registered through the internal context', async () => {
   const activated = await activateParity();
-  const state = activated.host._getState();
+  const state = activated.state;
   [SPAMMER_ID, TAMPERER_ID].forEach(function (id) {
     assert.strictEqual(
       state.featureWindows.filter(function (w) {
         return w.id === id;
       }).length,
       1,
-      'activating registers ' + id + '; a missing permission would have thrown first'
+      'activating registers ' + id
     );
   });
 });
@@ -1184,7 +1145,7 @@ test('a refused relay is reported as not written by all three windows, never thr
         return refusal;
       }
     })
-  ).host._getState();
+  ).state;
   assert.deepStrictEqual(
     await handlerFor(state, 'packetsSend')({}, '%xt%zm%once%'),
     { sent: false },
@@ -1239,7 +1200,7 @@ test("the sniffer's 0-times Spammer runs until Stop, through the send path", asy
         return sender;
       }
     }).then(function (activated) {
-      return activated.host._getState();
+      return activated.state;
     });
   };
   let state = await activate();
@@ -1409,7 +1370,7 @@ test('the tamperer page disables only the button that is sending, and Clear is a
 });
 
 test('packet windows do not ask the player to enable automatic steering', async () => {
-  const state = (await activateParity()).host._getState();
+  const state = (await activateParity()).state;
   const channels = ['packetsSteering', 'spammerSteering', 'tampererSteering'];
   for (const channel of channels) {
     const answer = await handlerFor(state, channel)({});

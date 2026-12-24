@@ -1,6 +1,6 @@
 // AboutForm.cs's btnLoadSWF_Click re-initialises the game movie (InitFlashMovie with the field
 // the user typed). This port reloads each window the platform already classifies as this
-// plugin's game, which also covers the local-origin form of the URL and any window opened from
+// client's game, which also covers the local-origin form of the URL and any window opened from
 // the chrome later. `isGameUrl` is the platform's classifier, handed in rather than guessed.
 
 /**

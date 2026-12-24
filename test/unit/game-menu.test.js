@@ -12,10 +12,10 @@ test('game menu is optional by default and keeps platform AquaStar chrome', () =
   assert.ok(menu.indexOf('exports.getGameMenu') !== -1);
   assert.ok(menu.indexOf('platformAquaStarMenu') !== -1);
   assert.ok(menu.indexOf('platformToolsMenu') === -1);
-  assert.ok(menu.indexOf('pluginContributorMenus') !== -1);
+  assert.ok(menu.indexOf('clientContributorMenus') !== -1);
 });
 
-test('originalKeybinds are platform-only; client ids live on the client plugin', () => {
+test('originalKeybinds are platform-only; client ids live on the client', () => {
   const constants = fs.readFileSync(path.join(__dirname, '../../res/const.js'), 'utf8');
   const platformBlock = constants.slice(
     constants.indexOf('const originalKeybinds'),

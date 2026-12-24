@@ -47,29 +47,25 @@ test('aqlite_old.swf is accepted beside the app and is removed with the other ov
   }
 });
 
-test('custom-game.swf wins over the legacy alias and manifest aliases are additive', () => {
+test('custom-game.swf wins over the legacy alias and removeAll removes both names', () => {
   const ctx = setup();
   try {
     const legacy = path.join(ctx.appDataDirectory, 'aqlite_old.swf');
     const managed = path.join(ctx.appDataDirectory, 'custom-game.swf');
-    const extra = path.join(ctx.appDataDirectory, 'older-name.swf');
     fs.writeFileSync(legacy, 'legacy');
     fs.writeFileSync(managed, 'managed');
     assert.strictEqual(ctx.swf.activePath(), managed);
-
-    ctx.swf.setAliases(['older-name.swf']);
     assert.ok(ctx.swf.names().indexOf('aqlite_old.swf') !== -1, 'legacy alias stays accepted');
-    assert.ok(ctx.swf.names().indexOf('older-name.swf') !== -1, 'declared alias is added');
+    assert.strictEqual(typeof ctx.swf.setAliases, 'undefined', 'manifest aliases are gone');
 
     fs.unlinkSync(managed);
-    assert.strictEqual(ctx.swf.activePath(), legacy, 'legacy alias is searched before additional aliases');
-    fs.unlinkSync(legacy);
-    fs.writeFileSync(extra, 'extra');
-    assert.strictEqual(ctx.swf.activePath(), extra);
+    assert.strictEqual(ctx.swf.activePath(), legacy, 'legacy alias is searched after the managed name');
 
-    ctx.swf.setAliases(undefined);
+    fs.writeFileSync(managed, 'managed');
+    ctx.swf.removeAll();
+    assert.strictEqual(fs.existsSync(managed), false);
+    assert.strictEqual(fs.existsSync(legacy), false);
     assert.strictEqual(ctx.swf.activePath(), null);
-    assert.ok(ctx.swf.names().indexOf('aqlite_old.swf') !== -1, 'clearing aliases never disables the legacy name');
   } finally {
     fs.rmSync(ctx.root, { recursive: true, force: true });
   }

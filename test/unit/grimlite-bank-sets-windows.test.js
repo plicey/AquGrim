@@ -3,12 +3,12 @@
 // channels that reach the logic and the dialogs. Everything that needs live
 // game state is reported as unwired here rather than faked; the manual side is on
 // docs/FLASH_CHECKLIST.md.
+const { bootClient } = require('../helpers/client-context.js');
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const url = require('url');
 
-const platform = require('../../res/platform');
 const {
   createBankWindow,
   createFromHost: createBankWindowFromHost
@@ -17,32 +17,23 @@ const { createSetsWindow } = require('../../src/client/features/sets/sets-window
 const bridge = require('../../src/client/bridge.js');
 
 const repoRoot = path.join(__dirname, '../..');
-const pluginRoot = path.join(repoRoot, 'plugins/grimlite-parity');
 const clientRoot = path.join(repoRoot, 'src/client');
 const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
 
 const WINDOW_IDS = ['grimlite-parity-bank', 'grimlite-parity-sets'];
 
 function activateParity(deps) {
-  return platform.activatePlugin({
-    source: 'bundled',
-    root: pluginRoot,
-    manifest: JSON.parse(fs.readFileSync(path.join(pluginRoot, 'plugin.json'), 'utf8'))
-  }, {
-    appVersion: appVersion,
-    appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
-    clearRequireCache: true,
-    log: function () {},
-    deps: deps || {}
-  });
+  return bootClient({ appVersion: appVersion, deps: deps || {} });
 }
 
-test('the Bank window is registered in the app\'s window conventions', async () => {
+test("the Bank window is registered in the app's window conventions", async () => {
   const activated = await activateParity();
-  const windows = activated.host._getState().featureWindows;
+  const windows = activated.state.featureWindows;
 
   WINDOW_IDS.forEach(function (id) {
-    const found = windows.filter(function (w) { return w.id === id; });
+    const found = windows.filter(function (w) {
+      return w.id === id;
+    });
     assert.strictEqual(found.length, 1, 'missing feature window ' + id);
     const config = found[0].config;
     assert.strictEqual(config.webPreferences.sandbox, true, id + ' must be sandboxed');
@@ -61,11 +52,24 @@ test('the Bank window is registered in the app\'s window conventions', async () 
     assert.ok(source.indexOf("require('electron')") !== -1, id + ' preload needs electron');
     assert.strictEqual(source.indexOf("require('../"), -1, id + ' preload must stay self-contained');
   });
-  assert.ok(windows.some(function (w) { return w.id === 'grimlite-parity-sets'; }));
-  const channels = activated.host._getState().ipcHandlers.map(function (entry) { return entry.channel; });
-  ['listSets', 'setInventoryRows', 'openSet', 'saveSet', 'saveEquippedSet', 'equipSet', 'setMessages'].forEach(function (name) {
-    assert.ok(channels.some(function (channel) { return channel.endsWith(':' + name); }), 'missing Sets IPC ' + name);
+  assert.ok(
+    windows.some(function (w) {
+      return w.id === 'grimlite-parity-sets';
+    })
+  );
+  const channels = activated.state.ipcHandlers.map(function (entry) {
+    return entry.channel;
   });
+  ['listSets', 'setInventoryRows', 'openSet', 'saveSet', 'saveEquippedSet', 'equipSet', 'setMessages'].forEach(
+    function (name) {
+      assert.ok(
+        channels.some(function (channel) {
+          return channel.endsWith(':' + name);
+        }),
+        'missing Sets IPC ' + name
+      );
+    }
+  );
 });
 
 test('the Grimlite menu shows Bank and Sets', async () => {
@@ -77,28 +81,40 @@ test('the Grimlite menu shows Bank and Sets', async () => {
     }
   });
 
-  const state = activated.host._getState();
+  const state = activated.state;
   // This plugin contributes more than one top-level menu (Packets joined in #26), so the
   // Grimlite one is found by its label rather than by position.
   const menus = state.menus
     .map(function (contributor) {
       return contributor({ labels: { grimliteMenu: 'Grimlite' }, keybinds: {} });
     })
-    .reduce(function (all, group) { return all.concat(group); }, []);
+    .reduce(function (all, group) {
+      return all.concat(group);
+    }, []);
   const submenu = menus.filter(function (menu) {
     return menu.label === 'Grimlite';
   })[0].submenu;
-  const labels = submenu.map(function (item) { return item.label; });
+  const labels = submenu.map(function (item) {
+    return item.label;
+  });
   // Bank is reachable from Grimlite; Sets has no shell surface.
   assert.ok(labels.indexOf('Bank') !== -1, 'no Bank entry: ' + labels.join(', '));
   assert.ok(labels.indexOf('Sets') !== -1);
-  submenu.filter(function (item) { return item.label === 'Sets'; })[0].click();
+  submenu
+    .filter(function (item) {
+      return item.label === 'Sets';
+    })[0]
+    .click();
 
-  submenu.filter(function (item) { return item.label === 'Bank'; })[0].click();
+  submenu
+    .filter(function (item) {
+      return item.label === 'Bank';
+    })[0]
+    .click();
   assert.deepStrictEqual(opened, [WINDOW_IDS[1], WINDOW_IDS[0]]);
 });
 
-test('the reference\'s Show Bank hotkey action is bindable, and defaults to a key of its own', async () => {
+test("the reference's Show Bank hotkey action is bindable, and defaults to a key of its own", async () => {
   const fired = [];
   const activated = await activateParity({
     openFeatureWindow: function (id) {
@@ -106,14 +122,13 @@ test('the reference\'s Show Bank hotkey action is bindable, and defaults to a ke
       return {};
     }
   });
-  const state = activated.host._getState();
+  const state = activated.state;
 
   const bank = state.keybinds.filter(function (binding) {
     return binding.id === 'grimliteBank';
   });
   assert.strictEqual(bank.length, 1, "the reference's Show Bank action must be bindable");
-  assert.strictEqual(state.keybindDefaults.grimliteBank, undefined,
-    'Grimlite ships no default hotkeys');
+  assert.strictEqual(state.keybindDefaults.grimliteBank, undefined, 'Grimlite ships no default hotkeys');
   bank[0].action();
   assert.deepStrictEqual(fired, ['grimlite-parity-bank']);
 
@@ -121,21 +136,23 @@ test('the reference\'s Show Bank hotkey action is bindable, and defaults to a ke
   assert.strictEqual(state.keybindDefaults.grimliteSets, undefined);
 });
 
-test('the Bank window reaches its logic through the window\'s own channels', async () => {
+test("the Bank window reaches its logic through the window's own channels", async () => {
   const calls = [];
   const game = {
     readInventory: function () {
       calls.push('readInventory');
-      return Promise.resolve([
-        { id: 1, name: 'Sword of Awe', category: 'Sword', isAcItem: false, isEquipped: false }
-      ]);
+      return Promise.resolve([{ id: 1, name: 'Sword of Awe', category: 'Sword', isAcItem: false, isEquipped: false }]);
     },
-    readBankSlots: function () { return Promise.resolve({ total: 10, used: 0 }); },
+    readBankSlots: function () {
+      return Promise.resolve({ total: 10, used: 0 });
+    },
     transferToBank: function (name) {
       calls.push('transfer:' + name);
       return Promise.resolve();
     },
-    sleep: function () { return Promise.resolve(); }
+    sleep: function () {
+      return Promise.resolve();
+    }
   };
   const window = createBankWindow({ game: game });
 
@@ -144,21 +161,22 @@ test('the Bank window reaches its logic through the window\'s own channels', asy
     acChoices: require(path.join(clientRoot, 'features/bank/bank.js')).AC_CHOICES
   });
 
-  const result = await window.handle('bankCategory', null, [
-    { category: 'Sword', ac: false, allExcept: false }
-  ]);
+  const result = await window.handle('bankCategory', null, [{ category: 'Sword', ac: false, allExcept: false }]);
   assert.deepStrictEqual(result, { transferred: 1, total: 1, error: null });
   assert.deepStrictEqual(calls, ['readInventory', 'transfer:Sword of Awe']);
 });
 
 test('the Bank window reads plugin messages after activation has merged its locale', async () => {
   let messages = {};
-  const window = createBankWindowFromHost({
-    getLocaleStrings: function (namespace) {
-      assert.strictEqual(namespace, 'bankMessages');
-      return messages;
-    }
-  }, { game: {} });
+  const window = createBankWindowFromHost(
+    {
+      getLocaleStrings: function (namespace) {
+        assert.strictEqual(namespace, 'bankMessages');
+        return messages;
+      }
+    },
+    { game: {} }
+  );
 
   messages = require('../../src/client/locales/en-US.js').bankMessages;
   const loaded = await window.handle('bankMessages');
@@ -173,9 +191,7 @@ test('a Bank window with no game access reports that, instead of pretending to t
   const game = bridge.createGameAccess({ log: function () {} });
   const window = createBankWindow({ game: game });
 
-  const result = await window.handle('bankCategory', null, [
-    { category: 'Sword', ac: false, allExcept: false }
-  ]);
+  const result = await window.handle('bankCategory', null, [{ category: 'Sword', ac: false, allExcept: false }]);
   assert.strictEqual(result.transferred, 0);
   assert.strictEqual(result.error, bridge.ERRORS.unchannelled);
 });
@@ -202,14 +218,19 @@ test('the Sets window lists, adds, saves, opens, clears and equips through its c
   const window = createSetsWindow({
     game: game,
     dialogs: {
-      list: function () { return Promise.resolve([{ name: 'mine.gset', path: 'mine.gset' }]); },
-      open: function () { return Promise.resolve({ canceled: true }); },
+      list: function () {
+        return Promise.resolve([{ name: 'mine.gset', path: 'mine.gset' }]);
+      },
+      open: function () {
+        return Promise.resolve({ canceled: true });
+      },
       openByPath: function (relative) {
         const file = path.join(setsDir, relative);
         return Promise.resolve({
-          canceled: false, path: file,
-          entries: require(path.join(clientRoot, 'features/sets/sets.js'))
-            .parseSet(fs.readFileSync(file, 'utf8')).entries,
+          canceled: false,
+          path: file,
+          entries: require(path.join(clientRoot, 'features/sets/sets.js')).parseSet(fs.readFileSync(file, 'utf8'))
+            .entries,
           error: null
         });
       },
@@ -225,13 +246,21 @@ test('the Sets window lists, adds, saves, opens, clears and equips through its c
   });
 
   const added = await window.handle('setInventoryRows');
-  assert.strictEqual(added.rows.filter(function (row) { return row.entry !== null; }).length, 3);
+  assert.strictEqual(
+    added.rows.filter(function (row) {
+      return row.entry !== null;
+    }).length,
+    3
+  );
 
   const opened = await window.handle('openSet', null, ['mine.gset']);
   assert.strictEqual(opened.error, null);
-  assert.deepStrictEqual(opened.entries.map(function (e) { return e.name; }), [
-    'Blinding Light of Destiny', 'ArchPaladin', "Sepulchure's Armor"
-  ]);
+  assert.deepStrictEqual(
+    opened.entries.map(function (e) {
+      return e.name;
+    }),
+    ['Blinding Light of Destiny', 'ArchPaladin', "Sepulchure's Armor"]
+  );
 
   assert.match((await window.handle('equipSet', null, [[]])).error, /Select/);
 
@@ -240,7 +269,9 @@ test('the Sets window lists, adds, saves, opens, clears and equips through its c
   assert.strictEqual(saved.length, 1);
 
   // An unknown channel is refused rather than answered with something plausible.
-  assert.throws(function () { window.handle('nonsense'); }, /unknown sets channel/);
+  assert.throws(function () {
+    window.handle('nonsense');
+  }, /unknown sets channel/);
 });
 
 test('Sets serializes requests across IPC clicks and saves the equipped snapshot via existing dialog', async () => {
@@ -249,12 +280,25 @@ test('Sets serializes requests across IPC clicks and saves the equipped snapshot
   let saved;
   const item = { name: 'Cape', category: 'Cape', isEquipped: false };
   const window = createSetsWindow({
-    game: { readInventory: async () => [item], sleep: async () => {},
-      equipItem: () => { count++; return new Promise(resolve => { release = resolve; }); } },
-    dialogs: { save: async entries => { saved = entries; return { error: null }; } }
+    game: {
+      readInventory: async () => [item],
+      sleep: async () => {},
+      equipItem: () => {
+        count++;
+        return new Promise((resolve) => {
+          release = resolve;
+        });
+      }
+    },
+    dialogs: {
+      save: async (entries) => {
+        saved = entries;
+        return { error: null };
+      }
+    }
   });
   const pending = window.handle('equipSet', null, [[{ type: 'Cape', name: 'Cape' }]]);
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.match((await window.handle('equipSet', null, [[{ type: 'Cape', name: 'Cape' }]])).error, /already running/);
   release(true);
   assert.strictEqual((await pending).requested, 1);
@@ -265,23 +309,29 @@ test('Sets serializes requests across IPC clicks and saves the equipped snapshot
   assert.strictEqual((await window.handle('equipSet', null, [[{ type: 'Cape', name: 'Cape' }]])).skipped, 1);
 });
 
-
 test('toolbar and Sets window share the equip guard, including file loading and failures', async () => {
   let release;
   let reads = 0;
   const entries = [{ type: 'Cape', name: 'Cape' }];
   const window = createSetsWindow({
-    dialogs: { openByPath: async function (target) {
-      reads++;
-      if (target === '../outside.gset') return { error: 'outside sets folder' };
-      return { entries: entries };
-    } },
-    game: { readInventory: async () => [{ name: 'Cape', category: 'Cape' }],
+    dialogs: {
+      openByPath: async function (target) {
+        reads++;
+        if (target === '../outside.gset') return { error: 'outside sets folder' };
+        return { entries: entries };
+      }
+    },
+    game: {
+      readInventory: async () => [{ name: 'Cape', category: 'Cape' }],
       sleep: async () => {},
-      equipItem: () => new Promise(resolve => { release = resolve; }) }
+      equipItem: () =>
+        new Promise((resolve) => {
+          release = resolve;
+        })
+    }
   });
   const toolbar = window.handle('equipSavedSet', null, ['farm.gset']);
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.match((await window.handle('equipSet', null, [entries])).error, /already running/);
   assert.match((await window.handle('equipSavedSet', null, ['farm.gset'])).error, /already running/);
   assert.strictEqual(reads, 1);
@@ -289,7 +339,7 @@ test('toolbar and Sets window share the equip guard, including file loading and 
   assert.strictEqual((await toolbar).requested, 1);
   assert.match((await window.handle('equipSavedSet', null, ['../outside.gset'])).error, /outside/);
   const editor = window.handle('equipSet', null, [entries]);
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.match((await window.handle('equipSavedSet', null, ['farm.gset'])).error, /already running/);
   release(true);
   assert.strictEqual((await editor).requested, 1);

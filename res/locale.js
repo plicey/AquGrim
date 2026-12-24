@@ -5,9 +5,9 @@ let   lang       = "en-US";
 let   pathToFile;
 const langFolder = "po";
 
-// Pending plugin catalogs keyed by locale id (e.g. 'en-US'). Applied in detectLang
-// and whenever mergePluginLocales is called after strings are loaded.
-let pendingPluginCatalog = null;
+// Pending client catalog keyed by locale id (e.g. 'en-US'). Applied in detectLang and whenever
+// mergeClientLocales is called after strings are loaded.
+let pendingClientCatalog = null;
 
 const PLATFORM_PROTECTED_NS = {
     platformMessages: true
@@ -52,26 +52,39 @@ function _mergeNamespace(target, source, ns) {
     return source;
 }
 
-/**
- * Merge active-plugin locale catalogs into the loaded platform strings.
- * Catalog shape: { 'en-US': { settingsMessages: {...}, ... }, 'pt-BR': {...} }
- * Reserved platformMessages from a plugin are ignored with a warning.
- */
-function mergePluginLocales(catalog) {
-    if (!catalog || typeof catalog !== 'object') return;
-    pendingPluginCatalog = catalog;
-    if (!exports.strings) return;
-
-    const plugin = catalog[lang] || catalog['en-US'];
-    if (!plugin || typeof plugin !== 'object') return;
-
-    Object.keys(plugin).forEach(function (ns) {
+function mergeCatalogLayer(target, layer) {
+    if (!layer || typeof layer !== 'object') return;
+    Object.keys(layer).forEach(function (ns) {
         if (PLATFORM_PROTECTED_NS[ns]) {
-            console.log('[AquGrim:i18n] Ignoring plugin key under reserved namespace "' + ns + '"');
+            console.log('[AquGrim:i18n] Ignoring client key under reserved namespace "' + ns + '"');
             return;
         }
-        exports.strings[ns] = _mergeNamespace(exports.strings[ns], plugin[ns], ns);
+        target[ns] = _mergeNamespace(target[ns], layer[ns], ns);
     });
+}
+
+function applyClientCatalog(strings, catalog) {
+    if (!catalog || typeof catalog !== 'object') return;
+    const base = catalog['en-US'];
+    const specific = catalog[lang];
+    // Client catalogs commonly ship only en-US: use it under any language, and overlay a
+    // language-specific client catalog when present.
+    if (base && typeof base === 'object') mergeCatalogLayer(strings, base);
+    if (lang !== 'en-US' && specific && typeof specific === 'object') {
+        mergeCatalogLayer(strings, specific);
+    }
+}
+
+/**
+ * Merge the AquGrim client's locale catalog into the loaded platform strings.
+ * Catalog shape: { 'en-US': { settingsMessages: {...}, ... }, 'pt-BR': {...} }
+ * Reserved platformMessages from a client catalog are ignored with a warning.
+ */
+function mergeClientLocales(catalog) {
+    if (!catalog || typeof catalog !== 'object') return;
+    pendingClientCatalog = catalog;
+    if (!exports.strings) return;
+    applyClientCatalog(exports.strings, catalog);
 }
 
 function resolveLangFile(requestedLang) {
@@ -100,13 +113,19 @@ function resolveLangFile(requestedLang) {
     };
 }
 
+function helpDetailFrom(source, keys) {
+    if (typeof source === 'function') return source(keys) || '';
+    if (typeof source === 'string') return source;
+    return '';
+}
+
 function detectLang(systemLang, keyb){
     const resolved = resolveLangFile(systemLang);
     lang = resolved.code;
     pathToFile = resolved.filePath;
     let langFile;
     function loadPo(filePath) {
-        // Fresh copy so prior plugin merges do not stick on the cached module.
+        // Fresh copy so prior client merges do not stick on the cached module.
         try { delete require.cache[require.resolve(filePath)]; } catch (e) { /* ignore */ }
         return require(filePath);
     }
@@ -115,23 +134,22 @@ function detectLang(systemLang, keyb){
     }
     langFile = loadPo(pathToFile);
 
+    const platformDialog = langFile.dialogMessages;
+    const platformHelpDetail = platformDialog ? platformDialog.helpDetail : undefined;
+    const platformHelpExtra = platformDialog ? platformDialog.helpDetailExtra : undefined;
+
     exports.strings = langFile;
 
-    // Apply plugin catalogs before materializing helpDetail (plugin may replace it).
-    if (pendingPluginCatalog) {
-        mergePluginLocales(pendingPluginCatalog);
+    // Apply the client catalog before materializing helpDetail.
+    if (pendingClientCatalog) {
+        applyClientCatalog(langFile, pendingClientCatalog);
     }
 
-    // Platform helpDetail + optional plugin helpDetailExtra (appended).
+    // Platform helpDetail + client helpDetailExtra (appended after merge).
     if (langFile.dialogMessages) {
         const keys = _displayKeybinds(keyb);
-        let detail = '';
-        if (typeof langFile.dialogMessages.helpDetail === 'function') {
-            detail = langFile.dialogMessages.helpDetail(keys);
-        } else if (typeof langFile.dialogMessages.helpDetail === 'string') {
-            detail = langFile.dialogMessages.helpDetail;
-        }
-        const extra = langFile.dialogMessages.helpDetailExtra;
+        let detail = helpDetailFrom(platformHelpDetail, keys);
+        const extra = langFile.dialogMessages.helpDetailExtra || platformHelpExtra;
         if (typeof extra === 'function') {
             const extraText = extra(keys);
             if (extraText) detail = detail + (detail ? '\n\n' : '') + extraText;
@@ -145,5 +163,5 @@ function detectLang(systemLang, keyb){
 }
 
 exports.detectLang = detectLang;
-exports.mergePluginLocales = mergePluginLocales;
+exports.mergeClientLocales = mergeClientLocales;
 exports.getLang = function () { return lang; };

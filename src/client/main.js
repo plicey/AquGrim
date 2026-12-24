@@ -1,11 +1,11 @@
-// Grimlite-Li parity. The plugin boots the game through its own loopback origin and loads the
-// bridge SWF there. The bridge runs Artix's Loader4 on that origin, so page, bridge, loader and
-// game share one origin and the bridge can reach the initialized Game root in its ApplicationDomain.
+// AquGrim client. It boots the game through its own loopback origin and loads the bridge SWF
+// there. The bridge runs Artix's Loader4 on that origin, so page, bridge, loader and game share
+// one origin and the bridge can reach the initialized Game root in its ApplicationDomain.
 //
 // Same-origin is not an optimization. PPAPI Flash inside Chromium grants no local-trusted
 // sandbox, so a bridge that loads the game cross-origin is denied every domain access. That is
-// why the loader and game are served from loopback rather than from game.aq.com: a live game URL
-// would mean a game with no bridge at all, so this plugin refuses to open one instead.
+// why the loader and game are served from loopback rather than from game.aq.com: a live game
+// URL would mean a game with no bridge at all, so the client refuses to open one instead.
 
 const path = require('path');
 
@@ -13,6 +13,8 @@ const gameOrigin = require('./game-origin.js');
 const menus = require('./menus.js');
 const keybinds = require('./keybinds.js');
 const windows = require('./windows.js');
+const BRIDGE_CALLBACKS = require('./bridge-callbacks.js');
+const IGNORED_SETTING_KEYS = require('./legacy-settings.js');
 const bankWindow = require('./features/bank/bank-window.js');
 const logger = require('./features/packets/logger.js');
 const botRuntime = require('./bot/runtime.js');
@@ -23,7 +25,9 @@ const spammerWindow = require('./features/packets/spammer-window.js');
 const tampererWindow = require('./features/packets/tamperer-window.js');
 
 const resRoot = path.join(__dirname, '..', '..', 'res');
-const { PLATFORM_RESERVED_KEYBIND_IDS } = require(path.join(resRoot, 'platform', 'plugin-host.js'));
+const platform = require(path.join(resRoot, 'platform'));
+const { PLATFORM_RESERVED_KEYBIND_IDS } = platform;
+const CLIENT_ID = 'grimlite-parity';
 
 const createNotepad = require('./features/notepad/notepad.js').createNotepad;
 const autoAttackWindow = require('./features/auto-attack/auto-attack-window.js');
@@ -84,7 +88,7 @@ function globalShortcuts() {
 }
 
 /**
- * The keys this app and the game plugin already hold, so a hotkey cannot take one
+ * The keys this app and the client already hold, so a hotkey cannot take one
  * (Hotkeys.cs:395 refuses a key its own hook already has; the port's equivalent is these).
  *
  * The list is read live from what the platform merged for this session, so a user's own keybinding
@@ -139,14 +143,14 @@ function allWindows() {
     });
 }
 
-/** The shell's game window: the one the plugin declared as its primary surface. */
+/** The shell's game window: the one the client declared as its primary surface. */
 function mainWindow() {
     try {
-        const runtime = require(path.join(resRoot, 'platform')).pluginRuntime;
+        const runtime = require(path.join(resRoot, 'platform')).runtime;
         const win = runtime.getGameWindow();
         if (win && !win.isDestroyed()) return win;
     } catch (error) {
-        // No platform runtime yet; the window list below is the fallback.
+        // No runtime yet; the window list below is the fallback.
     }
     const windows = allWindows().filter(function (win) { return !win.getParentWindow(); });
     return windows.length ? windows[0] : null;
@@ -194,7 +198,7 @@ function installTray(host) {
     }
 }
 
-async function activate(host) {
+async function register(host) {
     // Start recording before anything else logs: the Logs window is the reference's own debug log,
     // and it has to contain what happened before the window was opened.
     const logs = logsFeature.createLogFeature();
@@ -223,7 +227,7 @@ async function activate(host) {
     // own session, variables, ints and index: the reference is a singleton because it is
     // single-client, and spec #19 overrides that for this app.
     //
-    // The shell seams the misc commands need (#40) ride along from here, because the plugin shell
+    // The shell seams the misc commands need (#40) ride along from here, because the app shell
     // is what owns them: the relay is host.packets (packet-send, the same path the spammer window
     // writes through), the alert sound is Electron's own, bot files are the user's, and the bots
     // directory is the one the Bot Manager already uses.
@@ -254,7 +258,7 @@ async function activate(host) {
     let zonePanel = null;
     // What the bot session reads the game through. The session wants both halves of the bridge:
     // the platform's raw channel (`attach()`, `call(name, args)` - #28) for the two paths it owns
-    // itself, and this plugin's game access (bridge.js) for the loader's own helper names (#48),
+    // itself, and this client's game access (bridge.js) for the loader's own helper names (#48),
     // which is where `loaderCall` lives. Every other feature is handed the game access alone and
     // never needs the raw channel; a bot does, so the two are put together here once rather than
     // the session growing a second way to reach the game.
@@ -351,7 +355,7 @@ async function activate(host) {
         baseUrl = await host.declareGameOrigin({
             routes: gameOrigin.routes(),
             files: gameOrigin.files(),
-            // The plugin's hosts see loopback URLs, its UA policy matches the live ones.
+            // The client's hosts see loopback URLs, its UA policy matches the live ones.
             userAgent: gameOrigin.userAgent
         });
         host.log('game origin: ' + baseUrl);
@@ -395,7 +399,7 @@ async function activate(host) {
     require('./features/devtest/devtest-main.js').register(host);
 
     // Bank (#29) draws its own window and reaches the game only through the injected game access
-    // in bridge.js, which sits on this plugin's bridge channel (ticket #28).
+    // in bridge.js, which sits on this client's bridge channel (ticket #28).
     bankWindow.createFromHost(host).attach();
     const equipmentSets = require('./features/sets/sets-window.js').createFromHost(host);
     equipmentSets.attach();
@@ -413,7 +417,7 @@ async function activate(host) {
         // window's tree shows and the directory a CmdLoadBot reads are one value.
         settings: botSettings,
         // The reference puts its Bots/ folder beside the executable (Application.StartupPath); here
-        // that is the app's own data directory, beside the store the plugin already keeps there.
+        // that is the app's own data directory, beside the store the client already keeps there.
         defaultBotsDirectory: defaultBotsDirectory,
         message: function () { return host.getLocaleStrings('botManagerMessages') || {}; },
         showOpenDialog: function (owner, options) {
@@ -532,7 +536,7 @@ async function activate(host) {
         globalShortcuts: globalShortcuts(host),
         openWindow: function (id) { return host.windows.openFeatureWindow(id); },
         windowIds: windows.WINDOW_IDS,
-        // Keys the app and the game plugin already hold: the reference refuses a key its own hook
+        // Keys the app and the client already hold: the reference refuses a key its own hook
         // already has (Hotkeys.cs:395), and here the equivalent is these.
         takenKeys: takenKeys(host),
         platform: {
@@ -573,7 +577,7 @@ async function activate(host) {
     }).attach();
 
     // Fast travels and the map bypasser (#32): the reference's Tools -> Fast travels form. Every
-    // game call goes through the plugin's own loader-name adapter (features/travel/game-access.js)
+    // game call goes through the client's own loader-name adapter (features/travel/game-access.js)
     // and the generic bridge callbacks underneath it, so nothing here touches Flash itself.
     createTravelWindow(host).attach();
 
@@ -584,7 +588,7 @@ async function activate(host) {
     //
     // Its party half reads the platform tap (#26), and it takes that subscription the way this app
     // requires one to be taken: nothing is subscribed at activation (test/unit/packet-logger.test.js
-    // asserts that for the plugin as a whole). It follows while its own window is open, and while
+    // asserts that for the client as a whole). It follows while its own window is open, and while
     // the Maid is running, because the reference answers party chat with nobody watching its form.
     maid = maidWindow.createFromHost(host, {
         localShortcuts: localShortcuts(host),
@@ -627,7 +631,7 @@ async function activate(host) {
         onEngineChange: function () { botManager.engineStateChanged(); },
         // Named Auto Attack presets, with ClientConfig.cfg as the read-only legacy source.
         presets: autoAttackPresets,
-        // Read live: this plugin's catalog is merged into the platform's after activate().
+        // Read live: this client's catalog is merged into the platform's after register().
         messages: function () { return host.getLocaleStrings('chromeMessages') || {}; },
         log: function (line) { host.log('chrome: ' + line); },
         openAutoSkillSet: function () {
@@ -691,11 +695,11 @@ async function activate(host) {
     createAbout({
         appVersion: host.appVersion,
         getMessages: function () { return messages('aboutMessages'); },
-        // "the game movie" is whatever the platform calls this plugin's game window right now,
+        // "the game movie" is whatever the platform calls this client's game window right now,
         // cached per window when it was opened (res/instances.js).
         isGameUrl: function (candidate) {
             try {
-                return require(path.join(resRoot, 'platform')).pluginRuntime.isGameUrl(candidate);
+                return platform.runtime.isGameUrl(candidate);
             } catch (error) {
                 return false;
             }
@@ -706,9 +710,12 @@ async function activate(host) {
     host.registerPacketSteering(require('./packets.js').steeringDeclarations(baseUrl)[0]);
 
     installTray(host);
-    host.log('AquGrim activated; bridge at ' + (bridgeUrl(baseUrl) || '(no origin)'));
+    host.log('AquGrim client ready; bridge at ' + (bridgeUrl(baseUrl) || '(no origin)'));
 }
 
 module.exports = {
-    activate: activate
+    register: register,
+    CLIENT_ID: CLIENT_ID,
+    BRIDGE_CALLBACKS: BRIDGE_CALLBACKS,
+    IGNORED_SETTING_KEYS: IGNORED_SETTING_KEYS
 };

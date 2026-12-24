@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Lightweight smoke checks for the plugin system (no Electron window).
+ * Lightweight smoke checks for the integrated client runtime and assets (no Electron window).
  * Exit 1 on failure. Safe for CI alongside npm test.
  *
  * Manual PPAPI / UI checklist: docs/FLASH_CHECKLIST.md
@@ -11,7 +11,6 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-const platform = require(path.join(root, 'res', 'platform'));
 
 function ok(cond, msg) {
   if (!cond) {
@@ -23,12 +22,9 @@ function ok(cond, msg) {
 }
 
 const parity = path.join(root, 'src', 'client');
-const parityManifestPath = path.join(root, 'plugins', 'grimlite-parity', 'plugin.json');
-// The real app version: a bundled plugin that declares a newer apiVersion or a higher
-// minAppVersion must be discoverable by the build it ships in.
-const appVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
-
-ok(fs.existsSync(parityManifestPath), 'parity plugin.json');
+ok(fs.existsSync(path.join(root, 'src', 'app', 'index.js')), 'internal app composition root');
+ok(fs.existsSync(path.join(root, 'src', 'client', 'main.js')), 'client entry');
+ok(fs.existsSync(path.join(parity, 'bridge-callbacks.js')), 'client bridge callback names');
 ok(
   fs.existsSync(path.join(parity, 'features', 'bot-file', 'bot-file.html')),
   'parity bot file page'
@@ -104,7 +100,7 @@ const botPreload = fs.readFileSync(
 ok(botPreload.indexOf("require('electron')") !== -1, 'bot file preload requires electron');
 ok(botPreload.indexOf("require('../../") === -1, 'bot file preload requires nothing project-local');
 
-// The Bot Manager (ticket #36) is the same shape: a plugin page and a sandboxed preload.
+// The Bot Manager (ticket #36) is the same shape: a client page and a sandboxed preload.
 ok(
   fs.existsSync(path.join(parity, 'features', 'bot-manager', 'bot-manager.html')),
   'parity bot manager page'
@@ -131,20 +127,6 @@ const sampleBot = bots.parseBot(sampleText);
 ok(sampleBot.ok, 'a bundled .gbot fixture parses: ' + sampleBot.error);
 ok(bots.serializeBot(sampleBot.bot) === sampleText, '.gbot fixture re-serialises byte-exact');
 
-const discovered = platform.discoverPlugins({
-  bundledDir: path.join(root, 'plugins'),
-  appVersion: appVersion,
-});
-const ids = discovered.plugins.map(function (p) { return p.manifest.id; });
-ok(ids.indexOf('grimlite-parity') !== -1, 'discover grimlite-parity');
-
-
-// The app must be able to run the apiVersion the newer bundled plugin declares.
-const parityManifest = JSON.parse(fs.readFileSync(parityManifestPath, 'utf8'));
-const parityValidated = platform.manifestSchema.validateManifest(parityManifest, {
-  appVersion: appVersion
-});
-ok(parityValidated.ok, 'parity manifest validates: ' + ((parityValidated.errors || []).join('; ')));
 
 const localeSrc = fs.readFileSync(path.join(root, 'res', 'locale.js'), 'utf8');
 ok(localeSrc.indexOf('helpDetailExtra') !== -1, 'locale.js composes helpDetailExtra');
