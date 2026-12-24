@@ -4,14 +4,7 @@ const path = require('path');
 
 const repoRoot = path.join(__dirname, '../..');
 const distRoot = path.join(repoRoot, 'dist');
-
-const REQUIRED_REL = [
-  'plugins/grimlite-parity/plugin.json',
-  'plugins/grimlite-parity/main.js',
-  'src/client/main.js',
-  'src/client/assets/aqua-bridge.swf',
-  'src/client/features/bot-manager/bot-manager.html'
-];
+const { REQUIRED_FILES: REQUIRED_REL } = require('../../scripts/verify-staging.js');
 
 function assertFilesUnder(root, label) {
   REQUIRED_REL.forEach((rel) => {

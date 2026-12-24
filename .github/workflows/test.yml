@@ -37,7 +37,7 @@ jobs:
       - name: Assert bundled client source and plugin shim in pack output
         run: >
           node -e "const fs=require('fs');const path=require('path');
-          const rels=['plugins/grimlite-parity/plugin.json','plugins/grimlite-parity/main.js','src/client/main.js','src/client/assets/aqua-bridge.swf','src/client/features/bot-manager/bot-manager.html'];
+          const rels=require('./scripts/verify-staging.js').REQUIRED_FILES;
           const roots=['dist/win-unpacked/resources/app','dist/win-ia32-unpacked/resources/app'].filter((r)=>fs.existsSync(r));
           if(!roots.length){console.error('No unpacked app root under dist/ after pack');process.exit(1);}
           for (const root of roots){for (const rel of rels){const p=path.join(root,rel);if(!fs.existsSync(p)){console.error('Missing '+p);process.exit(1);}}}

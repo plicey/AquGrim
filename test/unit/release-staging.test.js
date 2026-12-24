@@ -3,26 +3,21 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { verifyStaging, RUNTIME_ENTRIES } = require('../../scripts/verify-staging.js');
+const { verifyStaging, RUNTIME_ENTRIES, REQUIRED_FILES } = require('../../scripts/verify-staging.js');
 
 test('release staging copies the runtime tree, the client source and the plugin shim', () => {
   const buildScript = fs.readFileSync(path.join(__dirname, '../../scripts/build-arch.sh'), 'utf8');
-  const clientRoot = path.join(__dirname, '../../src/client');
-  const bootstrapRoot = path.join(__dirname, '../../plugins/grimlite-parity');
 
   // build-arch.sh stages by an explicit list. Every entry the app reads at runtime must be on it
   // (plugins/ was missing once: the release started, found no game plugin and exited).
   const staged = (buildScript.match(/cp -r \\\n([\s\S]*?)"\$WORKDIR\/"/) || [])[1] || '';
-  ['Icon', 'res', 'src', 'plugins', 'main.js', 'package.json', 'node_modules'].forEach((entry) => {
+  RUNTIME_ENTRIES.filter((entry) => entry !== 'FlashPlayer').forEach((entry) => {
     assert.ok(staged.indexOf('"${ROOT}/' + entry + '"') !== -1, 'release staging must copy ' + entry);
   });
   assert.ok(buildScript.indexOf('verify-staging.js') !== -1, 'release staging must verify what it staged');
   assert.ok(buildScript.indexOf('FlashPlayer/') !== -1);
-  ['main.js', 'assets/aqua-bridge.swf'].forEach((fileName) => {
-    assert.ok(fs.existsSync(path.join(clientRoot, fileName)), fileName + ' must exist in src/client');
-  });
-  ['plugin.json', 'main.js'].forEach((fileName) => {
-    assert.ok(fs.existsSync(path.join(bootstrapRoot, fileName)), fileName + ' must exist in the plugin shim');
+  REQUIRED_FILES.forEach((fileName) => {
+    assert.ok(fs.existsSync(path.join(__dirname, '../..', fileName)), fileName + ' must exist');
   });
 });
 
@@ -60,18 +55,16 @@ test('verify-staging fails a staged app missing the relocated client source or b
     fs.copyFileSync(path.join(root, 'package.json'), path.join(dir, 'package.json'));
     assert.deepStrictEqual(verifyStaging(dir), []);
 
-    fs.rmSync(path.join(dir, 'src', 'client', 'main.js'));
-    assert.ok(
-      verifyStaging(dir).some((p) => p.indexOf("missing 'src/client/main.js'") !== -1),
-      'a staged app without the relocated client entry must fail'
-    );
-    fs.copyFileSync(path.join(root, 'src', 'client', 'main.js'), path.join(dir, 'src', 'client', 'main.js'));
-
-    fs.rmSync(path.join(dir, 'src', 'client', 'assets', 'aqua-bridge.swf'));
-    assert.ok(
-      verifyStaging(dir).some((p) => p.indexOf("missing 'src/client/assets/aqua-bridge.swf'") !== -1),
-      'a staged app without the bridge asset must fail'
-    );
+    REQUIRED_FILES.forEach((rel) => {
+      const full = path.join(dir, rel);
+      const saved = fs.readFileSync(full);
+      fs.rmSync(full);
+      assert.ok(
+        verifyStaging(dir).some((p) => p.indexOf("missing '" + rel + "'") !== -1),
+        'a staged app missing ' + rel + ' must fail'
+      );
+      fs.writeFileSync(full, saved);
+    });
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

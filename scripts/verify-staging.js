@@ -14,8 +14,14 @@ const path = require('path');
 
 // What the app reads at runtime, relative to its root.
 const RUNTIME_ENTRIES = ['main.js', 'package.json', 'res', 'src', 'Icon', 'FlashPlayer', 'plugins', 'node_modules'];
-// Relocated client files the shim and boot read; a staged app missing either ships broken.
-const REQUIRED_FILES = ['src/client/main.js', 'src/client/assets/aqua-bridge.swf'];
+// Files the app needs in a staged/packed tree; shared by staging checks, pack tests and CI.
+const REQUIRED_FILES = [
+  'plugins/grimlite-parity/plugin.json',
+  'plugins/grimlite-parity/main.js',
+  'src/client/main.js',
+  'src/client/assets/aqua-bridge.swf',
+  'src/client/features/bot-manager/bot-manager.html'
+];
 
 /** @returns {string[]} problems; empty means the folder can start */
 function verifyStaging(root) {
@@ -27,7 +33,6 @@ function verifyStaging(root) {
   REQUIRED_FILES.forEach(function (file) {
     if (!fs.existsSync(path.join(root, file))) problems.push("missing '" + file + "'");
   });
-  if (problems.length) return problems;
 
   // Discover plugins with the staged copy of the platform, exactly as main.js will.
   let platform;
@@ -64,4 +69,8 @@ if (require.main === module) {
   console.log('Staging check passed for ' + root);
 }
 
-module.exports = { verifyStaging: verifyStaging, RUNTIME_ENTRIES: RUNTIME_ENTRIES };
+module.exports = {
+  verifyStaging: verifyStaging,
+  RUNTIME_ENTRIES: RUNTIME_ENTRIES,
+  REQUIRED_FILES: REQUIRED_FILES
+};
