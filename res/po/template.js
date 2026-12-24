@@ -73,7 +73,6 @@ exports.settingsMessages = {
     optionLabels: {
         appLanguage: "",
         customUrl: "",
-        localOrigin: "",
         renderMode: "",
         gameQuality: "",
         adaptiveResolution: "",
@@ -85,7 +84,6 @@ exports.settingsMessages = {
     optionHints: {
         appLanguage: "",
         customUrl: "",
-        localOrigin: "",
         renderMode: "",
         gameQuality: "",
         adaptiveResolution: "",

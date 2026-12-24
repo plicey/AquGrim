@@ -4,7 +4,6 @@ const { PLATFORM_RESERVED_KEYBIND_IDS } = require('./plugin-host.js');
 const PLATFORM_OPTION_KEYS = {
     appLanguage: true,
     customUrl: true,
-    localOrigin: true,
     renderMode: true,
     gameQuality: true,
     ruffleUpdateChannel: true,

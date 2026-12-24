@@ -104,6 +104,18 @@ test('the removed web-tools manifest contract is gone', () => {
   );
 });
 
+test('the removed companion local-origin opt-in setting is gone', () => {
+  const constantSrc = fs.readFileSync(path.join(repoRoot, 'res/const.js'), 'utf8');
+  assert.strictEqual(constantSrc.indexOf('localOrigin'), -1);
+  const settingsHtml = fs.readFileSync(path.join(repoRoot, 'res/features/settings/settings.html'), 'utf8');
+  assert.strictEqual(settingsHtml.indexOf('localOrigin'), -1);
+  ['en-US', 'pt-BR'].forEach(function (code) {
+    const messages = require('../../res/po/' + code + '.js').settingsMessages;
+    assert.strictEqual(messages.optionLabels.localOrigin, undefined);
+    assert.strictEqual(messages.optionHints.localOrigin, undefined);
+  });
+});
+
 test('orphaned browser-preload and screenshot helpers are gone', () => {
   const host = platform.createPluginHost({
     manifest: {

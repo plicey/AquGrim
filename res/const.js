@@ -221,10 +221,6 @@ const originalOptions = {
     // Optional URL override for the active plugin's primary game. Ignored when a
     // local SWF override is active — see plugin-runtime getPrimaryUrl().
     customUrl:         "",
-    // Serve the active plugin's game from a loopback origin (the plugin declares it) so the
-    // page embedding the game and the SWF share one origin. Off by default: on, every game
-    // request goes through the app, which is a different default path for existing users.
-    localOrigin:       false,
     renderMode:        exports.defaultRenderMode,
     gameQuality:       exports.defaultGameQuality,
     adaptiveResolution: false,

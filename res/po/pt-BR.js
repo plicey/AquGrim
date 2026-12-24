@@ -73,7 +73,6 @@ exports.settingsMessages = {
     optionLabels: {
         appLanguage: "Idioma",
         customUrl: "URL customizada do jogo",
-        localOrigin: "Origem local do jogo",
         renderMode: "Renderizador de Flash",
         gameQuality: "Qualidade do jogo",
         adaptiveResolution: "Reduzir resolução quando estiver lento",
@@ -85,7 +84,6 @@ exports.settingsMessages = {
     optionHints: {
         appLanguage: "Idioma da interface do AquGrim e do plugin ativo. É preciso reiniciar depois de mudar.",
         customUrl: "Carrega uma URL de SWF diferente do jogo primário do plugin ativo. Deixe vazio para o padrão do plugin. Ignorada se um arquivo SWF local (abaixo) estiver ativo.",
-        localOrigin: "Serve os arquivos do jogo do plugin ativo a partir de um endereço local (127.0.0.1) em vez dos servidores ao vivo. Desative para carregar das URLs ao vivo. É preciso reiniciar depois de mudar.",
         renderMode: "Qual runtime Flash carrega as janelas de jogo do plugin ativo. Ao trocar para Ruffle, reinicie para aplicar.",
         gameQuality: "Qualidade de renderização do Flash. Alta mantém o suavizado com menos trabalho que Máxima; Baixa é mais rápida e mais serrilhada. Recarregue a janela do jogo para aplicar.",
         adaptiveResolution: "Reduz temporariamente a resolução quando o jogo está lento e a restaura quando o desempenho melhora.",
