@@ -37,8 +37,7 @@ function verifyStaging(root) {
   });
   discovered.errors.forEach(function (err) { problems.push('plugin discovery: ' + err); });
 
-  const bundled = discovered.plugins.filter(function (p) { return p.source === 'bundled'; });
-  if (!bundled.length) problems.push('no bundled plugin can be discovered (the app would open nothing)');
+  if (!discovered.plugins.length) problems.push('no bundled plugin can be discovered (the app would open nothing)');
   const chosen = platform.pickBundledDefault(discovered.plugins);
   if (!chosen) {
     problems.push('no bundled default plugin (a plugin.json with "bundledDefault": true)');

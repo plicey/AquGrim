@@ -140,12 +140,11 @@ exports.setsMessages = {
 };
 
 // Read by the Settings window (see res/features/settings/settings.html): the smoke keys the
-// platform looks for live under settingsMessages, like the bundled game plugin's.
+// platform looks for live under settingsMessages.
 exports.settingsMessages = {
     labels: {},
     optionLabels: {},
-    optionHints: {},
-    settingsSections: {}
+    optionHints: {}
 };
 
 exports.notepadMessages = {

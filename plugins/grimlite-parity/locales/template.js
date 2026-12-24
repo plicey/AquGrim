@@ -146,9 +146,6 @@ exports.settingsMessages = {
     },
     optionHints: {
 
-    },
-    settingsSections: {
-
     }
 };
 

@@ -106,41 +106,36 @@ test('discoverPlugins lists only the bundled client and ignores local-plugin set
       enableLocalPlugins: true,
       allowLocalPluginOverride: true,
       trustedLocalPlugins: { 'local-probe': true },
-      appVersion: '1.12.2',
+      appVersion: '1.12.2'
     });
     assert.deepStrictEqual(discovered.errors, []);
     const ids = discovered.plugins.map(function (p) {
       return p.manifest.id;
     });
     assert.deepStrictEqual(ids, ['grimlite-parity']);
-    assert.strictEqual(discovered.plugins[0].source, 'bundled');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
-test('selection ignores old activePluginId, safe mode and local plugins', () => {
+test('selection ignores old activePluginId and safe mode options', () => {
   const loader = require('../../res/platform/plugin-loader.js');
-  function fakePlugin(id, source, extra) {
-    return { source: source, root: '/x/' + id, manifest: Object.assign({ id: id }, extra || {}) };
+  function fakePlugin(id, extra) {
+    return { root: '/x/' + id, manifest: Object.assign({ id: id }, extra || {}) };
   }
-  const game = fakePlugin('grimlite-parity', 'bundled', { bundledDefault: true });
-  const other = fakePlugin('other-game', 'bundled');
-  const local = fakePlugin('my-local', 'local', { bundledDefault: true });
-  const all = [other, local, game];
+  const game = fakePlugin('grimlite-parity', { bundledDefault: true });
+  const other = fakePlugin('other-game');
+  const all = [other, game];
 
   const fallback = loader.selectPlugin(all, { activePluginId: 'other-game' });
   assert.strictEqual(fallback.selected, game, 'requested plugin id must be ignored');
   assert.strictEqual(fallback.bundledDefault, game);
 
-  const oldSelection = loader.selectPlugin(all, { activePluginId: 'my-local' });
-  assert.strictEqual(oldSelection.selected, game, 'local plugin must never be selected');
-
   const safeMode = loader.selectPlugin(all, { activePluginId: 'other-game' }, { safeMode: true });
   assert.strictEqual(safeMode.selected, game);
 
-  const noDefault = loader.selectPlugin([local], { activePluginId: 'my-local' });
-  assert.strictEqual(noDefault.selected, null);
+  const noDefault = loader.selectPlugin([other], { activePluginId: 'grimlite-parity' });
+  assert.strictEqual(noDefault.selected, other);
 });
 
 test('activateSelected boots the bundled client despite old plugin flags and leaves local files untouched', async () => {

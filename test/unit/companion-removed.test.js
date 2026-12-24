@@ -40,7 +40,6 @@ test('booting the client leaves existing companion data files and the plugins fo
     fs.writeFileSync(localFile, '{"keep":true}');
 
     const plugin = {
-      source: 'bundled',
       root: path.join(repoRoot, 'plugins/grimlite-parity'),
       manifest: JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugins/grimlite-parity/plugin.json'), 'utf8'))
     };

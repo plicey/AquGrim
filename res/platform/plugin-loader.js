@@ -32,7 +32,6 @@ function listPluginDirs(rootDir) {
  * @typedef {Object} DiscoveredPlugin
  * @property {string} root
  * @property {object} manifest
- * @property {'bundled'} source
  * @property {string[]} [errors]
  */
 
@@ -75,8 +74,7 @@ function discoverPlugins(options) {
         }
         const entry = {
             root: dir,
-            manifest: manifest,
-            source: 'bundled'
+            manifest: manifest
         };
         byId[manifest.id] = entry;
         plugins.push(entry);
@@ -124,8 +122,7 @@ function activatePlugin(plugin, options) {
     // Unprefixed (legacy) IPC channel names are a bundled-only privilege that the plugin
     // asks for in its manifest. Everything else uses plugin:<id>:<channel> (preload and
     // Host must agree).
-    const useLegacyIpc = plugin.source === 'bundled' &&
-        plugin.manifest.unprefixedIpc === true &&
+    const useLegacyIpc = plugin.manifest.unprefixedIpc === true &&
         (options.legacyIpc === true || options.legacyIpc == null);
 
     const host = createPluginHost({
@@ -156,20 +153,18 @@ function activatePlugin(plugin, options) {
 /** The bundled plugin that declares bundledDefault in its manifest, or null. */
 function pickBundledDefault(plugins) {
     for (let i = 0; i < (plugins || []).length; i++) {
-        if (plugins[i].source === 'bundled' && plugins[i].manifest.bundledDefault === true) return plugins[i];
+        if (plugins[i].manifest.bundledDefault === true) return plugins[i];
     }
     return null;
 }
 
 /**
- * Pick the bundled plugin to run. Old plugin selection flags are ignored: only bundled
- * plugins are considered and the manifest's bundledDefault wins.
+ * Pick the plugin to run. Old plugin selection flags are ignored: the manifest's
+ * bundledDefault wins, else the first discovered plugin.
  * @returns {{ selected: object|null, bundledDefault: object|null, plugins: object[] }}
  */
 function selectPlugin(discoveredPlugins) {
-    const plugins = (discoveredPlugins || []).filter(function (plugin) {
-        return plugin && plugin.source === 'bundled';
-    });
+    const plugins = (discoveredPlugins || []).slice();
     const bundledDefault = pickBundledDefault(plugins);
     const selected = bundledDefault || plugins[0] || null;
     return { selected: selected, bundledDefault: bundledDefault, plugins: plugins };

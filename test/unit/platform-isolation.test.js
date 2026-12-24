@@ -84,39 +84,30 @@ test('the bundled game plugin is the default because its manifest says so, not b
   });
   // Exactly one bundled plugin may claim to be the default.
   const claimants = discovered.plugins.filter(function (p) {
-    return p.source === 'bundled' && p.manifest.bundledDefault === true;
+    return p.manifest.bundledDefault === true;
   });
   assert.strictEqual(claimants.length, 1);
   const chosen = platform.pickBundledDefault(discovered.plugins);
   assert.ok(chosen && chosen.manifest.id === claimants[0].manifest.id);
 });
 
-function fakePlugin(id, source, extra) {
-  return { source: source, root: '/x/' + id, manifest: Object.assign({ id: id }, extra || {}) };
+function fakePlugin(id, extra) {
+  return { root: '/x/' + id, manifest: Object.assign({ id: id }, extra || {}) };
 }
 
-test('plugin selection: the bundled default wins unless another plugin is requested', () => {
+test('plugin selection ignores old activePluginId and safe mode flags', () => {
   const loader = require('../../res/platform/plugin-loader.js');
-  const game = fakePlugin('some-game', 'bundled', { bundledDefault: true });
-  const other = fakePlugin('other-game', 'bundled');
-  const local = fakePlugin('my-local', 'local');
-  const all = [other, local, game];
+  const game = fakePlugin('some-game', { bundledDefault: true });
+  const other = fakePlugin('other-game');
+  const all = [other, game];
 
   const choice = loader.selectPlugin(all, { activePluginId: 'other-game' });
   assert.strictEqual(choice.selected, game, 'old activePluginId must be ignored');
-  const safe = loader.selectPlugin(all, { activePluginId: 'my-local' }, { safeMode: true });
+  const safe = loader.selectPlugin(all, { activePluginId: 'other-game' }, { safeMode: true });
   assert.strictEqual(safe.selected, game, 'old safe mode must still pick the bundled default');
-  assert.strictEqual(
-    safe.plugins.some(function (p) {
-      return p.source !== 'bundled';
-    }),
-    false,
-    'local plugins are never selectable'
-  );
 });
 
-test('a local plugin can never become the bundled default', () => {
+test('pickBundledDefault returns null when no plugin declares bundledDefault', () => {
   const loader = require('../../res/platform/plugin-loader.js');
-  const imposter = fakePlugin('imposter', 'local', { bundledDefault: true });
-  assert.strictEqual(loader.pickBundledDefault([imposter]), null);
+  assert.strictEqual(loader.pickBundledDefault([fakePlugin('plain')]), null);
 });

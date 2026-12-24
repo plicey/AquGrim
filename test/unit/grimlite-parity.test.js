@@ -39,7 +39,6 @@ test('the parity plugin is discovered as a bundled plugin and activates', async 
     return p.manifest.id === 'grimlite-parity';
   })[0];
   assert.ok(plugin, 'bundled parity plugin not discovered: ' + discovered.errors.join('; '));
-  assert.strictEqual(plugin.source, 'bundled');
 
   const opened = [];
   const activated = await platform.activatePlugin(plugin, {
@@ -176,8 +175,7 @@ test('the booted plugin hands its bot engine the shell seams the misc commands n
     {
       manifest: manifest(),
       main: path.join(pluginRoot, 'main.js'),
-      root: pluginRoot,
-      source: 'bundled'
+      root: pluginRoot
     },
     {
       appVersion: appVersion,

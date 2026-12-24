@@ -279,13 +279,11 @@ function showHelpMessage(win){
 }
 function showAboutMessage(win) {
     const dialogMessages = locale.strings.dialogMessages;
-    // The active plugin may thank the projects its features build on (aboutMessages.credits).
-    const pluginCredits = (locale.strings.aboutMessages && locale.strings.aboutMessages.credits) || '';
     const dialog_options = {
         buttons: [dialogMessages.aboutGithubPrompt, dialogMessages.aboutClosePrompt],
         title:   dialogMessages.aboutTitle + constant.appVersion,
         message: dialogMessages.aboutMessage,
-        detail:  dialogMessages.aboutDetail.replace('{pluginCredits}', pluginCredits ? '\n' + pluginCredits : '') +
+        detail:  dialogMessages.aboutDetail +
         constant.githubPage +'\n\n\n' +
         dialogMessages.aboutDebug + ":\n" +
         "OS   - " + process.platform + "\n" +
