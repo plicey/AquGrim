@@ -39,11 +39,7 @@ const locale  = require('./res/locale.js');
 const platform = require('./res/platform');
 const packetLayer = require('./res/platform/packet-layer.js');
 
-const bootPluginDisk = platform.readPluginFlagsFromDisk(
-    constant.appDataDirectory,
-    process.env
-);
-const bootFlags = bootPluginDisk.flags;
+const bootSettings = platform.readSettingsObject([constant.appdataJsonPath]);
 
 let activePluginRuntime = null;
 let packetLayerState = null;
@@ -52,11 +48,6 @@ let packetLayerState = null;
 const packetTap = platform.createPacketTap({
     onError: function (line) { console.log('[AquGrim:packets] ' + line); }
 });
-
-// pluginSystem:false / AQUASTAR_DISABLE_PLUGINS=1 is the emergency "safe mode": only the
-// bundled default plugin (the one whose manifest says bundledDefault) is activated, with no
-// local plugins and no plugin selector, so a broken local plugin or a bad activePluginId can
-// never keep the app from starting.
 
 function activatePlugins() {
     platform.pluginRuntime.setDependencies({
@@ -73,28 +64,13 @@ function activatePlugins() {
         }
     });
 
-    const safeMode = !bootFlags.pluginSystem;
-    if (safeMode) {
-        console.log('[AquGrim:plugins] pluginSystem disabled — safe mode: bundled default plugin only');
-    }
-
     return platform.activateSelected({
         bundledDir: path.join(__dirname, 'plugins'),
-        localDir: path.join(constant.appDataDirectory, 'plugins'),
-        enableLocalPlugins: safeMode ? false : bootFlags.enableLocalPlugins,
-        allowLocalPluginOverride: safeMode ? false : bootFlags.allowLocalPluginOverride,
         appVersion: constant.appVersion || app.getVersion(),
         appRootPath: constant.appRootPath,
         appDataDirectory: constant.appDataDirectory,
         persistentAppDataDirectory: constant.persistentAppDataDirectory,
-        // Saved settings first so plugins can read their own options at activate();
-        // boot flags then win for the platform keys.
-        safeMode: safeMode,
-        platformSettings: Object.assign({}, bootPluginDisk.settings, bootFlags, {
-            activePluginId: safeMode ? '' : bootFlags.activePluginId,
-            trustedLocalPlugins: (bootPluginDisk.settings &&
-                bootPluginDisk.settings.trustedLocalPlugins) || {}
-        }),
+        platformSettings: bootSettings,
         legacyIpc: true,
         deps: platform.pluginRuntime.createHostWindowDeps()
     }).then(function (runtime) {
@@ -115,7 +91,6 @@ function activatePlugins() {
             constant.setCustomSwfAliases(runtime.plugin.manifest.customSwfAliases);
 
             platform.menuRegistry.adoptHostState(state, state.menuProviders || null);
-            platform.settingsRegistry.adoptHostState(state, pluginInfo);
             if (state.locales) {
                 locale.mergePluginLocales(state.locales);
             }
@@ -132,7 +107,6 @@ function activatePlugins() {
     }).catch(function (err) {
         console.log('[AquGrim:plugins] Activation failed: ' + (err && err.message ? err.message : err));
         platform.menuRegistry.clear();
-        platform.settingsRegistry.clear();
         platform.pluginRuntime.clear();
         return null;
     });

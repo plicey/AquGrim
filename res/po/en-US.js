@@ -5,21 +5,21 @@ exports.dialogMessages = {
     helpMessage :"AquGrim shortcuts and features.",
     helpDetail(k) {return 'AquGrim (app)\n' +
         expand(k.help) + ' - Show this help.\n' +
-        expand(k.settings)  + ' - Opens Settings (General / active plugin / Keybinds).\n' +
+        expand(k.settings)  + ' - Opens Settings (General / Keybinds).\n' +
         expand(k.about)     + ' - About AquGrim.\n' +
         expand(k.fullscreen)+ ' - Toggles fullscreen.\n' +
         expand(k.reload)    + ' - Reloads the current page.\n' +
         expand(k.reloadCache)+' - Clears cache/data for the page, then reloads.\n' +
         expand(k.forward)   + ' / ' + expand(k.backward) + ' - Navigate history in browser windows.\n\n' +
-        'Active-plugin shortcuts (if any) are listed below.';
+        'Game shortcuts (if any) are listed below.';
     },
     helpAppDataPath     : "AppData folder for aquastar.json and optional local SWF override (can change if the user moves the app): ",
     helpCustomKeyPath  : "",
 
     aboutTitle     : "About AquGrim Version: ",
-    aboutMessage   : "AquGrim is a Flash companion shell with game plugins.",
+    aboutMessage   : "AquGrim is a Flash game client.",
     aboutDetail    :
-        "Thanks to everyone who made this possible:\naquaspy{pluginCredits}\nElectron\nAdobe Flash Player\nand you for supporting the project.\n\nGame plugins are not official products of their publishers; use at your own risk.\n\nProject / releases: ",
+        "Thanks to everyone who made this possible:\naquaspy\nElectron\nAdobe Flash Player\nand you for supporting the project.\n\nProject / releases: ",
     aboutDebug     : "Debug Info",
 
     aboutGithubPrompt : "AquGrim Releases page",
@@ -39,9 +39,8 @@ exports.menuMessages = {
 exports.settingsMessages = {
     title: "AquGrim - Settings",
     heading: "Settings",
-    description: "Configure AquGrim and the active plugin. Changes are saved to the file shown below; some options need a restart to take effect.",
-    descriptionGeneral: "Plugin selection, primary game override, and runtime options.",
-    descriptionPlugin: "Options provided by the active plugin.",
+    description: "Configure AquGrim. Changes are saved to the file shown below; some options need a restart to take effect.",
+    descriptionGeneral: "Primary game override and runtime options.",
     descriptionKeybinds: "Click \"Record\" and press a new key combination to change a shortcut. Restart AquGrim to apply keybind changes.",
     saveLocationLabel: "Saving to: ",
     saveButton: "Save Changes",
@@ -65,8 +64,6 @@ exports.settingsMessages = {
     },
     tabGeneral: "General",
     tabKeybinds: "Keybinds",
-    tabPluginFallback: "Active plugin",
-    pluginSettingsEmpty: "This plugin has no extra settings.",
     keybindsAppHeading: "App",
     keybindsGameHeading: "Game",
     optionsHeading: "General options",
@@ -82,14 +79,14 @@ exports.settingsMessages = {
         enableDevTools: "Enable DevTools"
     },
     optionHints: {
-        appLanguage: "UI language for AquGrim and the active plugin. Restart required after changing.",
-        customUrl: "Loads a different SWF URL instead of the active plugin's primary game. Leave empty for the plugin default. Ignored if a local SWF file (below) is active.",
-        renderMode: "Which Flash runtime loads game windows from the active plugin. Takes effect after restart when switching to Ruffle.",
+        appLanguage: "UI language for AquGrim. Restart required after changing.",
+        customUrl: "Loads a different SWF URL instead of the game's primary URL. Leave empty for the default. Ignored if a local SWF file (below) is active.",
+        renderMode: "Which Flash runtime loads game windows. Takes effect after restart when switching to Ruffle.",
         gameQuality: "Flash render quality. High keeps smoothing with less work than Best; Low is fastest and roughest. Reload the game window to apply.",
         adaptiveResolution: "Temporarily lowers render resolution when the game runs slowly, then restores it when performance recovers.",
         ruffleUpdateChannel: "Latest uses Ruffle's most recent stable release. Nightly includes newer experimental changes. To apply a channel change, fully close AquGrim and open it again; do not use only the Restart button.",
         ruffleAutoUpdate: "Checks the selected channel in the background every time AquGrim opens. A download is applied after restart.",
-        showGameMenu: "Shows a menu bar above game windows with the app and plugin menus. Turn it off for keyboard-only controls.",
+        showGameMenu: "Shows a menu bar above game windows with the app and game menus. Turn it off for keyboard-only controls.",
         enableDevTools: "Opens the DevTools console automatically on startup."
     },
     languageChoiceLabels: {
@@ -99,12 +96,12 @@ exports.settingsMessages = {
     },
     customSwfHeading: "Primary game override",
     customSwfLabel: "Local SWF file",
-    customSwfHint: "Overrides the active plugin's primary game with a local .swf file — takes priority over the Custom game URL above. Takes effect after restarting AquGrim.",
+    customSwfHint: "Overrides the game's primary URL with a local .swf file — takes priority over the Custom game URL above. Takes effect after restarting AquGrim.",
     customSwfActiveLabel: "Active: ",
-    customSwfInactiveLabel: "Not set — using the active plugin's primary game.",
+    customSwfInactiveLabel: "Not set — using the game's primary URL.",
     customSwfChooseButton: "Choose File...",
     customSwfRemoveButton: "Remove",
-    customSwfRemoveConfirm: "Remove the custom SWF file? AquGrim will go back to the active plugin's primary game after a restart.",
+    customSwfRemoveConfirm: "Remove the custom SWF file? AquGrim will go back to the game's primary URL after a restart.",
     customSwfChosenMessage: "Custom SWF file set. Restart AquGrim to use it.",
     customSwfRemovedMessage: "Custom SWF file removed. Restart AquGrim to apply.",
     ruffleHeading: "Ruffle Updates",
@@ -133,22 +130,5 @@ exports.settingsMessages = {
     optionWarnings: {
         renderMode: "Ruffle is an experimental, open-source Flash emulator. It may be slower, less stable, or behave differently than the real Flash Player, especially in crowded rooms. Switch anyway?",
         enableDevTools: "This option is for developers. Normal players usually don't need it. Enable anyway?"
-    },
-    pluginsHeading: "Plugins",
-    pluginsActiveLabel: "Active plugin",
-    pluginsActiveHint: "Only one plugin can be active. Changing it requires restarting AquGrim.",
-    pluginsRestartHint: "Restart AquGrim to apply the active plugin change.",
-    pluginsRestartPrompt: "Active plugin changed. Restart AquGrim now to apply it?",
-    pluginsEmptyLabel: "No plugins discovered.",
-    pluginsSourceBundled: "bundled",
-    pluginsSourceLocal: "local",
-    pluginsEnableLocalLabel: "Load local plugins from AppData",
-    pluginsEnableLocalHint: "Looks for plugins under AppData/AquGrim/plugins. Local plugins run in-process with full app access after you trust them.",
-    pluginsAllowOverrideLabel: "Allow local plugins to override bundled ids",
-    pluginsAllowOverrideHint: "If a local plugin reuses a bundled id, prefer the local copy. Collision errors otherwise keep the bundled plugin.",
-    pluginsTrustHeading: "Trust local plugins",
-    pluginsTrustHint: "Unchecked local plugins will not activate. Trust grants all requested permissions for that plugin.",
-    pluginsTrustLabel: "Trust",
-    pluginsLocalDirLabel: "Local plugins folder: ",
-    pluginsCollisionLabel: "Discovery notes:"
+    }
 }

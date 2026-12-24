@@ -22,7 +22,7 @@ function baseManifest(extra) {
 function makeHost(manifest, deps) {
   return createPluginHost({
     manifest: manifest,
-    pluginRoot: path.join(__dirname, '../fixtures/sample-plugin'),
+    pluginRoot: path.join(__dirname, '../../plugins/grimlite-parity'),
     appVersion: '1.12.2',
     appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
     deps: deps || {}
@@ -122,9 +122,7 @@ test('PluginHost requires inject-scripts for navigation injection hooks', () => 
 });
 
 test('PluginHost runs navigation hooks only for hosts in injectHostPatterns', async () => {
-  const host = makeHost(
-    baseManifest({ permissions: ['inject-scripts'], injectHostPatterns: ['example.com'] })
-  );
+  const host = makeHost(baseManifest({ permissions: ['inject-scripts'], injectHostPatterns: ['example.com'] }));
   const seen = [];
   host.registerNavigationHooks({
     onDidFinishLoad: function (ctx) {
@@ -141,14 +139,16 @@ test('PluginHost runs navigation hooks only for hosts in injectHostPatterns', as
   assert.deepStrictEqual(seen, ['https://example.com/wiki']);
 });
 
-test('PluginHost runs navigation hooks on the plugin\'s own pages, but not other local files', async () => {
-  const host = makeHost(
-    baseManifest({ permissions: ['inject-scripts'], injectHostPatterns: ['example.com'] })
-  );
+test("PluginHost runs navigation hooks on the plugin's own pages, but not other local files", async () => {
+  const host = makeHost(baseManifest({ permissions: ['inject-scripts'], injectHostPatterns: ['example.com'] }));
   let calls = 0;
-  host.registerNavigationHooks({ onDidFinishLoad: function () { calls++; } });
+  host.registerNavigationHooks({
+    onDidFinishLoad: function () {
+      calls++;
+    }
+  });
   const hooks = host._getState().navigationHooks;
-  const pluginRoot = path.join(__dirname, '../fixtures/sample-plugin');
+  const pluginRoot = path.join(__dirname, '../../plugins/grimlite-parity');
   const { pathToFileURL } = require('url');
 
   await hooks.onDidFinishLoad({ url: pathToFileURL(path.join(pluginRoot, 'demo.html')).href });
@@ -214,7 +214,7 @@ test('PluginHost namespaces third-party IPC channels', () => {
   const recorded = [];
   const host = createPluginHost({
     manifest: baseManifest({ id: 'third-party-game' }),
-    pluginRoot: path.join(__dirname, '../fixtures/sample-plugin'),
+    pluginRoot: path.join(__dirname, '../..'),
     legacyIpc: true, // must NOT un-prefix third-party even if requested
     deps: {
       ipcHandle: function (channel, listener) {
@@ -236,7 +236,7 @@ test('PluginHost keeps unprefixed IPC names only when the manifest asks and the 
       apiVersion: 1,
       unprefixedIpc: true
     }),
-    pluginRoot: path.join(__dirname, '../fixtures/sample-plugin'),
+    pluginRoot: path.join(__dirname, '../..'),
     legacyIpc: true,
     deps: {
       ipcHandle: function (channel) {
@@ -255,7 +255,7 @@ test('PluginHost never grants unprefixed IPC on a plugin id alone', () => {
   const host = createPluginHost({
     // Loader grant present, but no manifest request.
     manifest: baseManifest({ id: 'legacy-bundled', apiVersion: 1 }),
-    pluginRoot: path.join(__dirname, '../fixtures/sample-plugin'),
+    pluginRoot: path.join(__dirname, '../..'),
     legacyIpc: true,
     deps: {
       ipcHandle: function (channel) {
@@ -272,7 +272,7 @@ test('PluginHost never grants unprefixed IPC on a plugin id alone', () => {
   const unrequested = createPluginHost({
     // Manifest asks, but the loader did not grant (e.g. a local plugin): still namespaced.
     manifest: baseManifest({ id: 'copycat', apiVersion: 1, unprefixedIpc: true }),
-    pluginRoot: path.join(__dirname, '../fixtures/sample-plugin'),
+    pluginRoot: path.join(__dirname, '../..'),
     legacyIpc: false,
     deps: {
       ipcHandle: function (channel) {

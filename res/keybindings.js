@@ -36,12 +36,7 @@ const CACHE_STORAGES = [
 
 function customKeybinds() {
     var list = constant.listValidKeybindLocations;
-    const pluginDefaults = Object.assign(
-        {},
-        platform.pluginRuntime.getKeybindDefaults(),
-        (platform.pluginRuntime.getState() &&
-            platform.pluginRuntime.getState().optionDefaults) || {}
-    );
+    const pluginDefaults = platform.pluginRuntime.getKeybindDefaults();
     const platformDefaults = Object.assign(
         {},
         constant.originalKeybinds,
@@ -79,9 +74,8 @@ function customKeybinds() {
         });
     }
 
-    const activeId = (topLevel.activePluginId) ||
-        (platform.pluginRuntime.getPluginInfo() && platform.pluginRuntime.getPluginInfo().id) ||
-        '';
+    const info = platform.pluginRuntime.getPluginInfo();
+    const activeId = (info && info.id) || '';
 
     finalKeybinds = platform.settingsMerge.mergeLoadedSettings({
         activePluginId: activeId,
@@ -305,9 +299,7 @@ ipcMain.handle('getKeybindings', () => {
     return {
         current:  Object.assign({}, finalKeybinds),
         defaults: defaults,
-        // Platform option defaults plus the active plugin's, so Reset restores both.
-        options:  Object.assign({}, constant.originalOptions,
-            (platform.pluginRuntime.getState() && platform.pluginRuntime.getState().optionDefaults) || {}),
+        options:  Object.assign({}, constant.originalOptions),
         renderModeChoices: constant.renderModeChoices,
         gameQualityChoices: constant.gameQualityChoices,
         ruffleUpdateChannelChoices: constant.ruffleUpdateChannelChoices,
@@ -315,66 +307,6 @@ ipcMain.handle('getKeybindings', () => {
         reservedKeybindIds: Object.keys(platform.PLATFORM_RESERVED_KEYBIND_IDS || {}),
         visibleKeybindIds: visibleIds,
         savePath: _keybindSaveTarget()
-    };
-});
-
-function _readPluginSettingsFromDisk() {
-    const settings = platform.readSettingsObject([_keybindSaveTarget()]);
-    const flags = platform.resolvePluginFlags(settings);
-    return {
-        activePluginId: flags.activePluginId,
-        pluginSystem: flags.pluginSystem,
-        enableLocalPlugins: flags.enableLocalPlugins,
-        allowLocalPluginOverride: flags.allowLocalPluginOverride,
-        trustedLocalPlugins: (settings && settings.trustedLocalPlugins) || {}
-    };
-}
-
-ipcMain.handle('getPluginSettings', () => _readPluginSettingsFromDisk());
-
-ipcMain.handle('getSettingsLayout', () => {
-    const pluginSettings = _readPluginSettingsFromDisk();
-    const layout = platform.settingsRegistry.buildSettingsLayout();
-    return {
-        plugin: layout.plugin,
-        pluginSections: layout.pluginSections,
-        pluginSettings: pluginSettings
-    };
-});
-
-ipcMain.handle('getPluginList', (event, opts) => {
-    const pluginSettings = _readPluginSettingsFromDisk();
-    const enableLocalPlugins = opts && typeof opts.enableLocalPlugins === 'boolean'
-        ? opts.enableLocalPlugins
-        : pluginSettings.enableLocalPlugins;
-    const allowLocalPluginOverride = opts && typeof opts.allowLocalPluginOverride === 'boolean'
-        ? opts.allowLocalPluginOverride
-        : pluginSettings.allowLocalPluginOverride;
-    const trustedLocalPlugins = opts && opts.trustedLocalPlugins && typeof opts.trustedLocalPlugins === 'object'
-        ? opts.trustedLocalPlugins
-        : pluginSettings.trustedLocalPlugins;
-    const discovered = platform.discoverPlugins({
-        bundledDir: path.join(constant.appRootPath, 'plugins'),
-        localDir: path.join(constant.appDataDirectory, 'plugins'),
-        enableLocalPlugins: enableLocalPlugins,
-        allowLocalPluginOverride: allowLocalPluginOverride,
-        appVersion: constant.appVersion,
-        log: function () {}
-    });
-    return {
-        plugins: discovered.plugins.map(function (p) {
-            return {
-                id: p.manifest.id,
-                name: p.manifest.name || p.manifest.id,
-                version: p.manifest.version || '',
-                source: p.source,
-                trusted: platform.isLocalTrusted(p, {
-                    trustedLocalPlugins: trustedLocalPlugins
-                })
-            };
-        }),
-        errors: discovered.errors || [],
-        localPluginsDir: path.join(constant.appDataDirectory, 'plugins')
     };
 });
 
@@ -389,10 +321,8 @@ ipcMain.handle('saveKeybindings', (event, updatedBinds) => {
         try { existing = JSON.parse(fs.readFileSync(target)); }
         catch (e) { existing = {}; }
     }
-    const activeId = (updatedBinds && updatedBinds.activePluginId) ||
-        existing.activePluginId ||
-        (platform.pluginRuntime.getPluginInfo() && platform.pluginRuntime.getPluginInfo().id) ||
-        '';
+    const info = platform.pluginRuntime.getPluginInfo();
+    const activeId = (info && info.id) || '';
     const next = platform.settingsMerge.splitSavePatch(updatedBinds || {}, activeId, existing);
     fs.writeFileSync(target, JSON.stringify(next, null, 4));
     return { savedTo: target };

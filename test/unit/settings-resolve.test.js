@@ -18,14 +18,14 @@ test('resolveOption prefers top-level settings over plugins[id]', () => {
 test('resolveOption falls back to nested plugin options when top-level missing', () => {
   const settings = {
     plugins: {
-      'sample-plugin': {
+      'other-plugin': {
         theme: 'dark'
       }
     }
   };
-  assert.strictEqual(resolveOption(settings, 'theme', 'sample-plugin'), 'dark');
-  assert.strictEqual(resolveOption(settings, 'theme', 'other-plugin'), undefined);
-  assert.strictEqual(resolveOption(settings, 'missing', 'sample-plugin'), undefined);
+  assert.strictEqual(resolveOption(settings, 'theme', 'other-plugin'), 'dark');
+  assert.strictEqual(resolveOption(settings, 'theme', 'another-plugin'), undefined);
+  assert.strictEqual(resolveOption(settings, 'missing', 'other-plugin'), undefined);
 });
 
 test('resolveOption treats explicit top-level undefined as a win', () => {

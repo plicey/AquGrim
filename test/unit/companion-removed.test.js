@@ -11,8 +11,7 @@ const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'
 test('the AQW companion plugin is no longer discovered while the client stays the default', () => {
   const discovered = platform.discoverPlugins({
     bundledDir: path.join(repoRoot, 'plugins'),
-    appVersion: appVersion,
-    log: function () {}
+    appVersion: appVersion
   });
   assert.deepStrictEqual(discovered.errors, []);
   const ids = discovered.plugins.map(function (plugin) {
@@ -41,7 +40,6 @@ test('booting the client leaves existing companion data files and the plugins fo
     fs.writeFileSync(localFile, '{"keep":true}');
 
     const plugin = {
-      source: 'bundled',
       root: path.join(repoRoot, 'plugins/grimlite-parity'),
       manifest: JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugins/grimlite-parity/plugin.json'), 'utf8'))
     };
@@ -125,7 +123,7 @@ test('orphaned browser-preload and screenshot helpers are gone', () => {
       permissions: ['inject-scripts'],
       injectHostPatterns: ['example.com']
     },
-    pluginRoot: path.join(repoRoot, 'test/fixtures/sample-plugin'),
+    pluginRoot: repoRoot,
     deps: {}
   });
   assert.strictEqual(typeof host.registerBrowserPreload, 'undefined');

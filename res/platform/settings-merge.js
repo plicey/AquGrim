@@ -1,6 +1,14 @@
 // Hybrid aquastar.json merge: platform top-level + plugins[activeId] overlay.
 const { PLATFORM_RESERVED_KEYBIND_IDS } = require('./plugin-host.js');
 
+const LEGACY_PLUGIN_FLAG_KEYS = {
+    activePluginId: true,
+    pluginSystem: true,
+    enableLocalPlugins: true,
+    allowLocalPluginOverride: true,
+    trustedLocalPlugins: true
+};
+
 const PLATFORM_OPTION_KEYS = {
     appLanguage: true,
     customUrl: true,
@@ -13,14 +21,12 @@ const PLATFORM_OPTION_KEYS = {
     showGameMenu: true,
     enableDevTools: true,
     useDirectWmode: true,
-    swfLog: true,
-    // Plugin system flags
-    activePluginId: true,
-    pluginSystem: true,
-    enableLocalPlugins: true,
-    allowLocalPluginOverride: true,
-    trustedLocalPlugins: true
+    swfLog: true
 };
+
+function isLegacyPluginFlag(key) {
+    return !!LEGACY_PLUGIN_FLAG_KEYS[key];
+}
 
 function isPlatformKey(key) {
     if (PLATFORM_RESERVED_KEYBIND_IDS[key]) return true;
@@ -47,18 +53,18 @@ function mergeLoadedSettings(opts) {
     Object.assign(merged, pluginDefaults);
 
     Object.keys(topLevel).forEach(function (key) {
-        if (key === 'plugins') return;
+        if (key === 'plugins' || isLegacyPluginFlag(key)) return;
         merged[key] = topLevel[key];
     });
 
     Object.keys(pluginSlice).forEach(function (key) {
-        if (isPlatformKey(key)) return; // platform top-level already applied; ignore nested platform
+        if (isPlatformKey(key) || isLegacyPluginFlag(key)) return; // platform top-level already applied; ignore nested platform
         merged[key] = pluginSlice[key];
     });
 
     // Re-apply platform keys from top-level so they win.
     Object.keys(topLevel).forEach(function (key) {
-        if (key === 'plugins') return;
+        if (key === 'plugins' || isLegacyPluginFlag(key)) return;
         if (isPlatformKey(key)) merged[key] = topLevel[key];
     });
 
@@ -76,7 +82,7 @@ function splitSavePatch(changed, activePluginId, existingFile) {
     const pluginSlice = Object.assign({}, topLevel.plugins[id] || {});
 
     Object.keys(changed || {}).forEach(function (key) {
-        if (key === 'plugins') return;
+        if (key === 'plugins' || isLegacyPluginFlag(key)) return;
         if (isPlatformKey(key)) {
             topLevel[key] = changed[key];
         } else {

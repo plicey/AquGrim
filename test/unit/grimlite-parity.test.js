@@ -33,14 +33,12 @@ test('the parity plugin manifest validates on this app and declares apiVersion 2
 test('the parity plugin is discovered as a bundled plugin and activates', async () => {
   const discovered = platform.discoverPlugins({
     bundledDir: path.join(repoRoot, 'plugins'),
-    appVersion: appVersion,
-    log: function () {}
+    appVersion: appVersion
   });
   const plugin = discovered.plugins.filter(function (p) {
     return p.manifest.id === 'grimlite-parity';
   })[0];
   assert.ok(plugin, 'bundled parity plugin not discovered: ' + discovered.errors.join('; '));
-  assert.strictEqual(plugin.source, 'bundled');
 
   const opened = [];
   const activated = await platform.activatePlugin(plugin, {
@@ -66,8 +64,7 @@ test('the parity plugin is discovered as a bundled plugin and activates', async 
   const primaryUrl = state.primaryGame.getUrl();
   assert.strictEqual(primaryUrl, 'http://127.0.0.1:41234/game/aqua-bridge.swf');
   assert.strictEqual(state.primaryGame.wrap.ruffleEligible, true);
-  assert.strictEqual(state.primaryGame.wrap.ruffle.socket.serversApi,
-    'http://127.0.0.1:41234/game/api/data/servers');
+  assert.strictEqual(state.primaryGame.wrap.ruffle.socket.serversApi, 'http://127.0.0.1:41234/game/api/data/servers');
   assert.strictEqual(state.primaryGame.isGameUrl(primaryUrl), true);
   assert.strictEqual(state.primaryGame.isGameUrl('https://example.com/other'), false);
   assert.strictEqual(state.primaryGame.isGameUrl('http://127.0.0.1:41234/game/other.swf'), false);
@@ -94,18 +91,26 @@ test('the parity plugin is discovered as a bundled plugin and activates', async 
   // Every entry of every submenu opens a window this plugin registered, and nothing else; the
   // placeholder the scaffold shipped stays reachable. No window id is listed here on purpose, so
   // adding a feature window means adding it to windows.js, never to this test.
-  const registeredIds = state.featureWindows.map(function (w) { return w.id; });
+  const registeredIds = state.featureWindows.map(function (w) {
+    return w.id;
+  });
   const entries = [];
   items.forEach(function (menu) {
     if (menu.submenu) {
-      assert.ok(menu.submenu.every(function (item) { return typeof item.click === 'function'; }));
+      assert.ok(
+        menu.submenu.every(function (item) {
+          return typeof item.click === 'function';
+        })
+      );
       entries.push.apply(entries, menu.submenu);
     } else {
       assert.strictEqual(typeof menu.click, 'function', menu.label + ' must open a window');
       entries.push(menu);
     }
   });
-  entries.forEach(function (entry) { entry.click(); });
+  entries.forEach(function (entry) {
+    entry.click();
+  });
 
   assert.ok(opened.length > 0, 'the menu opens at least one registered window');
   opened.forEach(function (id) {
@@ -116,8 +121,7 @@ test('the parity plugin is discovered as a bundled plugin and activates', async 
 test('an app older than the plugins refuses them at discovery', () => {
   const older = platform.discoverPlugins({
     bundledDir: path.join(repoRoot, 'plugins'),
-    appVersion: '0.0.0',
-    log: function () {}
+    appVersion: '0.0.0'
   });
   const ids = older.plugins.map(function (p) {
     return p.manifest.id;
@@ -133,19 +137,22 @@ test('an app older than the plugins refuses them at discovery', () => {
   assert.ok(/Invalid manifest in /.test(refusal[0]), refusal[0]);
 });
 
-test('selecting the parity plugin makes it the active plugin, and the default stays the bundled one', () => {
+test('the bundled parity client is always chosen; old active plugin ids are ignored', () => {
   const discovered = platform.discoverPlugins({
     bundledDir: path.join(repoRoot, 'plugins'),
-    appVersion: appVersion,
-    log: function () {}
+    appVersion: appVersion
   });
 
   const chosen = platform.selectPlugin(discovered.plugins, { activePluginId: 'grimlite-parity' });
   assert.strictEqual(chosen.selected.manifest.id, 'grimlite-parity');
   assert.strictEqual(chosen.bundledDefault.manifest.id, 'grimlite-parity');
 
-  // Nothing selected: the bundled default.
+  // Nothing selected, or an old/removed plugin selected: the bundled default.
   assert.strictEqual(platform.selectPlugin(discovered.plugins, {}).selected.manifest.id, 'grimlite-parity');
+  assert.strictEqual(
+    platform.selectPlugin(discovered.plugins, { activePluginId: 'adventure-quest-worlds' }).selected.manifest.id,
+    'grimlite-parity'
+  );
 });
 
 test('the booted plugin hands its bot engine the shell seams the misc commands need', async () => {
@@ -156,44 +163,56 @@ test('the booted plugin hands its bot engine the shell seams the misc commands n
   // the real plugin against the real Host, then runs the two commands whose effect crosses the
   // shell: a beep (Electron's own alert sound) and a packet (host.packets, gated by packet-send).
   const gameWindow = {
-    isDestroyed: function () { return false; },
+    isDestroyed: function () {
+      return false;
+    },
     webContents: {},
-    getURL: function () { return 'about:blank'; }
+    getURL: function () {
+      return 'about:blank';
+    }
   };
-  const activated = await platform.activatePlugin({
-    manifest: manifest(),
-    main: path.join(pluginRoot, 'main.js'),
-    root: pluginRoot,
-    source: 'bundled'
-  }, {
-    appVersion: appVersion,
-    appDataDirectory: fs.mkdtempSync(path.join(require('os').tmpdir(), 'aquastar-wire-')),
-    clearRequireCache: true,
-    log: function () {},
-    deps: {
-      startGameOrigin: function () { return Promise.resolve('http://127.0.0.1:41234'); },
-      openFeatureWindow: function () { return {}; },
-      // A game window whose bridge answers: the engine refuses to start without one, and the
-      // session reads through it before the first command runs.
-      // One stable window: the channel compares the webContents it attached to against this call's
-      // answer, so a fresh object per call would read as the window having gone away.
-      getGameWindow: function () { return gameWindow; },
-      // The bridge page side, answering the one question the engine asks before it starts:
-      // IsLoggedIn (#35's session read). Everything else answers as a game with nothing to say.
-      executeJavaScript: function (wc, source) {
-        if (source.indexOf('.ready()') !== -1) return Promise.resolve(true);
-        if (source.indexOf('__aquaAutoAttackAgent') !== -1) return Promise.resolve(true);
-        // The engine's own liveness reads before its first command: the loader surface's
-        // `IsLoggedIn` row is a read of `sfc.isConnected` (loader-surface.js), and the session's
-        // own `ready()` is a read of `world.mapLoadInProgress` (session.js PATHS) that must be
-        // false for a bot to run rather than pause on a map that never finishes loading.
-        if (source.indexOf('world.mapLoadInProgress') !== -1) {
-          return Promise.resolve({ ok: true, value: 'false' });
+  const activated = await platform.activatePlugin(
+    {
+      manifest: manifest(),
+      main: path.join(pluginRoot, 'main.js'),
+      root: pluginRoot
+    },
+    {
+      appVersion: appVersion,
+      appDataDirectory: fs.mkdtempSync(path.join(require('os').tmpdir(), 'aquastar-wire-')),
+      clearRequireCache: true,
+      log: function () {},
+      deps: {
+        startGameOrigin: function () {
+          return Promise.resolve('http://127.0.0.1:41234');
+        },
+        openFeatureWindow: function () {
+          return {};
+        },
+        // A game window whose bridge answers: the engine refuses to start without one, and the
+        // session reads through it before the first command runs.
+        // One stable window: the channel compares the webContents it attached to against this call's
+        // answer, so a fresh object per call would read as the window having gone away.
+        getGameWindow: function () {
+          return gameWindow;
+        },
+        // The bridge page side, answering the one question the engine asks before it starts:
+        // IsLoggedIn (#35's session read). Everything else answers as a game with nothing to say.
+        executeJavaScript: function (wc, source) {
+          if (source.indexOf('.ready()') !== -1) return Promise.resolve(true);
+          if (source.indexOf('__aquaAutoAttackAgent') !== -1) return Promise.resolve(true);
+          // The engine's own liveness reads before its first command: the loader surface's
+          // `IsLoggedIn` row is a read of `sfc.isConnected` (loader-surface.js), and the session's
+          // own `ready()` is a read of `world.mapLoadInProgress` (session.js PATHS) that must be
+          // false for a bot to run rather than pause on a map that never finishes loading.
+          if (source.indexOf('world.mapLoadInProgress') !== -1) {
+            return Promise.resolve({ ok: true, value: 'false' });
+          }
+          return Promise.resolve({ ok: true, value: 'true' });
         }
-        return Promise.resolve({ ok: true, value: 'true' });
       }
     }
-  });
+  );
   // The window's own Enable Bot channel is how a bot starts, so driving it is the booted path:
   // the plugin's runtime, its engine, and whatever seams main.js handed them.
   const handlers = {};

@@ -73,11 +73,11 @@ test('namespaced store read/write/readOrCreate bind to resolved path', () => {
 
     const other = createNamespacedStore({
       appDataDirectory: directory,
-      pluginId: 'sample-plugin'
+      pluginId: 'other-plugin'
     });
     const meta = other.getStore('meta');
     meta.write({ ok: true });
-    assert.ok(fs.existsSync(path.join(directory, 'aquagrim.sample-plugin.meta.json')));
+    assert.ok(fs.existsSync(path.join(directory, 'aquagrim.other-plugin.meta.json')));
     assert.deepStrictEqual(meta.read(), { ok: true });
   } finally {
     fs.readdirSync(directory).forEach((name) => {

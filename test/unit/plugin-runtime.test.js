@@ -6,7 +6,7 @@ const runtime = platform.pluginRuntime;
 
 function fakeHost(state, pluginRoot) {
   return {
-    pluginRoot: pluginRoot || path.join(__dirname, '../fixtures/sample-plugin'),
+    pluginRoot: pluginRoot || path.join(__dirname, '../..'),
     _getState: function () {
       return state;
     }
@@ -17,7 +17,11 @@ test('Ruffle render mode preserves the same-origin game URL', async function () 
   runtime.clear();
   let renderMode = 'flash';
   runtime.setDependencies({
-    instances: { newBrowserWindow: function () { return {}; } },
+    instances: {
+      newBrowserWindow: function () {
+        return {};
+      }
+    },
     settings: function () {
       return { renderMode: renderMode };
     },
@@ -53,10 +57,7 @@ test('Ruffle render mode preserves the same-origin game URL', async function () 
     { id: 'sample' }
   );
   await runtime.startGameOrigin();
-  assert.strictEqual(
-    runtime.getPrimaryUrl(),
-    'http://127.0.0.1:41000/game/gamefiles/Loader4.swf?ver=b'
-  );
+  assert.strictEqual(runtime.getPrimaryUrl(), 'http://127.0.0.1:41000/game/gamefiles/Loader4.swf?ver=b');
   renderMode = 'ruffle';
   assert.strictEqual(runtime.getPrimaryUrl(), 'http://127.0.0.1:41000/game/gamefiles/Loader4.swf?ver=b');
   await runtime.stopGameOrigin();
@@ -155,10 +156,11 @@ test('plugin-runtime starts the declared game origin and routes the game URL thr
     }
   });
   await runtime.stopGameOrigin();
-  assert.deepStrictEqual(wrapperBases, [
-    'http://127.0.0.1:40000/wrapper.html',
-    ''
-  ], 'stopping the origin restores the file:// wrapper');
+  assert.deepStrictEqual(
+    wrapperBases,
+    ['http://127.0.0.1:40000/wrapper.html', ''],
+    'stopping the origin restores the file:// wrapper'
+  );
   assert.strictEqual(
     runtime.getPrimaryUrl(),
     'https://game.example/game/gamefiles/Loader4.swf?ver=b',
@@ -306,7 +308,9 @@ test('renderer permission requests are denied by default', () => {
   const handler = policy.createPermissionRequestHandler();
   const answers = [];
   ['media', 'display-capture', 'notifications', 'geolocation'].forEach(function (permission) {
-    handler({}, permission, function (allowed) { answers.push(allowed); });
+    handler({}, permission, function (allowed) {
+      answers.push(allowed);
+    });
   });
   assert.deepStrictEqual(answers, [false, false, false, false]);
 });
@@ -484,7 +488,10 @@ test('game origin keeps its port across restarts so Ruffle saves keep the same o
   runtime.setDependencies({
     constant: { appDataDirectory: directory },
     createOriginProxy: () => ({
-      listen: async port => { ports.push(port); return 'http://127.0.0.1:' + (port || 42001); },
+      listen: async (port) => {
+        ports.push(port);
+        return 'http://127.0.0.1:' + (port || 42001);
+      },
       close: async () => {}
     })
   });

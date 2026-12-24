@@ -40,7 +40,7 @@ test('the legacy unprefixed IPC names stay exactly what apiVersion 1 sees', () =
     const recorded = [];
     const host = createPluginHost({
       manifest: manifest({ apiVersion: apiVersion, unprefixedIpc: true }),
-      pluginRoot: path.join(__dirname, '../fixtures/sample-plugin'),
+      pluginRoot: path.join(__dirname, '../..'),
       legacyIpc: true,
       deps: {
         ipcHandle: function (channel) {

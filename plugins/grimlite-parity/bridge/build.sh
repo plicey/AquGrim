@@ -59,7 +59,7 @@ export PLAYERGLOBAL_HOME
 
 mkdir -p "$(dirname "$out")"
 
-# Same flags plugins/example-companion/flash/build.bat documents for plugin SWFs.
+# Same flags documented for Flash SWF builds.
 exec "$FLEX_HOME/bin/mxmlc" \
     -target-player=32.0 \
     -swf-version=32 \

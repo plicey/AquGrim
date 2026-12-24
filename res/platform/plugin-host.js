@@ -51,8 +51,6 @@ function createPluginHost(options) {
         menus: [],
         menuProviders: null,
         locales: {},
-        settingsSections: [],
-        optionDefaults: {},
         ipcHandlers: [],
         ipcListeners: [],
         stores: {}
@@ -245,15 +243,6 @@ function createPluginHost(options) {
             }
             Object.keys(defs).forEach(function (key) {
                 state.keybindDefaults[key] = defs[key];
-            });
-        },
-
-        registerOptionDefaults: function (defs) {
-            if (!defs || typeof defs !== 'object') {
-                throw new Error('[AquGrim:plugins] registerOptionDefaults expects an object');
-            }
-            Object.keys(defs).forEach(function (key) {
-                state.optionDefaults[key] = defs[key];
             });
         },
 
@@ -690,12 +679,6 @@ function createPluginHost(options) {
             }
         },
 
-        registerSettingsSection: function (section) {
-            if (!section || typeof section !== 'object') {
-                throw new Error('[AquGrim:plugins] registerSettingsSection expects an object');
-            }
-            state.settingsSections.push(section);
-        },
 
         ipc: {
             handle: function (channel, listener, opts) {
