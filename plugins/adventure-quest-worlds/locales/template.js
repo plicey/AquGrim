@@ -83,8 +83,7 @@ exports.menuMessages = {
     menuStrategy: "",
     menuNewAqw: "",
     menuNewTest: "",
-    menuDragon: "",
-    menuTools: ""
+    menuDragon: ""
 };
 
 exports.settingsMessages = {

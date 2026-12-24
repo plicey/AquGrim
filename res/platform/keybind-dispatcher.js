@@ -1,15 +1,6 @@
 // Maps keybind ids → actions for the active plugin + platform chrome.
 
-const PLATFORM_RESERVED = {
-    settings: true,
-    fullscreen: true,
-    reload: true,
-    reloadCache: true,
-    help: true,
-    about: true,
-    forward: true,
-    backward: true
-};
+const PLATFORM_RESERVED = require('./plugin-host.js').PLATFORM_RESERVED_KEYBIND_IDS;
 
 /**
  * @param {{

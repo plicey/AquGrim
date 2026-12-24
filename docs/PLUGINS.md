@@ -599,7 +599,7 @@ Use `openExternal` / menu `openMode: 'external'` for modern sites such as **gith
 
 ### Keybind ids reserved by the platform
 
-Do not register: `settings`, `fullscreen`, `sshot`, `record`, `reload`, `reloadCache`, `help`, `about`, `forward`, `backward`.
+Do not register: `settings`, `fullscreen`, `reload`, `reloadCache`, `help`, `about`, `forward`, `backward`.
 
 ### Menu `openMode` (important UX)
 

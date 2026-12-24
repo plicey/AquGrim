@@ -1,8 +1,8 @@
 const windows = require('./windows.js');
 
 // The reference's own menu bar (Root.cs:717-725): Bot, Tools, Packets, Options, Maid, Plugins,
-// About, Char Select. The platform already owns a Tools menu, so the reference's Tools entries
-// stay together under this plugin's own Grimlite menu rather than duplicating that label.
+// About, Char Select. The reference's Tools entries stay together under this plugin's own Client
+// menu.
 function register(host, windowTitle, deps) {
     deps = deps || {};
     host.registerMenus(function (ctx) {

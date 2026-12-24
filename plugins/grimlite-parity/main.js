@@ -24,6 +24,7 @@ const spammerWindow = require('./features/packets/spammer-window.js');
 const tampererWindow = require('./features/packets/tamperer-window.js');
 
 const resRoot = path.join(__dirname, '..', '..', 'res');
+const { PLATFORM_RESERVED_KEYBIND_IDS } = require(path.join(resRoot, 'platform', 'plugin-host.js'));
 
 const createNotepad = require('./features/notepad/notepad.js').createNotepad;
 const autoAttackWindow = require('./features/auto-attack/auto-attack-window.js');
@@ -99,22 +100,23 @@ function takenKeys(host) {
     } catch (error) {
         settings = {};
     }
-    const owners = {
-        about: 'the app (About)',
-        fullscreen: 'the app (Fullscreen)',
-        reload: 'the app (Reload)',
-        reloadCache: 'the app (Reload and clear cache)',
-        forward: 'the app (Forward)',
-        backward: 'the app (Back)',
-        help: 'the app (Help)',
-        settings: 'the app (Settings)'
+    const labels = {
+        about: 'About',
+        fullscreen: 'Fullscreen',
+        reload: 'Reload',
+        reloadCache: 'Reload and clear cache',
+        forward: 'Forward',
+        backward: 'Back',
+        help: 'Help',
+        settings: 'Settings'
     };
-    Object.keys(owners).forEach(function (id) {
+    Object.keys(PLATFORM_RESERVED_KEYBIND_IDS).forEach(function (id) {
+        const owner = 'the app (' + (labels[id] || id) + ')';
         const value = settings[id];
-        if (typeof value === 'string' && value) out.push({ key: value, owner: owners[id] });
+        if (typeof value === 'string' && value) out.push({ key: value, owner: owner });
         else if (Array.isArray(value)) {
             value.forEach(function (one) {
-                if (typeof one === 'string' && one) out.push({ key: one, owner: owners[id] });
+                if (typeof one === 'string' && one) out.push({ key: one, owner: owner });
             });
         }
     });

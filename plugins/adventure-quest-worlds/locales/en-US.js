@@ -87,7 +87,6 @@ exports.menuMessages = {
     menuNewAqw: "New AQW Instance",
     menuNewTest: "AQW Testing Instance",
     menuDragon: "DragonFable",
-    menuTools: "Tools",
 };
 
 exports.settingsMessages = {

@@ -642,7 +642,7 @@ Menu contributor receives `openLink(url, mode)`. **Preserve today’s per-surfac
 
 Each menu item may set `openMode: 'new-window' | 'in-place'`. AQW plugin wiring must match the table above. PR 6 should add/extend a unit assertion that app-menu Useful Pages click handlers use in-place navigation (or equivalent Host `openUrl(..., 'in-place')`).
 
-Platform-reserved keybind ids: `settings`, `fullscreen`, `sshot`, `record`, `reload`, `reloadCache`, `help`, `about`, `forward`, `backward`.
+Platform-reserved keybind ids: `settings`, `fullscreen`, `reload`, `reloadCache`, `help`, `about`, `forward`, `backward`.
 
 #### 6. Locales
 

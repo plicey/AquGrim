@@ -312,6 +312,7 @@ ipcMain.handle('getKeybindings', () => {
         gameQualityChoices: constant.gameQualityChoices,
         ruffleUpdateChannelChoices: constant.ruffleUpdateChannelChoices,
         appLanguageChoices: constant.appLanguageChoices,
+        reservedKeybindIds: Object.keys(platform.PLATFORM_RESERVED_KEYBIND_IDS || {}),
         visibleKeybindIds: visibleIds,
         savePath: _keybindSaveTarget()
     };
