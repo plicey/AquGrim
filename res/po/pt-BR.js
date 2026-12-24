@@ -95,7 +95,7 @@ exports.settingsMessages = {
         adaptiveResolution: "Reduz temporariamente a resolução quando o jogo está lento e a restaura quando o desempenho melhora.",
         ruffleUpdateChannel: "Latest usa a versão estável mais recente do Ruffle. Nightly inclui mudanças experimentais mais novas. Para aplicar uma troca de canal, feche o AquGrim completamente e abra-o novamente; não use somente o botão Reiniciar.",
         ruffleAutoUpdate: "Verifica o canal selecionado em segundo plano sempre que o AquGrim abre. O download é aplicado depois de reiniciar.",
-        showGameMenu: "Mostra uma barra de menu acima das janelas de jogo com os mesmos comandos dos atalhos. Desative se preferir só teclado.",
+        showGameMenu: "Mostra uma barra de menu acima das janelas de jogo com os menus do app e do plugin. Desative se preferir só teclado.",
         enableDevTools: "Abre o console de DevTools automaticamente ao iniciar."
     },
     languageChoiceLabels: {

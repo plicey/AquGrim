@@ -46,7 +46,7 @@ AquaStar’s runtime is organized roughly as:
 
 1. **Hardcoded game identity** — Changing URLs/menus requires editing many modules.
 2. **No extension point** — Other Flash titles need a fork today.
-3. **Mixed concerns** — Platform (screenshots, recording, settings shell) intertwined with AQW domain.
+3. **Mixed concerns** — Platform (screenshots, settings shell) intertwined with AQW domain.
 4. **Web parity is AQW-only** — No plugin-aware packaging path; build hardcodes feature paths.
 
 ### Product decisions (accepted)
@@ -115,7 +115,7 @@ Classification keys:
 | Menus | `res/windows/menu.js` | H | Items + open-mode from plugin |
 | Window factory + injections | `res/instances.js` | H | Hooks for classify/inject; Studio spawn |
 | Keybinds | `res/keybindings.js` | H | Registrar + platform settings IPC |
-| Screenshots / recording | `takeSS`, `res/ipc/recording.js`, `capture/` | P | `isGameUrl()` from plugin |
+| Screenshots | `takeSS`, `capture/` | P | `isGameUrl()` from plugin |
 | Settings UI | `res/features/settings/` | P/H | Platform shell; plugin option sections |
 
 ### Table 3 — Feature modules
@@ -148,7 +148,7 @@ Classification keys:
 |--------|-------|----------|
 | AQW plugin | ~70–80% | URLs, WikiView, Inventory, Studio+spawn, calendars, most locales |
 | Kits | ~10–15% | list-state/reset-time, list_window_common, workspace UI, json-store, feature-window-controller |
-| Platform | ~10–15% | Flash, recording, settings shell, window factory, plugin loader |
+| Platform | ~10–15% | Flash, screenshots, settings shell, window factory, plugin loader |
 
 ---
 
@@ -168,7 +168,7 @@ flowchart TB
     Menu["Menu builder"]
     Store["Namespaced store wrapping json-store"]
     Locale["Locale merger"]
-    IPC["Core IPC: recording, settings"]
+    IPC["Core IPC: settings"]
   end
 
   subgraph Bundled["Bundled plugins/"]
@@ -235,7 +235,6 @@ AquaStar/
       menu-builder.js
       locale.js
       storage/namespaced-store.js       # wraps repositories/json-store.js
-      ipc/recording.js
     repositories/json-store.js          # unchanged primitive
     kits/
       list-state.js
@@ -316,7 +315,7 @@ sequenceDiagram
 
 **Invariant:** each legacy IPC channel registers exactly once. PR 2 adds a unit/integration assert over the channel inventory table.
 
-Platform-owned modules that stay in `main.js` even with plugins: `res/ipc/recording.js` (or Host registers once), settings IPC inside keybindings — **not** re-required by the plugin.
+Platform-owned modules that stay in `main.js` even with plugins: settings IPC inside keybindings — **not** re-required by the plugin.
 
 ### Char Page Studio — separate process (AQW capability)
 
@@ -422,7 +421,7 @@ Migration-only escape: AQW plugin may `require()` legacy modules until PR 8 comp
  * @property {(focusedWin: Electron.BrowserWindow|null) => void} action
  * @property {boolean} [onlyHtml]
  * @property {boolean} [considerDF]
- * @property {boolean} [global]  // use globalShortcut (F2 / recording style)
+ * @property {boolean} [global]  // use globalShortcut (reloadCache style)
  */
 
 /**
@@ -524,7 +523,7 @@ and nothing else; the version-1 back-compat affordances (`unprefixedIpc`) stay v
 |-------------|----------------|
 | Bundled `adventure-quest-worlds` (`apiVersion: 1`) | Register **exact legacy channel names** listed below |
 | Third-party / local plugins | Host prefixes: `plugin:<id>:<channel>` unless `host.ipc.handle(channel, fn, { raw: true })` is explicitly allowed (discouraged; requires trust) |
-| Platform | Unchanged: settings + recording channels |
+| Platform | Unchanged: settings channels |
 
 #### Legacy channel inventory (must remain stable)
 
@@ -535,8 +534,7 @@ Split by process: the Studio helper process has its **own** `ipcMain` graph and 
 | Channel | Module today | Owner after migration |
 |---------|--------------|------------------------|
 | `fetchWikiPage` | `plugins/adventure-quest-worlds/features/wikiview/wikiFetch.js` | AQW plugin (legacy name) |
-| `saveDialog`, `saveRecording`, `getDesktopCapturerSourceForWindow` | `res/ipc/recording.js` | Platform |
-| `getKeybindings`, `saveKeybindings`, `getRecordingFormat`, `getSettingsMessages`, `updateRuffle`, `getRuffleStatus`, `restoreBundledRuffle`, `restartApp`, `getCustomSwfStatus`, `chooseCustomSwf`, `removeCustomSwf` | `res/keybindings.js` | Platform |
+| `getKeybindings`, `saveKeybindings`, `getSettingsMessages`, `updateRuffle`, `getRuffleStatus`, `restoreBundledRuffle`, `restartApp`, `getCustomSwfStatus`, `chooseCustomSwf`, `removeCustomSwf` | `res/keybindings.js` | Platform |
 | `getReminders`, `getRemindersMessages`, `saveReminders`, `remindersCopyText` | `reminders.js` | AQW |
 | `getTodo`, `getTodoMessages`, `saveTodo`, `todoOpenLink`, `todoCopyText` | `todo.js` | AQW |
 | `getStrategy`, `getStrategyMessages`, `saveStrategy`, `setStrategyTimerShortcut`, `clearStrategyTimerShortcut` | `strategy.js` | AQW |
@@ -648,7 +646,7 @@ Platform-reserved keybind ids: `settings`, `fullscreen`, `reload`, `reloadCache`
 
 `registerLocales({ 'en-US': {...}, 'pt-BR': {...} })`. Merger strategy:
 
-- Platform owns: generic Settings chrome for recording/renderMode/devTools, about dialog shell, error dialogs.
+- Platform owns: generic Settings chrome for renderMode/devTools, about dialog shell, error dialogs.
 - Plugin owns namespaced objects: `remindersMessages`, `todoMessages`, `strategyMessages`, `inventoryMessages`, plugin menu labels, seasonal events, helpDetail game lines.
 - **No silent clobber:** plugin keys under reserved platform namespaces (`platformMessages`) are ignored with a log warning.
 

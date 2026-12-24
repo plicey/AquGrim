@@ -177,8 +177,7 @@ test('a game window whose page cannot draw a strip keeps the plain size, strip o
   const on = harness(DECLARATION);
   // res/instances.js marks each window with whether it loaded the wrapper page. A Ruffle page or
   // a bare SWF has no strip element, so a strip there would push the surface down with nothing
-  // above it: the window keeps the game's own size exactly, which is what the screenshot and
-  // recording paths assume.
+  // above it: the window keeps the game's own size exactly.
   const bare = { id: 11, _size: PLAIN, aquaStarChromeHost: false,
     isDestroyed: function () { return false; },
     getContentSize: function () { return [this._size.width, this._size.height]; } };

@@ -15,7 +15,7 @@ Mark items with `[x]` when verified. Leave `[ ]` if not run yet.
 ## Example Companion
 
 - [ ] Set active plugin to **Example Companion**, restart
-- [ ] First window menu shows plugin entries (Example / Pages / Tools), not only Quit
+- [ ] First window menu shows plugin entries (Example / Pages), not only Quit
 - [ ] **BoxMover.swf** loads; click the window; arrow keys move the blue square
 - [ ] **Alt+N** (or Example → New BoxMover) opens **exactly one** new game window from a game window **and** from a browser/inject-demo window
 - [ ] Example → static rectangle.swf shows purple field + labeled square (no keyboard move)
@@ -1306,7 +1306,7 @@ What needs a real client: everything below.
 ### Bank
 
 - [ ] The game-window **Bank** button opens the game's in-game Bank UI via `Player.Bank.Show()`
-- [ ] **Tools → Bank** opens the Grimlite transfer window for banking by category and AC status
+- [ ] **Client → Bank** opens the Grimlite transfer window for banking by category and AC status
 
 ### Launcher skin
 

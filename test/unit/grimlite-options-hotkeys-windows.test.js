@@ -115,9 +115,9 @@ test('the Options and Hotkeys windows are registered in the app\'s own window co
   });
 });
 
-// The reference has a top-level Options menu and keeps Hotkeys under Tools. The platform already
-// has a Tools menu, so Hotkeys stays under this plugin's Grimlite menu. Both must open a registered
-// window; the window ids are deliberately not listed here.
+// The reference has a top-level Options menu and keeps Hotkeys under Tools. This port keeps
+// Options as its own menu and Hotkeys under its Client menu. Both must open a registered window;
+// the window ids are deliberately not listed here.
 test('the menus open the Options and Hotkeys windows, and only registered ones', async () => {
   const opened = [];
   const activated = await activateParity({

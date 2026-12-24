@@ -95,7 +95,7 @@ exports.settingsMessages = {
         adaptiveResolution: "Temporarily lowers render resolution when the game runs slowly, then restores it when performance recovers.",
         ruffleUpdateChannel: "Latest uses Ruffle's most recent stable release. Nightly includes newer experimental changes. To apply a channel change, fully close AquGrim and open it again; do not use only the Restart button.",
         ruffleAutoUpdate: "Checks the selected channel in the background every time AquGrim opens. A download is applied after restart.",
-        showGameMenu: "Shows a menu bar above game windows with the same commands as the shortcuts. Turn it off for keyboard-only controls.",
+        showGameMenu: "Shows a menu bar above game windows with the app and plugin menus. Turn it off for keyboard-only controls.",
         enableDevTools: "Opens the DevTools console automatically on startup."
     },
     languageChoiceLabels: {
