@@ -29,14 +29,6 @@ test('the Grimlite-derived plugin displays as AquGrim without changing its id or
   assert.ok(words.dialogMessages.helpDetailExtra({}).indexOf('AquGrim') === 0);
 });
 
-test('provided game windows use AquGrim titles', () => {
-  const aqw = require(path.join(ROOT, 'plugins/adventure-quest-worlds/locales/en-US.js'));
-  assert.ok(String(aqw.remindersMessages.title).indexOf('AquGrim') === 0);
-  assert.ok(String(aqw.todoMessages.title).indexOf('AquGrim') === 0);
-  assert.ok(String(aqw.strategyMessages.title).indexOf('AquGrim') === 0);
-  assert.ok(String(aqw.inventoryMessages.title).indexOf('AquGrim') === 0);
-});
-
 function settingsPaths(root) {
   const source = fs.readFileSync(path.join(ROOT, 'res/const.js'), 'utf8');
   const start = source.indexOf('var keybingJsonFileName');

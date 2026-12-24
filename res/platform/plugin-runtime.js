@@ -7,7 +7,6 @@ const fs = require('fs');
 let host = null;
 let hostState = null;
 let pluginInfo = null;
-let pluginRoot = '';
 let instancesApi = null;
 let constantApi = null;
 let BrowserWindowApi = null;
@@ -15,7 +14,6 @@ let createOriginProxyApi = null;
 let packetTapApi = null;
 let resolvePacketSenderApi = null;
 let resolvePacketLayerApi = null;
-let settingsApi = null;
 let gameOriginProxy = null;
 let gameOriginBaseUrl = '';
 
@@ -23,7 +21,6 @@ function clear() {
     host = null;
     hostState = null;
     pluginInfo = null;
-    pluginRoot = '';
     gameOriginProxy = null;
     gameOriginBaseUrl = '';
 }
@@ -39,17 +36,6 @@ function setDependencies(deps) {
     // the write path only exists once the app is on its way to the first window.
     if (deps.packetSender) resolvePacketSenderApi = deps.packetSender;
     if (deps.packetLayer) resolvePacketLayerApi = deps.packetLayer;
-    if (deps.settings) settingsApi = deps.settings;
-}
-
-/** Current platform settings (renderMode, ...); read live, the user can change them. */
-function currentSettings() {
-    if (typeof settingsApi === 'function') return settingsApi() || {};
-    try {
-        return require('../keybindings.js').keybinds || {};
-    } catch (e) {
-        return {};
-    }
 }
 
 /**
@@ -146,7 +132,6 @@ function adopt(activeHost, info) {
         ? activeHost._getState()
         : null;
     pluginInfo = info || null;
-    pluginRoot = (activeHost && activeHost.pluginRoot) || '';
 }
 
 function getPluginInfo() {
@@ -500,20 +485,6 @@ function fetchText(url, fetchOpts) {
     });
 }
 
-/** Spawn a helper Electron process running a bundled plugin script (see helper-process.js). */
-function spawnHelperProcess(opts) {
-    const spawn = require('child_process').spawn;
-    const helper = require('./helper-process.js');
-    const electron = require('electron');
-    const args = helper.buildHelperArgs(opts.scriptPath, opts.args, {
-        defaultApp: !!process.defaultApp,
-        appPath: electron.app.getAppPath()
-    });
-    const child = spawn(process.execPath, args, { detached: true, stdio: 'ignore' });
-    child.unref();
-    return child;
-}
-
 function createHostWindowDeps() {
     return {
         startGameOrigin: startGameOrigin,
@@ -529,7 +500,6 @@ function createHostWindowDeps() {
         openFeatureWindow: openFeatureWindow,
         openExternal: openExternal,
         fetchText: fetchText,
-        spawnHelperProcess: spawnHelperProcess,
         // The bridge channel's two ends: the window this plugin's game is in, and the platform's
         // own safe page-script runner. Both resolve live, so a window reopened after the game
         // crashed is still reachable.

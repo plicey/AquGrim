@@ -7,7 +7,6 @@ const KNOWN_PERMISSIONS = {
     'flash-trust': true,
     'inject-scripts': true,
     'persistent-store': true,
-    'spawn-helper-process': true,
     'game-origin': true,
     'unsafe-renderer': true,
     // Game access (apiVersion 2). Read and write are separate so a read-only tool does not

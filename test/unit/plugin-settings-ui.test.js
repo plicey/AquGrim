@@ -50,7 +50,7 @@ test('isLocalTrusted requires explicit trust for local plugins', () => {
     platform.isLocalTrusted(
       {
         source: 'bundled',
-        manifest: { id: 'adventure-quest-worlds', permissions: ['net-fetch'] }
+        manifest: { id: 'grimlite-parity', permissions: ['packet-tap'] }
       },
       {}
     ),
@@ -65,12 +65,12 @@ test('discoverPlugins list shape matches Settings plugin picker needs', () => {
     log: function () {}
   });
   assert.ok(discovered.plugins.length >= 1);
-  const aqw = discovered.plugins.filter(function (p) {
-    return p.manifest.id === 'adventure-quest-worlds';
+  const parity = discovered.plugins.filter(function (p) {
+    return p.manifest.id === 'grimlite-parity';
   })[0];
-  assert.ok(aqw);
-  assert.strictEqual(aqw.source, 'bundled');
-  assert.ok(aqw.manifest.name);
+  assert.ok(parity);
+  assert.strictEqual(parity.source, 'bundled');
+  assert.ok(parity.manifest.name);
 });
 
 test('keybindings source registers getPluginList and getPluginSettings IPC', () => {

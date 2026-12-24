@@ -6,59 +6,70 @@ const { createNamespacedStore, resolveStoreFileName } = require('../../res/platf
 
 test('a plugin keeps permanent legacy filenames by declaring storeAliases in its manifest', () => {
   // The platform no longer knows any plugin: aliases come from the manifest the loader reads.
-  const manifest = require('../../plugins/adventure-quest-worlds/plugin.json');
+  const manifest = {
+    id: 'legacy-plugin',
+    storeAliases: {
+      notes: 'aquagrim_notes.json',
+      presets: 'aquagrim_presets.json'
+    }
+  };
   const aliases = manifest.storeAliases;
-  assert.strictEqual(resolveStoreFileName(manifest.id, 'reminders', aliases), 'aquagrim_reminders.json');
-  assert.strictEqual(resolveStoreFileName(manifest.id, 'todo', aliases), 'aquagrim_todo.json');
-  assert.strictEqual(resolveStoreFileName(manifest.id, 'strategy', aliases), 'aquagrim_strategy.json');
-  assert.strictEqual(resolveStoreFileName(manifest.id, 'inventory', aliases), 'aquagrim_inventory.json');
+  assert.strictEqual(resolveStoreFileName(manifest.id, 'notes', aliases), 'aquagrim_notes.json');
+  assert.strictEqual(resolveStoreFileName(manifest.id, 'presets', aliases), 'aquagrim_presets.json');
   // Names it did not alias still get the namespaced file.
-  assert.strictEqual(
-    resolveStoreFileName(manifest.id, 'launcher-config', aliases),
-    'aquagrim.' + manifest.id + '.launcher-config.json'
-  );
+  assert.strictEqual(resolveStoreFileName(manifest.id, 'meta', aliases), 'aquagrim.' + manifest.id + '.meta.json');
 });
 
 test('without aliases every plugin uses aquagrim.<pluginId>.<ns>.json (no plugin is special)', () => {
-  assert.strictEqual(
-    resolveStoreFileName('dragon-fable-lite', 'reminders'),
-    'aquagrim.dragon-fable-lite.reminders.json'
-  );
-  assert.strictEqual(
-    resolveStoreFileName('adventure-quest-worlds', 'reminders'),
-    'aquagrim.adventure-quest-worlds.reminders.json'
-  );
+  assert.strictEqual(resolveStoreFileName('other-game-lite', 'notes'), 'aquagrim.other-game-lite.notes.json');
+  assert.strictEqual(resolveStoreFileName('another-plugin', 'presets'), 'aquagrim.another-plugin.presets.json');
+});
+
+test('the AquGrim client stores keep their exact legacy filenames', () => {
+  const namespaces = ['options', 'hotkeys', 'login', 'sets', 'spammer', 'bots', 'botManager', 'auto-attack'];
+  namespaces.forEach(function (ns) {
+    assert.strictEqual(resolveStoreFileName('grimlite-parity', ns), 'aquagrim.grimlite-parity.' + ns + '.json');
+  });
 });
 
 test('explicit aliases override permanent and default filenames', () => {
   assert.strictEqual(
-    resolveStoreFileName('adventure-quest-worlds', 'reminders', {
-      reminders: 'custom_reminders.json'
+    resolveStoreFileName('legacy-plugin', 'notes', {
+      notes: 'custom_notes.json'
     }),
-    'custom_reminders.json'
+    'custom_notes.json'
   );
   assert.strictEqual(resolveStoreFileName('other-plugin', 'prefs', { prefs: 'prefs.json' }), 'prefs.json');
 });
 
 test('namespaced store read/write/readOrCreate bind to resolved path', () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'aquastar-ns-store-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'aquagrim-ns-store-'));
   try {
-    const aqw = createNamespacedStore({
+    const legacy = createNamespacedStore({
       appDataDirectory: directory,
-      pluginId: 'adventure-quest-worlds',
-      aliases: require('../../plugins/adventure-quest-worlds/plugin.json').storeAliases
+      pluginId: 'legacy-plugin',
+      aliases: { notes: 'aquagrim_notes.json' }
     });
-    assert.strictEqual(aqw.resolveStorePath('reminders'), path.join(directory, 'aquagrim_reminders.json'));
+    assert.strictEqual(legacy.resolveStorePath('notes'), path.join(directory, 'aquagrim_notes.json'));
 
-    const reminders = aqw.getStore('reminders');
+    const notes = legacy.getStore('notes');
     assert.deepStrictEqual(
-      reminders.readOrCreate(() => ({ version: 1, quests: [] })),
-      { version: 1, quests: [] }
+      notes.readOrCreate(() => ({ version: 1, items: [] })),
+      { version: 1, items: [] }
     );
-    assert.deepStrictEqual(reminders.read(), { version: 1, quests: [] });
-    reminders.write({ version: 2, quests: ['daily'] });
-    assert.deepStrictEqual(reminders.read(), { version: 2, quests: ['daily'] });
-    assert.ok(fs.existsSync(path.join(directory, 'aquagrim_reminders.json')));
+    assert.deepStrictEqual(notes.read(), { version: 1, items: [] });
+    notes.write({ version: 2, items: ['daily'] });
+    assert.deepStrictEqual(notes.read(), { version: 2, items: ['daily'] });
+    assert.ok(fs.existsSync(path.join(directory, 'aquagrim_notes.json')));
+
+    const client = createNamespacedStore({
+      appDataDirectory: directory,
+      pluginId: 'grimlite-parity'
+    });
+    assert.strictEqual(
+      client.resolveStorePath('options'),
+      path.join(directory, 'aquagrim.grimlite-parity.options.json')
+    );
 
     const other = createNamespacedStore({
       appDataDirectory: directory,

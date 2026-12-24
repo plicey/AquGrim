@@ -21,4 +21,4 @@ Also useful:
 
 - Design: [`docs/design/plugin-architecture.md`](../../docs/design/plugin-architecture.md)
 - Minimal fixture: `test/fixtures/sample-plugin/`
-- Full example: `plugins/adventure-quest-worlds/`
+- Full example: `plugins/example-companion/`

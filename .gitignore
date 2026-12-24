@@ -10,7 +10,6 @@ work/
 dist/
 test/tmp-plugin-data/
 squashfs-root/
-web-dist/
 *.webm
 
 # dont ask... just personal stuff

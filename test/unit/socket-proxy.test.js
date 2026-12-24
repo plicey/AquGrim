@@ -5,7 +5,7 @@ const path = require('path');
 const WebSocket = require('ws');
 
 const socketProxy = require('../../res/socketProxy.js');
-const aqwRuffle = require('../../plugins/adventure-quest-worlds/ruffle.js');
+const clientRuffle = require('../../plugins/grimlite-parity/ruffle.js');
 
 test('relay host allowlist: exact hosts and *.suffix only, deny by default', () => {
   assert.strictEqual(socketProxy.isAllowedHost('sock8.aq.com'), false, 'deny all until a plugin declares hosts');
@@ -21,15 +21,18 @@ test('relay host allowlist: exact hosts and *.suffix only, deny by default', () 
   assert.strictEqual(socketProxy.isAllowedHost(null), false);
 });
 
-test('the AQW plugin declares exactly the hosts its server list uses', () => {
-  const allowed = aqwRuffle.socket.allowedHosts;
-  Object.keys(aqwRuffle.socket.fallbackHosts).forEach(function (host) {
+test('the AquGrim client declares exactly the hosts its server list uses', () => {
+  const baseUrl = 'http://127.0.0.1:43123';
+  const ruffle = clientRuffle(baseUrl);
+  assert.strictEqual(ruffle.socket.serversApi, baseUrl + '/game/api/data/servers');
+  const allowed = ruffle.socket.allowedHosts;
+  Object.keys(ruffle.socket.fallbackHosts).forEach(function (host) {
     const ok = allowed.some(function (p) {
       return p.indexOf('*.') === 0 ? host.endsWith('.' + p.slice(2)) : host === p;
     });
     assert.ok(ok, host + ' must be covered by allowedHosts');
   });
-  assert.strictEqual(aqwRuffle.socket.policyPort, 843);
+  assert.strictEqual(ruffle.socket.policyPort, 843);
 });
 
 test('relay origin allowlist: only the app\'s own wrapper may open a tunnel', () => {

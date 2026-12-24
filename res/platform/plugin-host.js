@@ -172,7 +172,7 @@ function createPluginHost(options) {
     function hostPathInsidePlugin(relativePath) {
         if (schema.hasPathEscape(relativePath)) {
             throw new Error(
-                '[AquGrim:plugins] scriptRelativePath must stay inside the plugin root'
+                '[AquGrim:plugins] relativePath must stay inside the plugin root'
             );
         }
         const resolved = path.resolve(options.pluginRoot, relativePath);
@@ -180,7 +180,7 @@ function createPluginHost(options) {
         const prefix = rootResolved.endsWith(path.sep) ? rootResolved : rootResolved + path.sep;
         if (resolved !== rootResolved && resolved.indexOf(prefix) !== 0) {
             throw new Error(
-                '[AquGrim:plugins] scriptRelativePath escaped plugin root'
+                '[AquGrim:plugins] relativePath escaped plugin root'
             );
         }
         return resolved;
@@ -878,22 +878,6 @@ function createPluginHost(options) {
                 } catch (e) {
                     throw new Error('[AquGrim:plugins] windows.openExternal not wired');
                 }
-            },
-            spawnHelperProcess: function (spawnOpts) {
-                requirePermission('windows.spawnHelperProcess', 'spawn-helper-process');
-                if (!spawnOpts || !spawnOpts.scriptRelativePath) {
-                    throw new Error(
-                        '[AquGrim:plugins] spawnHelperProcess requires scriptRelativePath'
-                    );
-                }
-                const scriptPath = hostPathInsidePlugin(spawnOpts.scriptRelativePath);
-                if (typeof deps.spawnHelperProcess === 'function') {
-                    return deps.spawnHelperProcess({
-                        scriptPath: scriptPath,
-                        args: spawnOpts.args
-                    });
-                }
-                return { scriptPath: scriptPath, stub: true };
             }
         },
 

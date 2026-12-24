@@ -1,6 +1,6 @@
 # AquaStar plugin authoring guide
 
-AquaStar is an Electron **11.5.0** shell with PPAPI Flash. Game-specific behavior lives in **plugins**. The bundled reference implementation is **Adventure Quest Worlds** (`plugins/adventure-quest-worlds/`).
+AquaStar is an Electron **11.5.0** shell with PPAPI Flash. Game-specific behavior lives in **plugins**. The bundled default plugin is the AquGrim client (`plugins/grimlite-parity/`); see `plugins/example-companion/` for a worked example.
 
 This guide is for people writing a second (or third) plugin. Architecture background: [`docs/design/plugin-architecture.md`](design/plugin-architecture.md).
 
@@ -11,7 +11,7 @@ This guide is for people writing a second (or third) plugin. Architecture backgr
 | Layer | Owns |
 |-------|------|
 | **Platform** | Flash PPAPI bootstrap, window factory, Settings shell (tabs), plugin loader/Host, ad-block |
-| **Active plugin** | Primary SWF URL(s), extra launches, menus/keybinds for the game, page injections, feature windows, locales, optional Settings fields, optional web tools |
+| **Active plugin** | Primary SWF URL(s), extra launches, menus/keybinds for the game, page injections, feature windows, locales, optional Settings fields |
 | **User** | Chooses `activePluginId`, may drop **local** plugins under AppData |
 
 Rules that surprise people:
@@ -131,7 +131,7 @@ module.exports = { activate: activate };
 3. Set **Active plugin** to *My Flash Game*, Save, confirm restart.
 4. Main window should load your SWF; Alt+N opens another game window.
 
-If activation fails, AquaStar logs `[AquaStar:plugins] …` and falls back to the bundled AQW plugin. If no plugin can be activated at all it shows an error and exits: the platform has no built-in game.
+If activation fails, AquaStar logs `[AquaStar:plugins] …` and falls back to the bundled default plugin. If no plugin can be activated at all it shows an error and exits: the platform has no built-in game.
 
 ---
 
@@ -246,7 +246,7 @@ host.registerSettingsSection({
   title: 'Account',             // fallback
   order: 10,
   fields: [
-    { key: 'playerCharacter', type: 'text', sanitize: 'alphanumeric' },
+    { key: 'myTextOption', type: 'text', sanitize: 'alphanumeric' },
     { key: 'myFeatureFlag', type: 'boolean' }
   ]
 });
@@ -254,7 +254,7 @@ host.registerSettingsSection({
 
 Labels/hints: put them in your locale under `settingsMessages.optionLabels` / `optionHints`.
 
-Values still save to **top-level** keys in `aquastar.json` (same file as the rest of Settings). Prefer unique key names (`myFeatureFlag`) so you do not clash with AQW or platform keys.
+Values still save to **top-level** keys in `aquastar.json` (same file as the rest of Settings). Prefer unique key names (`myFeatureFlag`) so you do not clash with platform keys or another plugin's keys.
 
 Platform already owns (General tab): active plugin, local trust, custom game URL / local SWF override, Ruffle, DevTools, show game menu.
 
@@ -272,8 +272,8 @@ Export namespaces the UI expects, for example:
 ```js
 // locales/en-US.js
 exports.settingsMessages = {
-  optionLabels: { playerCharacter: 'Player name' },
-  optionHints: { playerCharacter: '…' },
+  optionLabels: { myTextOption: 'Player name' },
+  optionHints: { myTextOption: '…' },
   settingsSections: { account: 'Account' }
 };
 exports.menuMessages = { /* optional */ };
@@ -291,7 +291,7 @@ store.write({ level: 1 });
 const data = store.readOrCreate(function () { return { level: 0 }; });
 ```
 
-**AQW special case:** namespaces `reminders` / `todo` / `strategy` / `inventory` keep the historic filenames `aquastar_reminders.json`, etc. Third-party plugins always get `aquastar.<id>.<ns>.json`.
+Plugins that need historic filenames declare them in the manifest's `storeAliases`; otherwise stores get `aquastar.<id>.<ns>.json`.
 
 **Settings / keybinds (`aquastar.json`) — hybrid:** platform chrome stays **top-level** (`settings`, `fullscreen`, `customUrl`, plugin flags…). Game keybinds and plugin options live under **`plugins[<activeId>]`**, with legacy top-level fallback and dual-write on save. Register defaults with `host.registerOptionDefaults({ ... })`.
 
@@ -318,7 +318,7 @@ contextBridge.exposeInMainWorld('aquastarPlugin', {
 
 `res/platform/preload-bridge.js` is for documentation / non-sandboxed experiments only.
 
-Bundled `adventure-quest-worlds` keeps **legacy unprefixed** names for compatibility (`getReminders`, …). New plugins should not rely on bare names.
+Legacy unprefixed names are available only to a bundled plugin that declares `apiVersion: 1` and `unprefixedIpc: true` in its manifest. New plugins should not rely on bare names.
 
 ### 4.8 Feature windows
 
@@ -333,11 +333,11 @@ host.registerFeatureWindows([{
 
 If `webPreferences.plugins === true` or `webSecurity === false`, you need permission **`unsafe-renderer`**.
 
-Open with `host.windows.openFeatureWindow('my-tracker')`. Keep window sizes, preloads and pages in your plugin (the AQW plugin's `windows.js` is the pattern to follow); the platform defines no feature window besides Settings.
+Open with `host.windows.openFeatureWindow('my-tracker')`. Keep window sizes, preloads and pages in your plugin (see `plugins/example-companion/` for the pattern); the platform defines no feature window besides Settings.
 
 ### 4.8b Following a game's published configuration (optional pattern)
 
-Games move their files. Hard-coding a loader URL means the plugin breaks the day the publisher changes it, while the publisher's own launcher keeps working. If the publisher exposes the current value somewhere, read it instead of guessing. The bundled AQW plugin does this for its loader: [`launcher-config.js`](../plugins/adventure-quest-worlds/launcher-config.js).
+Games move their files. Hard-coding a loader URL means the plugin breaks the day the publisher changes it, while the publisher's own launcher keeps working. If the publisher exposes the current value somewhere, read it instead of guessing.
 
 Rules that keep it safe:
 
@@ -345,7 +345,7 @@ Rules that keep it safe:
 - **Parse, never evaluate** remote text, and **validate** the result against a strict pattern (scheme, host, path) before using it.
 - Keep a built-in default; any fetch or validation failure must fall back to it.
 - Cache the last good value in `host.getStore(...)`. Apply it synchronously at `activate()`; only wait (with a short timeout) when there is no fresh cache, and refresh in the background otherwise.
-- Offer an option to turn it off (AQW: `liveLoaderUrl`).
+- Offer an option to turn it off.
 
 ### 4.9 Serve the game from a loopback origin
 
@@ -452,16 +452,6 @@ page.
 A page agent is the right place for a per-frame rotation or a key simulator. It is the wrong place
 for file IO, dialogs or windows: those stay in main and reach the page as messages.
 
-Permission: `spawn-helper-process`. Script path must stay **inside the plugin directory** (no `..`).
-
-Used by AQW Char Page Studio. Most plugins never need this.
-
-### 4.10 Web tools site (`npm run web:build`)
-
-Optional. Export `contributeWebBuild` from the path in `plugin.json` → `"web": { "contribute": "web/contribute.js" }`.
-
-See `plugins/adventure-quest-worlds/web/contribute.js` for the full contribution object (landing, tools HTML, bridges, shared kits, locale modules). Today the default site build focuses on the **default plugin (AQW)** at `tools/*`.
-
 ---
 
 ## 5. Manifest reference
@@ -494,7 +484,6 @@ See `plugins/adventure-quest-worlds/web/contribute.js` for the full contribution
 | `net-fetch` | `net.fetchText` (+ allowlist) |
 | `flash-trust` | `trustFlashUrls` |
 | `persistent-store` | `getStore` |
-| `spawn-helper-process` | `windows.spawnHelperProcess` |
 | `unsafe-renderer` | Feature windows with Flash plugins / `webSecurity: false` |
 | `game-origin` | `host.declareGameOrigin` |
 | `game-bridge` | `host.bridge.attach()` / `call()` / `callbacks()` / `attachedWindow()` - the SWF bridge channel (4.11) *(apiVersion 2)* |
@@ -591,7 +580,7 @@ Available on `host` inside `activate(host)`:
 
 **IPC / storage:** `ipc.handle` / `ipc.on` / `ipc.removeHandler`, `getStore(ns)`
 
-**Windows:** `windows.openPrimaryGame()`, `windows.openLaunch(id)`, `windows.openFeatureWindow(id)`, `windows.openUrl(url, mode)`, `windows.openExternal(url)`, `windows.spawnHelperProcess({ scriptRelativePath, args })` (script must be inside the plugin root **and** the bundled `plugins/` tree)
+**Windows:** `windows.openPrimaryGame()`, `windows.openLaunch(id)`, `windows.openFeatureWindow(id)`, `windows.openUrl(url, mode)`, `windows.openExternal(url)`
 
 Use `openExternal` / menu `openMode: 'external'` for modern sites such as **github.com**. Electron 11 ships Chromium 87, which cannot load GitHub’s current frontend (import maps / bare `react` specifiers → broken CSS/JS).
 
@@ -608,7 +597,7 @@ Do not register: `settings`, `fullscreen`, `reload`, `reloadCache`, `help`, `abo
 | App menu “useful pages” | `in-place` | `loadURL` in the focused window |
 | Keybind / game menu open page | `new-window` | new BrowserWindow |
 
-Copy AQW’s split if you expose the same link both as menu item and shortcut — see `plugins/adventure-quest-worlds/menus.js`.
+Keep the split consistent if you expose the same link both as a menu item and a shortcut.
 
 ---
 
@@ -636,7 +625,7 @@ plugins/my-flash-game/
     contribute.js         # optional
 ```
 
-Keep `activate()` thin: require submodules and call `host.*`, same pattern as AQW.
+Keep `activate()` thin: require submodules and call `host.*`, as in `plugins/example-companion/`.
 
 ---
 
@@ -705,9 +694,9 @@ Checklist:
 | `plugins/_template/` | Starter stub (minimal) |
 | `plugins/example-companion/` | **Worked example** — shipped `boxmover.swf` (arrows move a square), GitHub/docs keybinds, menus, session, injection, settings, dashboard |
 | `test/fixtures/sample-plugin/` | Contract-test fixture (minimal) |
-| `plugins/adventure-quest-worlds/` | Full production plugin (AQW) |
+| `plugins/grimlite-parity/` | AquGrim client plugin (production complexity) |
 
-Start from **`example-companion`** to see every Host surface wired. Use **`_template`** only when you want an empty skeleton. For production complexity, copy patterns from AQW.
+Start from **`example-companion`** to see every Host surface wired. Use **`_template`** only when you want an empty skeleton.
 
 ---
 
@@ -719,10 +708,9 @@ What the Host already confines:
 
 | API | Guard |
 |-----|--------|
-| `getStore(ns)` | JSON only under appData (`aquastar.<pluginId>.<ns>.json` or AQW aliases) |
+| `getStore(ns)` | JSON only under appData (`aquastar.<pluginId>.<ns>.json` or manifest aliases) |
 | `net.fetchText` | Requires `net-fetch` + manifest `fetchAllowlist` + default UA |
 | `windows.openExternal` | `http(s):` only |
-| `windows.spawnHelperProcess` | Script path must stay inside `pluginRoot` |
 | `readPluginText(rel)` | Relative path, no `..`, must resolve under `pluginRoot` |
 | Session / inject | Declared permissions + allowlists / host patterns |
 | Local `require` | **Local plugins only:** blocks `fs` / `child_process` / `worker_threads` / `cluster` and path escapes outside `pluginRoot` (caller must be under the plugin). Bundled plugins are not gated. |

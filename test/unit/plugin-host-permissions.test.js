@@ -177,28 +177,9 @@ test('PluginHost requires persistent-store for getStore', () => {
   assert.deepStrictEqual(store.read(), { a: 1 });
 });
 
-test('PluginHost requires spawn-helper-process and keeps scripts inside plugin root', () => {
+test('PluginHost no longer exposes helper-process spawning', () => {
   const host = makeHost(baseManifest());
-  assert.throws(function () {
-    host.windows.spawnHelperProcess({
-      argvFlag: '--charpage-studio',
-      scriptRelativePath: 'processes/studio.js'
-    });
-  }, /without permission "spawn-helper-process"/);
-
-  const allowed = makeHost(baseManifest({ permissions: ['spawn-helper-process'] }));
-  const stub = allowed.windows.spawnHelperProcess({
-    argvFlag: '--charpage-studio',
-    scriptRelativePath: 'main.js'
-  });
-  assert.ok(stub.scriptPath.indexOf('sample-plugin') !== -1);
-
-  assert.throws(function () {
-    allowed.windows.spawnHelperProcess({
-      argvFlag: '--x',
-      scriptRelativePath: '../escape.js'
-    });
-  }, /inside the plugin root|escaped plugin root|relative path/);
+  assert.strictEqual(typeof host.windows.spawnHelperProcess, 'undefined');
 });
 
 test('PluginHost net.fetchText enforces fetchAllowlist', async () => {
@@ -253,7 +234,7 @@ test('PluginHost keeps unprefixed IPC names only when the manifest asks and the 
   const recorded = [];
   const host = createPluginHost({
     manifest: baseManifest({
-      id: 'adventure-quest-worlds',
+      id: 'legacy-bundled',
       apiVersion: 1,
       unprefixedIpc: true
     }),
@@ -265,17 +246,17 @@ test('PluginHost keeps unprefixed IPC names only when the manifest asks and the 
       }
     }
   });
-  host.ipc.handle('getReminders', function () {
+  host.ipc.handle('legacyPing', function () {
     return {};
   });
-  assert.strictEqual(recorded[0], 'getReminders');
+  assert.strictEqual(recorded[0], 'legacyPing');
 });
 
 test('PluginHost never grants unprefixed IPC on a plugin id alone', () => {
   const recorded = [];
   const host = createPluginHost({
-    // Same id as the bundled game plugin, loader grant present, but no manifest request.
-    manifest: baseManifest({ id: 'adventure-quest-worlds', apiVersion: 1 }),
+    // Loader grant present, but no manifest request.
+    manifest: baseManifest({ id: 'legacy-bundled', apiVersion: 1 }),
     pluginRoot: path.join(__dirname, '../fixtures/sample-plugin'),
     legacyIpc: true,
     deps: {
@@ -284,10 +265,10 @@ test('PluginHost never grants unprefixed IPC on a plugin id alone', () => {
       }
     }
   });
-  host.ipc.handle('getReminders', function () {
+  host.ipc.handle('legacyPing', function () {
     return {};
   });
-  assert.strictEqual(recorded[0], 'plugin:adventure-quest-worlds:getReminders');
+  assert.strictEqual(recorded[0], 'plugin:legacy-bundled:legacyPing');
 
   const noGrant = [];
   const unrequested = createPluginHost({
@@ -319,8 +300,8 @@ test('PluginHost requires unsafe-renderer for plugins:true feature windows', () 
   assert.throws(function () {
     host.registerFeatureWindows([
       {
-        id: 'wiki',
-        title: 'Wiki',
+        id: 'demo-tool',
+        title: 'Demo tool',
         url: 'https://example.com',
         config: { webPreferences: { plugins: true } }
       }
@@ -330,8 +311,8 @@ test('PluginHost requires unsafe-renderer for plugins:true feature windows', () 
   const allowed = makeHost(baseManifest({ permissions: ['unsafe-renderer'] }));
   allowed.registerFeatureWindows([
     {
-      id: 'wiki',
-      title: 'Wiki',
+      id: 'demo-tool',
+      title: 'Demo tool',
       url: 'https://example.com',
       config: { webPreferences: { plugins: true } }
     }

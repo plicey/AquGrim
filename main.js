@@ -10,19 +10,6 @@ try {
     return;
 }
 
-// Helper processes (host.windows.spawnHelperProcess): a plugin script that needs its own
-// Electron process. The platform runs it instead of the normal app and knows nothing else.
-const helper = require('./res/platform/helper-process.js').resolveHelperScript(process.argv, __dirname);
-if (helper.requested) {
-    if (!helper.script) {
-        console.error('[AquGrim] ' + helper.error);
-        app.exit(1);
-        return;
-    }
-    require(helper.script);
-    return;
-}
-
 // I am honestly surprised we forgot this line.
 if (!app.requestSingleInstanceLock()) {
     app.quit();
@@ -45,7 +32,6 @@ require('./res/ipc/game-chrome.js');
 // saw, and the platform routes it to that plugin's host.gamePage.onMessage.
 require('./res/ipc/game-page.js');
 const inst          = require('./res/instances.js');
-const windowsMenu   = require('./res/windows/menu.js');
 const socketProxy   = require('./res/socketProxy.js');
 const ruffleUpdate  = require('./res/ruffleUpdate.js');
 const constant = require('./res/const.js');
@@ -125,7 +111,7 @@ function activatePlugins() {
                 }
                 : null;
             platform.pluginRuntime.adopt(runtime.host, pluginInfo);
-            // Older local SWF file names this plugin used to read (manifest customSwfAliases).
+            // Extra local SWF file names (manifest customSwfAliases); aqlite_old.swf is built in.
             constant.setCustomSwfAliases(runtime.plugin.manifest.customSwfAliases);
             // The plugin declared its loopback origin during activate() (host.declareGameOrigin
             // starts it there, before this adopt); the trust list must carry the origin URL.

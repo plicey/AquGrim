@@ -5,15 +5,10 @@ const path = require('path');
 
 const { verifyStaging, RUNTIME_ENTRIES } = require('../../scripts/verify-staging.js');
 
-test('release staging includes the auxiliary Char Page Studio processes', () => {
+test('release staging copies the runtime tree and no helper-process dispatch remains', () => {
   const buildScript = fs.readFileSync(path.join(__dirname, '../../scripts/build-arch.sh'), 'utf8');
   const main = fs.readFileSync(path.join(__dirname, '../../main.js'), 'utf8');
-  const aqwMain = fs.readFileSync(path.join(__dirname, '../../plugins/adventure-quest-worlds/main.js'), 'utf8');
-  const studioProcess = fs.readFileSync(
-    path.join(__dirname, '../../plugins/adventure-quest-worlds/processes/charpage-studio-process.js'),
-    'utf8'
-  );
-  const processesDir = path.join(__dirname, '../../plugins/adventure-quest-worlds/processes');
+  const clientRoot = path.join(__dirname, '../../plugins/grimlite-parity');
 
   // build-arch.sh stages by an explicit list. Every entry the app reads at runtime must be on it
   // (plugins/ was missing once: the release started, found no game plugin and exited).
@@ -23,14 +18,12 @@ test('release staging includes the auxiliary Char Page Studio processes', () => 
   });
   assert.ok(buildScript.indexOf('verify-staging.js') !== -1, 'release staging must verify what it staged');
   assert.ok(buildScript.indexOf('FlashPlayer/') !== -1);
-  ['charpage-studio-process.js', 'charpage-studio-capture-process.js'].forEach((fileName) => {
-    assert.ok(fs.existsSync(path.join(processesDir, fileName)), fileName + ' must exist under plugin processes');
+  ['plugin.json', 'main.js', 'assets/aqua-bridge.swf'].forEach((fileName) => {
+    assert.ok(fs.existsSync(path.join(clientRoot, fileName)), fileName + ' must exist in the client plugin');
   });
-  // main.js only knows the generic helper entry point; the plugin names its own scripts.
-  assert.ok(main.indexOf('res/platform/helper-process.js') !== -1);
-  assert.strictEqual(main.indexOf('charpage'), -1);
-  assert.ok(aqwMain.indexOf('processes/charpage-studio-process.js') !== -1);
-  assert.ok(studioProcess.indexOf('charpage-studio-capture-process.js') !== -1);
+  assert.strictEqual(fs.existsSync(path.join(__dirname, '../../res/platform/helper-process.js')), false);
+  assert.strictEqual(main.indexOf('helper-process'), -1);
+  assert.strictEqual(main.indexOf('aquastar-helper'), -1);
 });
 
 function tmpDir() {

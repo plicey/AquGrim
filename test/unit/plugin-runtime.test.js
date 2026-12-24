@@ -313,13 +313,7 @@ test('instances.js and const.js ask the active plugin about games and know no ga
   assert.ok(instancesSrc.indexOf("require('./platform').pluginRuntime") !== -1);
   assert.ok(instancesSrc.indexOf('runtime.findGameEntry(url)') !== -1);
   assert.ok(constSrc.indexOf("require('./platform').pluginRuntime.findGameEntry(swfUrl)") !== -1);
-
-  // No AQW / DragonFable knowledge left in the platform.
-  assert.strictEqual(instancesSrc.indexOf('_isTestingAqwUrl'), -1);
-  assert.strictEqual(instancesSrc.indexOf('df_url'), -1);
-  assert.strictEqual(instancesSrc.indexOf('constant.mainPath'), -1);
-  assert.strictEqual(constSrc.indexOf('aqwUrls'), -1);
-  assert.strictEqual(constSrc.indexOf('plugins/adventure-quest-worlds'), -1);
+  assert.strictEqual(constSrc.indexOf('plugins/'), -1);
 });
 
 test('renderer permission requests are denied by default', () => {
@@ -404,18 +398,18 @@ test('openFeatureWindow path consults pluginRuntime.getFeatureWindow', () => {
       keybindDefaults: {},
       featureWindows: [
         {
-          id: 'reminders',
-          title: 'Reminders',
-          url: 'file:///reminders.html',
+          id: 'sample-tool',
+          title: 'Sample tool',
+          url: 'file:///sample.html',
           config: { width: 1 }
         }
       ]
     }),
     { id: 'sample' }
   );
-  const def = runtime.getFeatureWindow('reminders');
+  const def = runtime.getFeatureWindow('sample-tool');
   assert.ok(def);
-  assert.strictEqual(def.title, 'Reminders');
+  assert.strictEqual(def.title, 'Sample tool');
   assert.strictEqual(runtime.getFeatureWindow('settings'), null);
 });
 

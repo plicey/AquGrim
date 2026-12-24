@@ -35,7 +35,6 @@ Mark items with `[x]` when verified. Leave `[ ]` if not run yet.
 - [ ] **Alt+Shift+B / E / N / A / G** open those five (exactly one each, from a game window and from a browser window)
 - [ ] **F1** Help: platform section + "Grimlite Parity" section
 - [ ] Settings → General lists *Grimlite Parity (bundled) · 0.1.0* in the active plugin picker
-- [ ] Switch back to Adventure Quest Worlds, restart: AQW behaves exactly as before
 
 ---
 
@@ -146,8 +145,6 @@ opt-in is on (and the window says so if you press Start without it).
 - [ ] Restart with the steering opt-in **off**: the window still says it is watching and simply
       stays empty, because the relay it reads is not running; turning the opt-in back on and
       restarting makes frames appear again
-- [ ] Switch the active plugin back to **Adventure Quest Worlds**, restart: no Packets menu, and
-      the game behaves exactly as before
 
 ---
 
@@ -390,21 +387,9 @@ which helper they are waiting for instead of quietly returning nothing. Sign in 
 
 ---
 
-## Adventure Quest Worlds
-
-- [ ] Switch active plugin to **Adventure Quest Worlds**, restart
-- [ ] Game menu shows Game / Features / Pages
-- [ ] Alt+N new AQW instance; Alt+1 DragonFable
-- [ ] Alt+T Reminders / Alt+Y To-Do / Alt+I Inventory / Alt+U Strategy open and persist after restart
-- [ ] F1 Help: platform section + Adventure Quest Worlds section
-- [ ] Wiki / account pages load; WikiView still works on wiki hosts
-
----
-
 ## Platform regression (any active plugin)
 
 - [ ] **Alt+9** Settings: General / Active plugin / Keybinds tabs; Language; save + restart still work
-- [ ] **Alt+K** on an AQW Char Page (AQW plugin): hidden 4K capture window runs, then closes; image saved
 
 ---
 
@@ -412,7 +397,7 @@ which helper they are waiting for instead of quietly returning nothing. Sign in 
 
 - [ ] Drop a copy of `plugins/_template` (renamed id) under `%AppData%/AquaStar/plugins/`
 - [ ] Settings → enable local plugins → trust the plugin → select it → restart
-- [ ] App loads that plugin’s primary URL; bundled AQW is not required for that session
+- [ ] App loads that plugin’s primary URL; the bundled client is not required for that session
 - [ ] Disable / untrust and confirm it no longer activates
 
 ---
@@ -434,7 +419,7 @@ Set `"localOrigin": true` in `aquastar.json` (Settings → General → "Local ga
 ## Packaging smoke
 
 - [ ] `npm run smoke:plugins`
-- [ ] Optional: `npm run pack` then confirm `plugins/adventure-quest-worlds` and `plugins/example-companion` exist under the unpacked app (`resources/app` or equivalent)
+- [ ] Optional: `npm run pack` then confirm `plugins/grimlite-parity` and `plugins/example-companion` exist under the unpacked app (`resources/app` or equivalent)
 
 ---
 

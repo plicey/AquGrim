@@ -273,7 +273,7 @@
           select.style.width = entry.width + 'px';
           select.style.flex = '0 0 ' + entry.width + 'px';
         }
-        function fill(view, selected) {
+        var fill = function (view, selected) {
           var options = (view.options && view.options[entry.id]) || [];
           while (select.firstChild) select.removeChild(select.firstChild);
           if (!options.length && entry.placeholder) {
@@ -291,15 +291,15 @@
             var button = strip.querySelector('[data-value-from="' + entry.id + '"]');
             if (button) button.disabled = !select.value;
           }
-        }
+        };
         fill(view, value);
         if (entry.refreshOnFocus) {
-          function refresh() {
+          var refresh = function () {
             Promise.resolve(api.action(entry.id, { refresh: true })).then(function (result) {
               if (result.error) show(result.error);
               if (result.view) fill(result.view, select.value);
             }, function (error) { show(String(error.message || error)); });
-          }
+          };
           select.addEventListener('focus', refresh);
           select.addEventListener('mousedown', refresh);
           select.refreshChoices = refresh;

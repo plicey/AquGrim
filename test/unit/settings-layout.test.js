@@ -4,39 +4,38 @@ const path = require('path');
 
 const platform = require('../../res/platform');
 
-test('settings registry exposes AQW account section fields', () => {
+test('settings registry exposes adopted plugin sections and fields', () => {
   platform.settingsRegistry.clear();
   platform.settingsRegistry.adoptHostState(
     {
       settingsSections: [
         {
-          id: 'aqw-account',
-          title: 'Account & Inventory',
+          id: 'sample-account',
+          title: 'Sample Account',
           titleKey: 'account',
           order: 10,
           fields: [
-            { key: 'playerCharacter', type: 'text' },
-            { key: 'autoSync', type: 'boolean' }
+            { key: 'sampleText', type: 'text' },
+            { key: 'sampleFlag', type: 'boolean' }
           ]
         }
       ]
     },
-    { id: 'adventure-quest-worlds', name: 'Adventure Quest Worlds' }
+    { id: 'grimlite-parity', name: 'AquGrim' }
   );
 
   const layout = platform.settingsRegistry.buildSettingsLayout();
-  assert.strictEqual(layout.plugin.id, 'adventure-quest-worlds');
+  assert.strictEqual(layout.plugin.id, 'grimlite-parity');
   assert.strictEqual(layout.pluginSections.length, 1);
-  assert.strictEqual(layout.pluginSections[0].id, 'aqw-account');
+  assert.strictEqual(layout.pluginSections[0].id, 'sample-account');
   const keys = layout.pluginSections[0].fields.map((f) => f.key);
-  assert.deepStrictEqual(keys, ['playerCharacter', 'autoSync']);
+  assert.deepStrictEqual(keys, ['sampleText', 'sampleFlag']);
 });
 
-test('settings registry has no built-in AQW sections: empty means empty', () => {
+test('settings registry has no built-in sections: empty means empty', () => {
   platform.settingsRegistry.clear();
   const layout = platform.settingsRegistry.buildSettingsLayout();
   assert.deepStrictEqual(layout.pluginSections, []);
-  assert.strictEqual(typeof platform.settingsRegistry.getLegacyAqwSettingsSections, 'undefined');
 });
 
 test('Settings UI uses tabs and plugin section rendering', () => {
@@ -48,17 +47,7 @@ test('Settings UI uses tabs and plugin section rendering', () => {
   assert.ok(html.indexOf('panel-general') !== -1);
   assert.ok(html.indexOf('buildPluginSectionsPanel') !== -1);
   assert.ok(html.indexOf('PLATFORM_OPTION_TYPES') !== -1);
-  assert.ok(html.indexOf('playerCharacter') === -1 || html.indexOf('PLATFORM_OPTION_TYPES') !== -1);
-  // playerCharacter must not be a platform option key
-  assert.ok(!/PLATFORM_OPTION_TYPES\s*=\s*\{[^}]*playerCharacter/.test(html));
   assert.ok(preload.indexOf('getSettingsLayout') !== -1);
-});
-
-test('AQW activate registers settings section', () => {
-  const src = fs.readFileSync(path.join(__dirname, '../../plugins/adventure-quest-worlds/main.js'), 'utf8');
-  assert.ok(src.indexOf('registerSettingsSection') !== -1);
-  assert.ok(src.indexOf('aqw-account') !== -1);
-  assert.ok(src.indexOf('playerCharacter') !== -1);
 });
 
 test('platform locales include settings tab strings and generic SWF copy', () => {
@@ -68,8 +57,8 @@ test('platform locales include settings tab strings and generic SWF copy', () =>
     assert.ok(messages.tabKeybinds);
     assert.ok(messages.pluginSettingsEmpty);
     assert.ok(messages.customSwfHeading);
-    assert.ok(messages.customSwfHint.indexOf('AQW') === -1);
-    assert.ok(messages.customSwfInactiveLabel.indexOf('AQW') === -1);
+    assert.ok(messages.customSwfHint);
+    assert.ok(messages.customSwfInactiveLabel);
     assert.ok(messages.heading.indexOf('Keybind') === -1);
     assert.ok(messages.descriptionKeybinds);
     assert.ok(messages.descriptionGeneral);

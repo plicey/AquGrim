@@ -282,8 +282,8 @@ fs.readdirSync(path.dirname(rufflePlayerPath)).filter(name => /\.(js|wasm)$/.tes
 });
 exports.ruffleDirectory = appDataDirectory;
 
-// Local SWF override (Settings → Custom SWF File). The lookup lives in customSwf.js; the
-// active plugin's manifest may add older file names via setCustomSwfAliases().
+// Local SWF override (Settings → Custom SWF File). The lookup lives in customSwf.js; legacy
+// names (aqlite_old.swf) are always accepted, and a manifest may add more via setCustomSwfAliases().
 const customSwf = require('./customSwf.js').createCustomSwf({
     appDataDirectory: appDataDirectory,
     appCurrentDirectory: appCurrentDirectory,
