@@ -1495,17 +1495,60 @@ test('CmdKillFor drops a target that is still up once the item is collected', as
         held = [{ sName: 'Tempered Root', iQty: 2 }];
         return Promise.resolve();
     };
-    const made = engine({ session: session });
+    let made;
+    const waitsAtCancel = [];
+    session.cancelTargets = function () {
+        session.calls.push({ name: 'cancelTargets', args: [] });
+        waitsAtCancel.push(made ? made.waited.slice() : null);
+        return Promise.resolve();
+    };
+    made = engine({ session: session });
     await made.start({
         Commands: [command('CmdKillFor', {
-            Monster: 'Dragon', ItemName: 'Tempered Root', Quantity: '2', ItemType: 1
+            Monster: 'Dragon', ItemName: 'Tempered Root', Quantity: '2', ItemType: 1, DelayAfterKill: 0
         })]
     });
     await made.tick();
     assert.strictEqual(session.asked('attackMonster').length, 1, 'one kill was enough');
     assert.strictEqual(session.asked('cancelTargets').length, 1,
         'the respawned target is dropped instead of being fought on');
-    assert.ok(made.waited.indexOf(500) !== -1, 'and the reference pauses after the drop');
+    assert.deepStrictEqual(waitsAtCancel, [[0]],
+        'the target is cancelled before the trailing 500 ms pause');
+    assert.deepStrictEqual(made.waited, [0, 500],
+        'the per-kill delay is 0 and the reference 500 ms follows the drop');
+});
+
+test('CmdKillFor reports a target read or cancel failure instead of claiming done', async () => {
+    async function run(overrides) {
+        const session = fakeSession({ items: [{ sName: 'Dragon Scale', iQty: 5 }] });
+        if (overrides.hasTarget) session.hasTarget = overrides.hasTarget;
+        if (overrides.cancelTargets) session.cancelTargets = overrides.cancelTargets;
+        const made = engine({ session: session });
+        await made.start({
+            Commands: [command('CmdKillFor', {
+                Monster: 'Dragon', ItemName: 'Dragon Scale', Quantity: '5', ItemType: 0
+            })]
+        });
+        await made.tick();
+        return made;
+    }
+
+    const unreadable = await run({
+        hasTarget: function () { return Promise.reject(new Error('no target reader')); }
+    });
+    assert.ok(unreadable.records.some(function (line) {
+        return /could not read whether a target is up: no target reader/.test(line);
+    }), unreadable.records.join(' | '));
+    assert.deepStrictEqual(unreadable.waited, [], 'and it does not pause as though the command finished');
+
+    const refused = await run({
+        hasTarget: function () { return Promise.resolve(true); },
+        cancelTargets: function () { return Promise.reject(new Error('bridge lost')); }
+    });
+    assert.ok(refused.records.some(function (line) {
+        return /could not drop the target: bridge lost/.test(line);
+    }), refused.records.join(' | '));
+    assert.deepStrictEqual(refused.waited, [], 'and it does not pause as though the command finished');
 });
 
 test('a kill-for that cannot finish says so rather than looping all night', async () => {
