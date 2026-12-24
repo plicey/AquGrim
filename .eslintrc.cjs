@@ -10,7 +10,7 @@ module.exports = {
     ecmaVersion: 2021,
     sourceType: 'script'
   },
-  ignorePatterns: ['node_modules/', 'dist/', 'work/', 'swf2png-master/', 'res/ruffle/'],
+  ignorePatterns: ['node_modules/', 'dist/', 'work/', 'res/ruffle/'],
   rules: {
     'no-console': 'off',
     'no-unused-vars': ['warn', { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }]
