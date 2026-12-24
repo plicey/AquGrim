@@ -695,6 +695,7 @@ async function register(host) {
     createAbout({
         appVersion: host.appVersion,
         getMessages: function () { return messages('aboutMessages'); },
+        openExternal: function (url) { return host.windows.openExternal(url); },
         // "the game movie" is whatever the platform calls this client's game window right now,
         // cached per window when it was opened (res/instances.js).
         isGameUrl: function (candidate) {

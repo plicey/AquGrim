@@ -41,18 +41,7 @@ function clientContributorMenus(keybinds) {
     const items = [];
     runtime.listMenus().forEach(function (contributor) {
         if (typeof contributor !== 'function') return;
-        const part = contributor({
-            labels: menuMessages,
-            keybinds: keybinds,
-            actions: {},
-            openLink: function (url, mode, focusedWin) {
-                if (mode === 'in-place' && focusedWin && focusedWin.webContents) {
-                    focusedWin.webContents.loadURL(url);
-                    return;
-                }
-                require('../instances.js').newBrowserWindow(url);
-            }
-        });
+        const part = contributor({ labels: menuMessages, keybinds: keybinds });
         if (Array.isArray(part)) {
             for (let i = 0; i < part.length; i++) items.push(part[i]);
         }

@@ -102,6 +102,28 @@ test('boot registers the primary bridge game, feature windows, menus, keybinds a
 
   assert.strictEqual(state.keybindDefaults.grimliteMaidUnfollow, 'Alt+Shift+U');
   assert.strictEqual(state.keybindDefaults.grimliteMaidStopAttack, 'Alt+Shift+X');
+  [
+    'grimliteEyedropper',
+    'grimliteNotepad',
+    'grimliteAbout',
+    'grimliteBotManager',
+    'grimliteParityDevTest',
+    'grimliteBank',
+    'grimliteLoaders',
+    'grimliteCosmetics',
+    'grimliteOptions',
+    'grimliteHotkeys',
+    'grimliteDrop',
+    'grimliteFastTravels',
+    'grimliteMaid'
+  ].forEach(function (id) {
+    assert.ok(
+      state.keybinds.some(function (binding) {
+        return binding.id === id;
+      }),
+      'missing keybind ' + id
+    );
+  });
   assert.ok(state.locales && state.locales['en-US']);
 });
 

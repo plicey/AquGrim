@@ -507,11 +507,7 @@ function createAppContext(options) {
                 if (typeof deps.openExternal === 'function') {
                     return deps.openExternal(url);
                 }
-                try {
-                    return require('electron').shell.openExternal(url);
-                } catch (e) {
-                    throw new Error('windows.openExternal not wired');
-                }
+                throw new Error('windows.openExternal not wired');
             }
         },
 

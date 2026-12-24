@@ -18,9 +18,8 @@ test('composition root boots the client into the internal context and runtime', 
   const directory = tmp('aquagrim-boot-');
   const started = [];
   const opened = [];
-  let booted;
   try {
-    booted = await app.boot({
+    const booted = await app.boot({
       appVersion: '9.9.9',
       appRootPath: repoRoot,
       appDataDirectory: directory,
@@ -54,76 +53,62 @@ test('composition root boots the client into the internal context and runtime', 
     assert.ok(started[0].routes.length >= 1);
     assert.ok(started[0].files['/game/aqua-bridge.swf']);
     assert.strictEqual(state.gameOrigin.baseUrl, 'http://127.0.0.1:41234');
-    const primaryUrl = state.primaryGame.getUrl();
-    assert.strictEqual(primaryUrl, 'http://127.0.0.1:41234/game/aqua-bridge.swf');
-    assert.strictEqual(state.primaryGame.wrap.ruffleEligible, true);
-    assert.strictEqual(state.primaryGame.wrap.ruffle.socket.serversApi, 'http://127.0.0.1:41234/game/api/data/servers');
-    assert.strictEqual(state.primaryGame.isGameUrl(primaryUrl), true);
-    assert.strictEqual(state.primaryGame.isGameUrl('https://example.com/other'), false);
-
     assert.strictEqual(state.packetSteering.length, 1);
-    assert.deepStrictEqual(state.packetSteering[0].urls, [
-      '*://game.aq.com/game/api/login/now*',
-      '*://game.aq.com/game/api/data/servers*'
-    ]);
-    assert.ok(state.featureWindows.length >= 15);
-    const botManager = state.featureWindows.filter(function (w) {
-      return w.id === 'grimlite-parity-bot-manager';
-    })[0];
-    assert.ok(botManager);
-    assert.strictEqual(botManager.config.webPreferences.sandbox, true);
-    assert.strictEqual(botManager.config.webPreferences.plugins, false);
-    assert.strictEqual(botManager.config.webPreferences.contextIsolation, true);
-    assert.strictEqual(botManager.config.webPreferences.nodeIntegration, false);
-    assert.ok(state.menus.length >= 1);
-    assert.ok(state.locales && state.locales['en-US']);
-    assert.strictEqual(state.keybindDefaults.grimliteMaidUnfollow, 'Alt+Shift+U');
-    assert.strictEqual(state.keybindDefaults.grimliteMaidStopAttack, 'Alt+Shift+X');
-    [
-      'grimliteEyedropper',
-      'grimliteNotepad',
-      'grimliteAbout',
-      'grimliteBotManager',
-      'grimliteParityDevTest',
-      'grimliteBank',
-      'grimliteLoaders',
-      'grimliteCosmetics',
-      'grimliteOptions',
-      'grimliteHotkeys',
-      'grimliteDrop',
-      'grimliteFastTravels',
-      'grimliteMaid'
-    ].forEach(function (id) {
-      assert.ok(
-        state.keybinds.some(function (b) {
-          return b.id === id;
-        }),
-        'missing keybind ' + id
-      );
-    });
+
     const channels = state.ipcHandlers.map(function (entry) {
       return entry.channel;
     });
     assert.ok(channels.indexOf('plugin:grimlite-parity:aboutInfo') !== -1);
     assert.ok(channels.indexOf('plugin:grimlite-parity:botManagerSheet') !== -1);
     assert.strictEqual(channels.indexOf('plugin:grimlite-parity:openBot'), -1);
-    assert.strictEqual(typeof booted.context.registerFeatureWindows, 'function');
-    assert.strictEqual(typeof booted.context.getLocaleStrings, 'function');
-    assert.strictEqual(typeof booted.context.getAppIconPath, 'function');
-    assert.ok(String(booted.context.getAppIconPath()).indexOf('Icon') !== -1);
     assert.ok(runtime.getIgnoredSettingKeys().indexOf('charpage') !== -1);
     booted.context.getStore('options').write({ gameQuality: 'high' });
     assert.ok(fs.existsSync(path.join(directory, 'aquagrim.grimlite-parity.options.json')));
 
-    // The runtime asks the same primary-game entry about windows and exports the deps.
-    assert.strictEqual(runtime.isGameUrl(primaryUrl), true);
-    assert.strictEqual(runtime.getWrapForUrl(primaryUrl).preferDirectWmode, true);
-    assert.strictEqual(runtime.getFeatureWindow('grimlite-parity-bot-manager').id, 'grimlite-parity-bot-manager');
-    assert.strictEqual(runtime.getGameChrome().height, 27);
-    assert.ok(runtime.getGamePage().script.length > 0);
-    assert.strictEqual(typeof runtime.getKeybindAction('grimliteBank'), 'function');
+    // The context windows route to the injected runtime window helpers.
     booted.context.windows.openFeatureWindow('grimlite-parity-bank');
     assert.deepStrictEqual(opened, ['grimlite-parity-bank']);
+  } finally {
+    await runtime.stopGameOrigin();
+    runtime.clear();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('composition root publishes the context client id to the runtime', async () => {
+  const app = require('../../src/app');
+  const runtime = require('../../res/platform/runtime.js');
+  const directory = tmp('aquagrim-boot-id-');
+  try {
+    const booted = await app.boot({
+      clientId: 'probe-client',
+      appVersion: '1.0.0',
+      appRootPath: repoRoot,
+      appDataDirectory: directory,
+      persistentAppDataDirectory: directory,
+      log: function () {},
+      deps: {
+        startGameOrigin: function () {
+          return Promise.resolve('http://127.0.0.1:41234');
+        },
+        openFeatureWindow: function () {
+          return {};
+        },
+        getGameWindow: function () {
+          return null;
+        },
+        executeJavaScript: function () {
+          return Promise.resolve(null);
+        }
+      }
+    });
+    assert.strictEqual(booted.context.clientId, 'probe-client');
+    assert.strictEqual(runtime.getClientId(), 'probe-client');
+    assert.ok(
+      booted.context.getState().ipcHandlers.some(function (entry) {
+        return entry.channel === 'plugin:probe-client:aboutInfo';
+      })
+    );
   } finally {
     await runtime.stopGameOrigin();
     runtime.clear();

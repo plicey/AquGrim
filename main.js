@@ -91,7 +91,6 @@ function activateApp() {
             }
         });
         keyb.setVisibleKeybindIds(visibleIds);
-        return booted;
     });
 }
 
@@ -149,7 +148,8 @@ async function createWindow () {
     await applySessionRules();
     await socketProxy.start();
 
-    let win = inst.newBrowserWindow(bootGameUrl, true);
+    let win = platform.runtime.openPrimaryGame({ isMainWin: true });
+    if (!win) win = inst.newBrowserWindow(bootGameUrl, true);
     // Re-apply after setApplicationMenu so the first window keeps client menu entries.
     inst.applyWindowMenu(win, bootGameUrl);
     
@@ -243,11 +243,7 @@ let suspensionBlocker = null;
 app.on('ready', () => {
   // Allow the display to sleep, but keep game ticks and bots running while the app is away.
   suspensionBlocker = powerSaveBlocker.start('prevent-app-suspension');
-  activateApp().then((booted) => {
-    if (!booted) {
-      app.quit();
-      return;
-    }
+  activateApp().then(() => {
     createWindow();
   }).catch((error) => {
     const message = (error && error.message) || String(error);
