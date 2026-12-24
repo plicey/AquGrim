@@ -39,3 +39,33 @@ test('Settings header description switches per tab', () => {
   assert.ok(html.indexOf('setActiveTab') !== -1);
   assert.ok(html.indexOf('descriptionKeybinds') !== -1);
 });
+
+test('Settings keybinds tab builds its groups and rows from visible ids', () => {
+  const html = fs.readFileSync(path.join(repoRoot, 'res/features/settings/settings.html'), 'utf8');
+  assert.ok(html.indexOf('function buildKeybindPanels(visibleIds)') !== -1);
+  assert.ok(html.indexOf('appendNodes(keybindsEl, buildKeybindPanels(visibleIds))') !== -1);
+  assert.ok(html.indexOf('function buildRow(key)') !== -1);
+  assert.ok(html.indexOf('PLATFORM_RESERVED_KEYBIND_IDS.has(key)') !== -1);
+});
+
+test('plugin settings layout plumbing has no remaining consumer or producer', () => {
+  const repoRoot = path.join(__dirname, '../..');
+  const platform = require('../../res/platform');
+  assert.strictEqual(platform.settingsRegistry, undefined);
+  assert.strictEqual(fs.existsSync(path.join(repoRoot, 'res/platform/settings-registry.js')), false);
+  const { createPluginHost } = require('../../res/platform/plugin-host.js');
+  const host = createPluginHost({
+    manifest: {
+      id: 'settings-probe',
+      name: 'Settings probe',
+      version: '1.0.0',
+      apiVersion: 2,
+      main: 'main.js',
+      minAppVersion: '0.0.0'
+    },
+    pluginRoot: repoRoot,
+    deps: {}
+  });
+  assert.strictEqual(typeof host.registerSettingsSection, 'undefined');
+  assert.strictEqual(host._getState().settingsSections, undefined);
+});

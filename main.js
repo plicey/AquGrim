@@ -93,7 +93,6 @@ function activatePlugins() {
             constant.setCustomSwfAliases(runtime.plugin.manifest.customSwfAliases);
 
             platform.menuRegistry.adoptHostState(state, state.menuProviders || null);
-            platform.settingsRegistry.adoptHostState(state, pluginInfo);
             if (state.locales) {
                 locale.mergePluginLocales(state.locales);
             }
@@ -110,7 +109,6 @@ function activatePlugins() {
     }).catch(function (err) {
         console.log('[AquGrim:plugins] Activation failed: ' + (err && err.message ? err.message : err));
         platform.menuRegistry.clear();
-        platform.settingsRegistry.clear();
         platform.pluginRuntime.clear();
         return null;
     });

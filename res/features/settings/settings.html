@@ -686,6 +686,32 @@
     (nodes || []).forEach((el) => parent.appendChild(el));
   }
 
+  function buildKeybindPanels(visibleIds) {
+    const appKeys = [];
+    const gameKeys = [];
+    Object.keys(defaults).forEach((key) => {
+      if (visibleIds && !visibleIds.has(key)) return;
+      if (PLATFORM_RESERVED_KEYBIND_IDS.has(key)) appKeys.push(key);
+      else gameKeys.push(key);
+    });
+    const nodes = [];
+    if (appKeys.length) {
+      const h = document.createElement('div');
+      h.className = 'keybind-group-heading';
+      h.textContent = messages.keybindsAppHeading || 'App';
+      nodes.push(h);
+      appKeys.forEach((key) => nodes.push(buildRow(key)));
+    }
+    if (gameKeys.length) {
+      const h = document.createElement('div');
+      h.className = 'keybind-group-heading';
+      h.textContent = messages.keybindsGameHeading || 'Game';
+      nodes.push(h);
+      gameKeys.forEach((key) => nodes.push(buildRow(key)));
+    }
+    return nodes;
+  }
+
   async function init() {
     const [kb, msgs] = await Promise.all([
       api.getKeybindings(),

@@ -51,7 +51,6 @@ function createPluginHost(options) {
         menus: [],
         menuProviders: null,
         locales: {},
-        settingsSections: [],
         optionDefaults: {},
         ipcHandlers: [],
         ipcListeners: [],
@@ -690,12 +689,6 @@ function createPluginHost(options) {
             }
         },
 
-        registerSettingsSection: function (section) {
-            if (!section || typeof section !== 'object') {
-                throw new Error('[AquGrim:plugins] registerSettingsSection expects an object');
-            }
-            state.settingsSections.push(section);
-        },
 
         ipc: {
             handle: function (channel, listener, opts) {
