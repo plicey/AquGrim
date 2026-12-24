@@ -6,8 +6,7 @@ test('mergeLoadedSettings: plugin slice overlays plugin keys; platform top-level
     activePluginId: 'adventure-quest-worlds',
     platformDefaults: {
       settings: 'Alt+9',
-      sshot: 'F2',
-      recordingFormat: 'h264-mkv',
+      fullscreen: 'F11',
       newAqw: 'Alt+N'
     },
     pluginDefaults: {
@@ -38,13 +37,13 @@ test('mergeLoadedSettings: plugin slice overlays plugin keys; platform top-level
   assert.strictEqual(merged.settings, 'Alt+0');
   assert.strictEqual(merged.newAqw, 'Alt+Shift+N');
   assert.strictEqual(merged.playerCharacter, 'PluginHero');
-  assert.strictEqual(merged.recordingFormat, 'h264-mkv');
+  assert.strictEqual(merged.fullscreen, 'F11');
 });
 
 test('mergeLoadedSettings falls back to top-level plugin keys when slice empty', () => {
   const merged = merge.mergeLoadedSettings({
     activePluginId: 'adventure-quest-worlds',
-    platformDefaults: { sshot: 'F2' },
+    platformDefaults: { fullscreen: 'F11' },
     pluginDefaults: { playerCharacter: '' },
     topLevel: { playerCharacter: 'OnlyTop' },
     plugins: {}
@@ -55,19 +54,19 @@ test('mergeLoadedSettings falls back to top-level plugin keys when slice empty',
 test('splitSavePatch dual-writes plugin keys and keeps platform top-level', () => {
   const next = merge.splitSavePatch(
     {
-      sshot: 'F3',
+      settings: 'Alt+0',
       playerCharacter: 'Hero',
       newAqw: 'Alt+N'
     },
     'adventure-quest-worlds',
     {
-      sshot: 'F2',
+      settings: 'Alt+9',
       playerCharacter: 'Old'
     }
   );
-  assert.strictEqual(next.sshot, 'F3');
+  assert.strictEqual(next.settings, 'Alt+0');
   assert.strictEqual(next.playerCharacter, 'Hero');
   assert.strictEqual(next.plugins['adventure-quest-worlds'].playerCharacter, 'Hero');
   assert.strictEqual(next.plugins['adventure-quest-worlds'].newAqw, 'Alt+N');
-  assert.strictEqual(next.plugins['adventure-quest-worlds'].sshot, undefined);
+  assert.strictEqual(next.plugins['adventure-quest-worlds'].settings, undefined);
 });

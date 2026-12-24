@@ -5,7 +5,6 @@ const PLATFORM_OPTION_KEYS = {
     appLanguage: true,
     customUrl: true,
     localOrigin: true,
-    recordingFormat: true,
     renderMode: true,
     gameQuality: true,
     ruffleUpdateChannel: true,

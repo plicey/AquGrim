@@ -4,9 +4,7 @@
 function expand (keyb) {if(Array.isArray(keyb)) return keyb.join(', '); else return keyb;};
 
 exports.titleMessages = {
-    doneSavedAs: "",
-    recording: "",
-    alreadyRecording: ""
+    doneSavedAs: ""
 };
 
 exports.dialogMessages = {
@@ -17,14 +15,11 @@ exports.dialogMessages = {
         expand(k.settings)  + '' +
         expand(k.about)     + '' +
         expand(k.fullscreen)+ '' +
-        expand(k.sshot)     + '' +
-        expand(k.record)    + '' +
         expand(k.reload)    + '' +
         expand(k.reloadCache)+'' +
         expand(k.forward)   + '' + expand(k.backward) + '' +
         '';
     },
-    helpScreenshot: "",
     helpAppDataPath: "",
     helpCustomKeyPath: "",
     aboutTitle: "",
@@ -41,10 +36,6 @@ exports.menuMessages = {
     menuCopyURL: "",
     menuReloadPage: "",
     menuSettings: "",
-    menuTakeGameShot: "",
-    menuRecord: "",
-    menuReloadCache: "",
-    menuFullscreen: "",
     menuHelp: "",
     menuAbout: ""
 };
@@ -69,14 +60,12 @@ exports.settingsMessages = {
     labels: {
         about: "",
         fullscreen: "",
-        sshot: "",
         reload: "",
         reloadCache: "",
         forward: "",
         backward: "",
         help: "",
-        settings: "",
-        record: ""
+        settings: ""
     },
     tabGeneral: "",
     tabKeybinds: "",
@@ -89,7 +78,6 @@ exports.settingsMessages = {
         appLanguage: "",
         customUrl: "",
         localOrigin: "",
-        recordingFormat: "",
         renderMode: "",
         gameQuality: "",
         adaptiveResolution: "",
@@ -102,7 +90,6 @@ exports.settingsMessages = {
         appLanguage: "",
         customUrl: "",
         localOrigin: "",
-        recordingFormat: "",
         renderMode: "",
         gameQuality: "",
         adaptiveResolution: "",

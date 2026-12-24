@@ -30,7 +30,7 @@ test('main.js has no AQW feature code: the plugin adapter owns it', () => {
   const src = fs.readFileSync(mainJsPath, 'utf8');
   const beforeReady = src.split("app.on('ready'")[0];
   assert.ok(beforeReady.indexOf("require('./res/platform')") !== -1);
-  assert.ok(beforeReady.indexOf("require('./res/ipc/recording.js')") !== -1);
+  assert.strictEqual(beforeReady.indexOf('ipc/recording'), -1);
   // Feature modules, locales and wikiFetch are required by the plugin's activate(), never here.
   assert.strictEqual(src.indexOf('features/reminders'), -1);
   assert.strictEqual(src.indexOf('wikiFetch'), -1);

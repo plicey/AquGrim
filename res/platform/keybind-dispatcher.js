@@ -3,8 +3,6 @@
 const PLATFORM_RESERVED = {
     settings: true,
     fullscreen: true,
-    sshot: true,
-    record: true,
     reload: true,
     reloadCache: true,
     help: true,

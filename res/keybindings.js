@@ -1,7 +1,6 @@
 const inst          = require('./instances.js');
 const constant      = require('./const.js');
 const windowsMenu   = require('./windows/menu.js');
-const ipcRecording  = require('./ipc/recording.js');
 const locale        = require('./locale.js');
 const platform      = require('./platform');
 const fs            = require('fs');
@@ -16,7 +15,6 @@ const useLocalGlobalShortcuts =
     process.platform === 'linux' && process.env.XDG_SESSION_TYPE === 'wayland';
 
 var finalKeybinds = {};
-var recordingWinId = 0;
 // null = show every originalKeybinds row (legacy / filter unknown).
 var visibleKeybindIds = null;
 var activeDispatcher = null;
@@ -118,30 +116,6 @@ function _migrateRuffleDefaults(topLevel) {
     } catch (e) { console.log('[AquGrim] Could not migrate Ruffle defaults: ' + e.message); }
 }
 
-function toggleRecording(focusedWin) {
-    if (!focusedWin) return;
-    if(!ipcRecording.wasRecording()){
-        inst.notifyWin(focusedWin,
-            constant.titleMessages.recording + "! " + focusedWin.getTitle(),
-            false);
-        recordingWinId = focusedWin.id;
-
-        ipcRecording.triggerRecording(focusedWin);
-        focusedWin.setIcon(constant.nativeImageRedIcon)
-    }
-    else {
-        if (recordingWinId != focusedWin.id) {
-            inst.notifyWin(focusedWin,
-                constant.titleMessages.alreadyRecording);
-            return;
-        }
-        const recordWin = BrowserWindow.fromId(recordingWinId) || focusedWin;
-        inst.notifyWin(recordWin, inst.getSavedTitle(recordWin));
-        ipcRecording.triggerRecording(recordWin);
-        recordWin.setIcon(constant.nativeImageIcon)
-    }
-}
-
 async function reloadIgnoringCache(focusedWin) {
     if (!focusedWin) return;
     const ses = focusedWin.webContents.session;
@@ -168,8 +142,6 @@ function buildPlatformActions() {
     return {
         settings: function () { inst.openSettingsWindow(); },
         fullscreen: toggleFullscreen,
-        sshot: function (focusedWin) { inst.takeSS(focusedWin); },
-        record: toggleRecording,
         reload: function (focusedWin) { if (focusedWin) focusedWin.reload(); },
         reloadCache: reloadIgnoringCache,
         help: function (focusedWin) { windowsMenu.showHelpMessage(focusedWin); },
@@ -221,8 +193,6 @@ const processKeybings = function (){
     addKeybind(k.about, function (focusedWin) { activeDispatcher.run('about', focusedWin); });
     addKeybind(k.settings, function () { activeDispatcher.run('settings'); });
     addKeybind(k.fullscreen, function (focusedWin) { activeDispatcher.run('fullscreen', focusedWin); });
-    addGlobalKeybind(k.sshot, function (focusedWin) { activeDispatcher.run('sshot', focusedWin); }, false, true);
-    addGlobalKeybind(k.record, function (focusedWin) { activeDispatcher.run('record', focusedWin); });
     addKeybind(k.reload, function (focusedWin) { activeDispatcher.run('reload', focusedWin); });
     addGlobalKeybind(k.reloadCache, function (focusedWin) { activeDispatcher.run('reloadCache', focusedWin); }, false, true);
 
@@ -285,8 +255,8 @@ exports.addKeybinding = processKeybings;
 exports.setVisibleKeybindIds = setVisibleKeybindIds;
 
 // Menu entries call this dispatcher instead of duplicating shortcut behavior.
-// Keeping one implementation is particularly important for recording state and
-// cache clearing, both of which have process-wide side effects.
+// Keeping one implementation is particularly important for cache clearing,
+// which has process-wide side effects.
 exports.runGameMenuAction = function(action, focusedWin) {
     if (activeDispatcher) {
         const result = activeDispatcher.run(action, focusedWin);
@@ -299,8 +269,6 @@ exports.runGameMenuAction = function(action, focusedWin) {
     case 'settings': return inst.openSettingsWindow();
     case 'fullscreen':
         return toggleFullscreen(focusedWin);
-    case 'sshot': return inst.takeSS(focusedWin);
-    case 'record': return toggleRecording(focusedWin);
     case 'reload': return focusedWin && focusedWin.reload();
     case 'reloadCache': return reloadIgnoringCache(focusedWin);
     }
@@ -340,7 +308,6 @@ ipcMain.handle('getKeybindings', () => {
         // Platform option defaults plus the active plugin's, so Reset restores both.
         options:  Object.assign({}, constant.originalOptions,
             (platform.pluginRuntime.getState() && platform.pluginRuntime.getState().optionDefaults) || {}),
-        recordingFormatChoices: constant.recordingFormatChoices,
         renderModeChoices: constant.renderModeChoices,
         gameQualityChoices: constant.gameQualityChoices,
         ruffleUpdateChannelChoices: constant.ruffleUpdateChannelChoices,
@@ -408,12 +375,6 @@ ipcMain.handle('getPluginList', (event, opts) => {
         errors: discovered.errors || [],
         localPluginsDir: path.join(constant.appDataDirectory, 'plugins')
     };
-});
-
-// Game window preload (res/features/capture/preload_capture.js) asks this before starting MediaRecorder -
-// it can't read aquastar.json itself (no Node access needed there beyond IPC).
-ipcMain.handle('getRecordingFormat', (event, hasAudio) => {
-    return constant.resolveRecordingFormat(finalKeybinds.recordingFormat, hasAudio);
 });
 
 ipcMain.handle('getSettingsMessages', () => {

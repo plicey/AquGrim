@@ -102,14 +102,12 @@ function takenKeys(host) {
     const owners = {
         about: 'the app (About)',
         fullscreen: 'the app (Fullscreen)',
-        sshot: 'the app (Screenshot)',
         reload: 'the app (Reload)',
         reloadCache: 'the app (Reload and clear cache)',
         forward: 'the app (Forward)',
         backward: 'the app (Back)',
         help: 'the app (Help)',
-        settings: 'the app (Settings)',
-        record: 'the app (Record)'
+        settings: 'the app (Settings)'
     };
     Object.keys(owners).forEach(function (id) {
         const value = settings[id];

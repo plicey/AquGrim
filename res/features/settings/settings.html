@@ -189,7 +189,6 @@
     appLanguage:       'select',
     customUrl:         'text',
     localOrigin:       'boolean',
-    recordingFormat:   'select',
     gameQuality:       'select',
     adaptiveResolution: 'boolean',
     ruffleUpdateChannel: 'select',
@@ -205,7 +204,7 @@
   const CUSTOM_SWF_SECTION_KEYS = new Set(['customUrl']);
 
   const PLATFORM_RESERVED_KEYBIND_IDS = new Set([
-    'settings', 'fullscreen', 'sshot', 'record', 'reload', 'reloadCache',
+    'settings', 'fullscreen', 'reload', 'reloadCache',
     'help', 'about', 'forward', 'backward'
   ]);
 
@@ -1124,7 +1123,6 @@
         const localized = messages.languageChoiceLabels && messages.languageChoiceLabels[c.id];
         return { id: c.id, label: localized || c.label };
       }),
-      recordingFormat: kb.recordingFormatChoices || [],
       renderMode:      kb.renderModeChoices || [],
       gameQuality:     kb.gameQualityChoices || []
     };

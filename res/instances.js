@@ -165,7 +165,7 @@ function applyWindowMenu(win, originalPath) {
         !!entry && !entry.standalone && (entry === primary || _looksLikeSwfUrl(originalPath));
     var menuTemplate = showGameMenu
         ? windowsMenu.getGameMenu(keybinds.keybinds || {})
-        : windowsMenu.getMenu(keybinds.keybinds || {}, takeSS, false);
+        : windowsMenu.getMenu(keybinds.keybinds || {}, false);
     if (menuTemplate && menuTemplate.length) {
         win.setMenu(Menu.buildFromTemplate(menuTemplate));
         win.setMenuBarVisibility(true);

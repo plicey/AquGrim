@@ -403,8 +403,6 @@ which helper they are waiting for instead of quietly returning nothing. Sign in 
 
 ## Platform regression (any active plugin)
 
-- [ ] **F2** screenshot saves under Pictures / AquaStar Screenshots
-- [ ] **Ctrl+J** screen recording starts/stops and saves WebM to the chosen path
 - [ ] **Alt+9** Settings: General / Active plugin / Keybinds tabs; Language; save + restart still work
 - [ ] **Alt+K** on an AQW Char Page (AQW plugin): hidden 4K capture window runs, then closes; image saved
 
@@ -672,7 +670,7 @@ work in a live client is what the boxes below are for.
       `D1: Show Notepad`) in the list, and pressing that key opens the target
 - [ ] **Remove** gives the key back: pressing it afterwards does nothing
 - [ ] Rebinding the **same** key to another action replaces the row instead of adding a second
-- [ ] Binding a key the app already holds (F2, Ctrl+J, F11, F9, Alt+9, Alt+H / F1, Ctrl+F5) is
+- [ ] Binding a key the app already holds (F11, F9, Alt+9, Alt+H / F1, Ctrl+F5) is
       refused with the owner named, not taken silently
 - [ ] Binding bare **Alt** or **Shift** is refused with the reason (a bare modifier cannot be
       registered on its own)
@@ -1329,11 +1327,5 @@ What needs a real client: everything below.
 - **The screenshot path excludes the strip** by construction: `res/instances.js` captures from
   below it (`captureRect`), and a window that is not the wrapper - a feature window, a Ruffle
   page - is not cut at all. That the capture looks right on screen is a display check.
-- **A recording is of the window**, not of a rectangle inside its page:
-  `res/features/capture/preload_capture.js` captures a `desktopCapturer` source by window title,
-  so it follows the window's own size and does not go through `captureRect`. With the strip up the
-  recording includes it; in the plain layout it does not. A recording that must show only the game
-  is what Change Launcher Skin is for, and the plain size stays exactly what the existing
-  checklist expects.
 - **The surface's own aspect** depends on the game's `scale` parameter, which this ticket does not
   touch: the wrapper still passes the plugin's own wrap config through.

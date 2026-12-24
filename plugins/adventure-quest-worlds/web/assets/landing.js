@@ -13,7 +13,7 @@ const content = {
     toolsTitle: 'Use do seu jeito.',
     toolsLead: 'O aplicativo desktop acompanha sua sessão; as ferramentas web funcionam em qualquer navegador.',
     desktop: 'AquGrim Desktop',
-    desktopLead: 'Launcher com Flash nativo, WikiView, captura, gravação, Char Page Studio e ferramentas integradas.',
+    desktopLead: 'Launcher com Flash nativo, WikiView, Char Page Studio e ferramentas integradas.',
     web: 'AquGrim Tools',
     webLead: 'Lembretes, lista de tarefas e estratégias de Ultra Bosses, salvos localmente no navegador.',
     reminders: 'Lembretes',
@@ -30,7 +30,6 @@ const content = {
         'Escolha Flash Player nativo ou Ruffle; o Ruffle também pode ser atualizado para testar versões novas.'
       ],
       ['⌕', 'Inventário sincronizado', 'Consulte inventário e BuyBack com sincronização da conta.'],
-      ['◉', 'Captura e gravação', 'Salve prints e gravações das suas sessões.'],
       ['✦', 'Char Page Studio', 'Monte Char Pages, cenários e GIFs com controles dedicados.'],
       ['✓', 'Lembretes e To‑Do', 'Acompanhe resets, farms, drops e objetivos por personagem.'],
       ['◌', 'Estratégia', 'Planeje grupos, papéis e timers para Ultra Bosses.'],
@@ -72,7 +71,7 @@ const content = {
     toolsTitle: 'Use it your way.',
     toolsLead: 'The desktop app follows your session; web tools work in any browser.',
     desktop: 'AquGrim Desktop',
-    desktopLead: 'Launcher with native Flash, WikiView, capture, recording, Char Page Studio and integrated tools.',
+    desktopLead: 'Launcher with native Flash, WikiView, Char Page Studio and integrated tools.',
     web: 'AquGrim Tools',
     webLead: 'Reminders, To-Do and Ultra Boss strategy tools stored locally in your browser.',
     reminders: 'Reminders',
@@ -89,7 +88,6 @@ const content = {
         'Choose native Flash Player or Ruffle; Ruffle can also be updated to test newer versions.'
       ],
       ['⌕', 'Synced inventory', 'Check inventory and BuyBack with account synchronization.'],
-      ['◉', 'Capture and recording', 'Save screenshots and recordings from sessions.'],
       ['✦', 'Char Page Studio', 'Build Char Pages, scenes and GIFs with dedicated controls.'],
       ['✓', 'Reminders and To‑Do', 'Track resets, farms, drops and goals per character.'],
       ['◌', 'Strategy', 'Plan groups, roles and timers for Ultra Bosses.'],

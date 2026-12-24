@@ -22,7 +22,7 @@ test('Ruffle updater exposes stable and nightly channels without labelling every
 test('Ruffle migration replaces Flash defaults and preserves later quality choices', () => {
   const vm = require('vm');
   const source = fs.readFileSync(path.join(__dirname, '../../res/keybindings.js'), 'utf8');
-  const migration = source.slice(source.indexOf('function _migrateRuffleDefaults('), source.indexOf('function toggleRecording('));
+  const migration = source.slice(source.indexOf('function _migrateRuffleDefaults('), source.indexOf('async function reloadIgnoringCache('));
   function migrate(saved) {
     let disk = saved === null ? null : JSON.stringify(saved);
     const context = {

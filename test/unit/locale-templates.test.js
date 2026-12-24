@@ -58,7 +58,7 @@ test('the platform template carries no plugin strings and vice versa', () => {
   const platformKeys = Object.keys(flatten(maker.loadCatalog(require.resolve('../../res/po/template.js')), '', {}));
   assert.ok(
     platformKeys.some(function (k) {
-      return k.indexOf('titleMessages.recording') === 0;
+      return k.indexOf('titleMessages.doneSavedAs') === 0;
     })
   );
   assert.ok(

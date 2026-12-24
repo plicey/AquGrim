@@ -2,12 +2,8 @@
 // A plugin lists its own unprefixed channels beside its code (see its channels.js).
 
 const PLATFORM_CHANNELS = [
-    'saveDialog',
-    'saveRecording',
-    'getDesktopCapturerSourceForWindow',
     'getKeybindings',
     'saveKeybindings',
-    'getRecordingFormat',
     'getSettingsMessages',
     'updateRuffle',
     'getRuffleStatus',

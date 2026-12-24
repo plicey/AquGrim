@@ -10,7 +10,7 @@ This guide is for people writing a second (or third) plugin. Architecture backgr
 
 | Layer | Owns |
 |-------|------|
-| **Platform** | Flash PPAPI bootstrap, window factory, screenshots/recording, Settings shell (tabs), plugin loader/Host, ad-block |
+| **Platform** | Flash PPAPI bootstrap, window factory, Settings shell (tabs), plugin loader/Host, ad-block |
 | **Active plugin** | Primary SWF URL(s), extra launches, menus/keybinds for the game, page injections, feature windows, locales, optional Settings fields, optional web tools |
 | **User** | Chooses `activePluginId`, may drop **local** plugins under AppData |
 
@@ -256,7 +256,7 @@ Labels/hints: put them in your locale under `settingsMessages.optionLabels` / `o
 
 Values still save to **top-level** keys in `aquastar.json` (same file as the rest of Settings). Prefer unique key names (`myFeatureFlag`) so you do not clash with AQW or platform keys.
 
-Platform already owns (General tab): active plugin, local trust, custom game URL / local SWF override, recording format, Ruffle, DevTools, show game menu.
+Platform already owns (General tab): active plugin, local trust, custom game URL / local SWF override, Ruffle, DevTools, show game menu.
 
 ### 4.5 Locales
 
@@ -293,7 +293,7 @@ const data = store.readOrCreate(function () { return { level: 0 }; });
 
 **AQW special case:** namespaces `reminders` / `todo` / `strategy` / `inventory` keep the historic filenames `aquastar_reminders.json`, etc. Third-party plugins always get `aquastar.<id>.<ns>.json`.
 
-**Settings / keybinds (`aquastar.json`) — hybrid:** platform chrome stays **top-level** (`settings`, `sshot`, `record`, `recordingFormat`, `customUrl`, plugin flags…). Game keybinds and plugin options live under **`plugins[<activeId>]`**, with legacy top-level fallback and dual-write on save. Register defaults with `host.registerOptionDefaults({ ... })`.
+**Settings / keybinds (`aquastar.json`) — hybrid:** platform chrome stays **top-level** (`settings`, `fullscreen`, `customUrl`, plugin flags…). Game keybinds and plugin options live under **`plugins[<activeId>]`**, with legacy top-level fallback and dual-write on save. Register defaults with `host.registerOptionDefaults({ ... })`.
 
 ### 4.7 IPC from your feature windows
 

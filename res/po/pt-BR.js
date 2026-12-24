@@ -1,9 +1,7 @@
 function expand (keyb) {if(Array.isArray(keyb)) return keyb.join(', '); else return keyb;};
 
 exports.titleMessages = {
-    doneSavedAs: "Pronto! Salvo como ",
-    recording: "GRAVANDO",
-    alreadyRecording: "Você já está gravando em alguma outra janela!"
+    doneSavedAs: "Pronto! Salvo como "
 }
 
 exports.dialogMessages = {
@@ -14,14 +12,11 @@ exports.dialogMessages = {
         expand(k.settings)  + ' - Abre as Configurações (Geral / plugin ativo / Atalhos).\n' +
         expand(k.about)     + ' - Sobre o AquGrim.\n' +
         expand(k.fullscreen)+ ' - Ativa/desativa tela cheia.\n' +
-        expand(k.sshot)     + ' - Salva um print da janela de jogo em foco.\n' +
-        expand(k.record)    + ' - Grava a tela do jogo. Use de novo para parar.\n' +
         expand(k.reload)    + ' - Recarrega a página atual.\n' +
         expand(k.reloadCache)+' - Limpa cache/dados da página e recarrega.\n' +
         expand(k.forward)   + ' / ' + expand(k.backward) + ' - Histórico em janelas de navegação.\n\n' +
         'Atalhos do plugin ativo (se houver) aparecem abaixo.';
     },
-    helpScreenshot     : "Pasta dos prints: ",
     helpAppDataPath     : "Pasta AppData para aquastar.json e SWF local opcional (pode mudar se o usuário mover o app): ",
     helpCustomKeyPath  : "",
 
@@ -41,10 +36,6 @@ exports.menuMessages = {
     menuCopyURL: "Copiar o link da página",
     menuReloadPage: "Recaregar a página",
     menuSettings: "Configurações",
-    menuTakeGameShot: "Salvar Print do Jogo",
-    menuRecord: "Gravar Tela do Jogo",
-    menuReloadCache: "Recarregar e Limpar Cache",
-    menuFullscreen: "Tela Cheia",
     menuHelp: "Ajuda",
     menuAbout: "Sobre AquGrim"
 }
@@ -53,7 +44,7 @@ exports.settingsMessages = {
     title: "AquGrim - Configurações",
     heading: "Configurações",
     description: "Configure o AquGrim e o plugin ativo. As mudanças são salvas no arquivo abaixo; algumas opções precisam de reinício para ter efeito.",
-    descriptionGeneral: "Seleção de plugin, override do jogo primário, gravação e opções de runtime.",
+    descriptionGeneral: "Seleção de plugin, override do jogo primário e opções de runtime.",
     descriptionPlugin: "Opções fornecidas pelo plugin ativo.",
     descriptionKeybinds: "Clique em \"Gravar\" e pressione uma nova combinação de teclas para alterar um atalho. Reinicie o AquGrim para aplicar mudanças de atalhos.",
     saveLocationLabel: "Salvando em: ",
@@ -69,14 +60,12 @@ exports.settingsMessages = {
     labels: {
         about: "Sobre o AquGrim",
         fullscreen: "Ativar/Desativar Fullscreen",
-        sshot: "Printar a Janela do Jogo",
         reload: "Recarregar a Página",
         reloadCache: "Recarregar e Limpar o Cachê",
         forward: "Avançar",
         backward: "Voltar",
         help: "Mostrar a Ajuda",
-        settings: "Abrir Configurações (esta tela)",
-        record: "Gravar a Tela do Jogo"
+        settings: "Abrir Configurações (esta tela)"
     },
     tabGeneral: "Geral",
     tabKeybinds: "Atalhos",
@@ -89,7 +78,6 @@ exports.settingsMessages = {
         appLanguage: "Idioma",
         customUrl: "URL customizada do jogo",
         localOrigin: "Origem local do jogo",
-        recordingFormat: "Formato de Gravação",
         renderMode: "Renderizador de Flash",
         gameQuality: "Qualidade do jogo",
         adaptiveResolution: "Reduzir resolução quando estiver lento",
@@ -102,7 +90,6 @@ exports.settingsMessages = {
         appLanguage: "Idioma da interface do AquGrim e do plugin ativo. É preciso reiniciar depois de mudar.",
         customUrl: "Carrega uma URL de SWF diferente do jogo primário do plugin ativo. Deixe vazio para o padrão do plugin. Ignorada se um arquivo SWF local (abaixo) estiver ativo.",
         localOrigin: "Serve os arquivos do jogo do plugin ativo a partir de um endereço local (127.0.0.1) em vez dos servidores ao vivo. Desative para carregar das URLs ao vivo. É preciso reiniciar depois de mudar.",
-        recordingFormat: "Formato do arquivo ao gravar a tela do jogo (Ctrl+J). MP4 não está disponível nesta versão do Electron.",
         renderMode: "Qual runtime Flash carrega as janelas de jogo do plugin ativo. Ao trocar para Ruffle, reinicie para aplicar.",
         gameQuality: "Qualidade de renderização do Flash. Alta mantém o suavizado com menos trabalho que Máxima; Baixa é mais rápida e mais serrilhada. Recarregue a janela do jogo para aplicar.",
         adaptiveResolution: "Reduz temporariamente a resolução quando o jogo está lento e a restaura quando o desempenho melhora.",
