@@ -300,13 +300,52 @@ test('runtime openPrimaryGame/openUrl/openExternal dedupe rapid duplicates', () 
       }
     })
   );
+  assert.ok(runtime.openPrimaryGame({ isMainWin: true }));
+  assert.strictEqual(
+    runtime.openPrimaryGame({ isMainWin: true }),
+    null,
+    'second primary open within the window is suppressed'
+  );
+  assert.strictEqual(opened.length, 1);
   const url = 'https://dedupe-open.example/page';
   assert.ok(runtime.openUrl(url));
   assert.strictEqual(runtime.openUrl(url), null, 'second open within the window is suppressed');
-  assert.strictEqual(opened.length, 1);
+  assert.strictEqual(opened.length, 2);
   // Different URL is not suppressed.
   assert.ok(runtime.openUrl(url + '?v=2'));
-  assert.strictEqual(opened.length, 2);
+  assert.strictEqual(opened.length, 3);
+});
+
+test('runtime openPrimaryGame owns primary window dedupe and does not open a second path', () => {
+  runtime.clear();
+  const opened = [];
+  runtime.setDependencies({
+    instances: {
+      newBrowserWindow: function (url, isMain) {
+        opened.push({ url: url, isMain: !!isMain });
+        return { url: url };
+      }
+    }
+  });
+  setConstant();
+  runtime.setState(
+    fakeState({
+      primaryGame: {
+        getUrl: function () {
+          return 'https://primary-dedupe.example/game.swf';
+        },
+        isGameUrl: function (url) {
+          return url === 'https://primary-dedupe.example/game.swf';
+        }
+      }
+    })
+  );
+  const first = runtime.openPrimaryGame({ isMainWin: true });
+  assert.ok(first);
+  assert.strictEqual(first.url, 'https://primary-dedupe.example/game.swf');
+  assert.strictEqual(runtime.openPrimaryGame({ isMainWin: true }), null);
+  assert.strictEqual(opened.length, 1, 'a suppressed primary open must not reach newBrowserWindow');
+  assert.strictEqual(opened[0].isMain, true);
 });
 
 test('runtime openExternal requires http(s)', async () => {
@@ -496,6 +535,8 @@ test('main.js boots through the composition root and runtime, not plugin activat
   assert.ok(mainSrc.indexOf('appRoot.boot(') !== -1);
   assert.ok(mainSrc.indexOf('platform.runtime.getPrimaryUrl()') !== -1);
   assert.ok(mainSrc.indexOf('applyWindowMenu(win, bootGameUrl)') !== -1);
+  assert.ok(mainSrc.indexOf('platform.runtime.openPrimaryGame(') !== -1);
+  assert.strictEqual(/if\s*\(!win\)\s*win\s*=\s*inst\.newBrowserWindow/.test(mainSrc), false);
   assert.ok(mainSrc.indexOf('applySessionRules') !== -1);
   assert.strictEqual(mainSrc.indexOf('pluginRuntime'), -1);
   assert.strictEqual(mainSrc.indexOf('activateSelected'), -1);

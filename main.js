@@ -145,7 +145,8 @@ async function createWindow () {
     await socketProxy.start();
 
     let win = platform.runtime.openPrimaryGame({ isMainWin: true });
-    if (!win) win = inst.newBrowserWindow(bootGameUrl, true);
+    // openPrimaryGame is the one primary-window path; null means its dedupe suppressed the open.
+    if (!win) return;
     // Re-apply after setApplicationMenu so the first window keeps client menu entries.
     inst.applyWindowMenu(win, bootGameUrl);
     
