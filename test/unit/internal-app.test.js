@@ -5,6 +5,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const vm = require('vm');
 
 const { bootClient } = require('../helpers/client-context.js');
 
@@ -123,6 +124,69 @@ test('getPlatformSettings resolves merged settings during client registration', 
     else require.cache[keybPath] = previous;
     await runtime.stopGameOrigin();
     runtime.clear();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('malformed settings report one dialog across registration resolves and shortcut setup', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../../res/keybindings.js'), 'utf8');
+  const start = source.indexOf('function loadKeybindSettings(');
+  const end = source.indexOf('async function reloadIgnoringCache(');
+  assert.ok(start !== -1 && end > start, 'keybind settings functions must be discoverable');
+  const directory = tmp('aquagrim-malformed-');
+  const settingsPath = path.join(directory, 'aquagrim.json');
+  fs.writeFileSync(settingsPath, '{"settings": "Alt+9",');
+  const dialogs = [];
+  const context = {
+    constant: {
+      listValidKeybindLocations: [settingsPath],
+      originalKeybinds: { settings: 'Alt+9' },
+      originalOptions: { appLanguage: 'system' }
+    },
+    platform: {
+      runtime: {
+        getKeybindDefaults: function () {
+          return {};
+        },
+        getClientId: function () {
+          return 'grimlite-parity';
+        },
+        getIgnoredSettingKeys: function () {
+          return [];
+        }
+      },
+      settingsMerge: require('../../res/platform/settings-merge.js')
+    },
+    fs: fs,
+    finalKeybinds: {},
+    _keybindSaveTarget: function () {
+      return path.join(directory, 'saved.json');
+    },
+    require: function (id) {
+      if (id === 'electron') {
+        return {
+          dialog: {
+            showMessageBox: function (win, options) {
+              dialogs.push(options);
+            }
+          }
+        };
+      }
+      return require(id);
+    },
+    console: { log: function () {} }
+  };
+  try {
+    vm.runInNewContext(source.slice(start, end), context);
+    // getPlatformSettings resolves during client registration and while attaching.
+    context.resolveKeybindSettings({});
+    context.resolveKeybindSettings({});
+    assert.strictEqual(dialogs.length, 0, 'registration resolves stay silent');
+    // Startup shortcut setup is the one user-facing report.
+    const merged = context.customKeybinds();
+    assert.strictEqual(dialogs.length, 1, 'malformed settings must show one startup dialog');
+    assert.strictEqual(merged.settings, 'Alt+9');
+  } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });

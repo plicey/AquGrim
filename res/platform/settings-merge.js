@@ -2,7 +2,6 @@
 // plugins[<legacyClientId>] block is read only as a fallback for client keys absent at top
 // level. Platform keys always come from top level/defaults, and saves write flat top-level
 // keys only while preserving the existing plugins block untouched.
-const { PLATFORM_RESERVED_KEYBIND_IDS } = require('./keybind-dispatcher.js');
 
 const LEGACY_PLUGIN_FLAG_KEYS = {
     activePluginId: true,
@@ -12,18 +11,12 @@ const LEGACY_PLUGIN_FLAG_KEYS = {
     trustedLocalPlugins: true
 };
 
-const PLATFORM_OPTION_KEYS = {
-    appLanguage: true,
-    customUrl: true,
-    renderMode: true,
-    gameQuality: true,
-    adaptiveResolution: true,
-    ruffleUpdateChannel: true,
-    ruffleAutoUpdate: true,
+// Platform keybinds and options are derived from the platformDefaults passed to
+// mergeLoadedSettings (res/const.js originalKeybinds + originalOptions). Only hidden legacy
+// platform keys without default entries stay explicit here.
+const LEGACY_PLATFORM_SETTING_KEYS = {
     ruffleAutoUpdateMigrated: true,
     ruffleDefaultMigrated: true,
-    showGameMenu: true,
-    enableDevTools: true,
     useDirectWmode: true,
     swfLog: true
 };
@@ -33,10 +26,9 @@ const PLATFORM_OPTION_KEYS = {
 // the client through ignoredKeys.
 const REMOVED_SETTING_KEYS = Object.assign({}, LEGACY_PLUGIN_FLAG_KEYS);
 
-function isPlatformKey(key) {
-    if (PLATFORM_RESERVED_KEYBIND_IDS[key]) return true;
-    if (PLATFORM_OPTION_KEYS[key]) return true;
-    return false;
+function isPlatformKey(key, platformDefaults) {
+    return Object.prototype.hasOwnProperty.call(platformDefaults, key) ||
+        !!LEGACY_PLATFORM_SETTING_KEYS[key];
 }
 
 function isRemovedSettingKey(key) {
@@ -80,7 +72,8 @@ function mergeLoadedSettings(opts) {
     });
 
     Object.keys(legacySlice).forEach(function (key) {
-        if (key === 'plugins' || isRemovedSettingKey(key) || ignored[key] || isPlatformKey(key)) return;
+        if (key === 'plugins' || isRemovedSettingKey(key) || ignored[key] ||
+            isPlatformKey(key, platformDefaults)) return;
         if (Object.prototype.hasOwnProperty.call(topLevel, key)) return;
         merged[key] = legacySlice[key];
     });
@@ -105,7 +98,7 @@ function splitSavePatch(changed, existingFile, ignoredKeys) {
 }
 
 module.exports = {
-    PLATFORM_OPTION_KEYS: PLATFORM_OPTION_KEYS,
+    LEGACY_PLATFORM_SETTING_KEYS: LEGACY_PLATFORM_SETTING_KEYS,
     mergeLoadedSettings: mergeLoadedSettings,
     splitSavePatch: splitSavePatch
 };

@@ -1,6 +1,20 @@
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const merge = require('../../res/platform/settings-merge.js');
+const { PLATFORM_RESERVED_KEYBIND_IDS } = require('../../res/platform/keybind-dispatcher.js');
 const clientIgnoredKeys = require('../../src/client/legacy-settings.js');
+
+const repoRoot = path.join(__dirname, '../..');
+
+function blockKeys(source, startMarker, endMarker) {
+  const start = source.indexOf(startMarker);
+  const end = source.indexOf(endMarker, start);
+  assert.ok(start !== -1 && end > start, startMarker + ' block must exist');
+  return Array.from(source.slice(start, end).matchAll(/^\s{4}([A-Za-z_$][\w$]*)\s*:/gm), function (match) {
+    return match[1];
+  });
+}
 
 test('mergeLoadedSettings: top-level wins and legacy nested slice is fallback only', () => {
   const merged = merge.mergeLoadedSettings({
@@ -203,6 +217,69 @@ test('save never adds removed plugin flags or keys to a fresh file', () => {
   assert.deepStrictEqual(next, { settings: 'Alt+1' });
 });
 
-test('PLATFORM_OPTION_KEYS has no removed companion localOrigin key', () => {
-  assert.strictEqual(merge.PLATFORM_OPTION_KEYS.localOrigin, undefined);
+test('hidden legacy platform keys are explicit across keybinds and removed keys', () => {
+  const hidden = merge.LEGACY_PLATFORM_SETTING_KEYS;
+  const constants = fs.readFileSync(path.join(repoRoot, 'res/const.js'), 'utf8');
+  const keybinds = fs.readFileSync(path.join(repoRoot, 'res/keybindings.js'), 'utf8');
+  const optionKeys = blockKeys(constants, 'const originalOptions = {', 'exports.originalOptions');
+  Object.keys(hidden).forEach(function (key) {
+    assert.strictEqual(hidden[key], true, key + ' must stay protected');
+    assert.ok(keybinds.indexOf(key) !== -1, key + ' must still be read by keybindings');
+    assert.strictEqual(optionKeys.indexOf(key), -1, key + ' must stay hidden from originalOptions');
+  });
+  assert.strictEqual(hidden.localOrigin, undefined);
+});
+
+test('platform defaults stay synchronized with keybinds, options and Settings UI', () => {
+  const constants = fs.readFileSync(path.join(repoRoot, 'res/const.js'), 'utf8');
+  const html = fs.readFileSync(path.join(repoRoot, 'res/features/settings/settings.html'), 'utf8');
+  const keybindKeys = blockKeys(constants, 'const originalKeybinds = {', 'exports.originalKeybinds');
+  const optionKeys = blockKeys(constants, 'const originalOptions = {', 'exports.originalOptions');
+  const optionTypeKeys = blockKeys(html, 'const PLATFORM_OPTION_TYPES = {', '};');
+
+  Object.keys(PLATFORM_RESERVED_KEYBIND_IDS).forEach(function (id) {
+    assert.ok(keybindKeys.indexOf(id) !== -1, id + ' must have an originalKeybinds default');
+  });
+  optionTypeKeys.forEach(function (key) {
+    assert.ok(optionKeys.indexOf(key) !== -1, key + ' must have an originalOptions default');
+  });
+
+  const defaults = {};
+  keybindKeys.concat(optionKeys).forEach(function (key) {
+    defaults[key] = 'platform-default';
+  });
+  const nested = {};
+  Object.keys(defaults).forEach(function (key) {
+    nested[key] = 'stale-nested';
+  });
+  const merged = merge.mergeLoadedSettings({
+    legacyClientId: 'grimlite-parity',
+    platformDefaults: defaults,
+    topLevel: {},
+    plugins: { 'grimlite-parity': nested }
+  });
+  Object.keys(defaults).forEach(function (key) {
+    assert.strictEqual(merged[key], 'platform-default', key + ' must stay platform-owned');
+  });
+});
+
+test('mergeLoadedSettings derives platform ownership from platformDefaults', () => {
+  const merged = merge.mergeLoadedSettings({
+    legacyClientId: 'grimlite-parity',
+    platformDefaults: { futurePlatformOption: 'default', fullscreen: 'F11' },
+    clientDefaults: { grimliteMaidUnfollow: 'Alt+Shift+U' },
+    topLevel: {},
+    plugins: {
+      'grimlite-parity': {
+        futurePlatformOption: 'stale-nested',
+        fullscreen: 'stale-nested',
+        swfLog: true,
+        grimliteMaidUnfollow: 'Alt+Shift+N'
+      }
+    }
+  });
+  assert.strictEqual(merged.futurePlatformOption, 'default');
+  assert.strictEqual(merged.fullscreen, 'F11');
+  assert.strictEqual(merged.swfLog, undefined);
+  assert.strictEqual(merged.grimliteMaidUnfollow, 'Alt+Shift+N');
 });

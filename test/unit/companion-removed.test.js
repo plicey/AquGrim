@@ -61,7 +61,7 @@ test('the removed manifest schema and web capability contract are gone', () => {
     assert.strictEqual(platform[name], undefined, 'platform.' + name + ' must be removed');
   });
   const settingsMerge = require('../../res/platform/settings-merge.js');
-  assert.strictEqual(settingsMerge.PLATFORM_OPTION_KEYS.localOrigin, undefined);
+  assert.strictEqual(settingsMerge.LEGACY_PLATFORM_SETTING_KEYS.localOrigin, undefined);
   ['en-US', 'pt-BR'].forEach(function (code) {
     const messages = require('../../res/po/' + code + '.js').settingsMessages;
     assert.strictEqual(messages.optionLabels.localOrigin, undefined);

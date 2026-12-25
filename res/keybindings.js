@@ -34,7 +34,7 @@ const CACHE_STORAGES = [
     'cookies', 'filesystem', 'indexdb', 'websql', 'serviceworkers'
 ];
 
-function loadKeybindSettings(clientDefaults) {
+function loadKeybindSettings(clientDefaults, notifyErrors) {
     var list = constant.listValidKeybindLocations;
     const platformDefaults = Object.assign(
         {},
@@ -55,19 +55,21 @@ function loadKeybindSettings(clientDefaults) {
                     }
                 }
             } catch (e) {
-                const errorMsg = e.error + " " + e.message + "\n" +
-                "Check out " + jsonPath;
-                console.log(errorMsg);
-                const dialog = require('electron').dialog;
-                const dialog_options = {
-                    buttons: ['Oh no...'],
-                    title:   "Error",
-                    message: e.message,
-                    detail:  "Check out " + jsonPath + " for the mistake.\n"+
-                    "The program might continue as normal, but the custom keybings wont work.\n\n" +
-                    "Also try a JSON validation website/program if you are lost!\n"
-                };
-                dialog.showMessageBox(null,dialog_options);
+                if (notifyErrors) {
+                    const errorMsg = e.error + " " + e.message + "\n" +
+                    "Check out " + jsonPath;
+                    console.log(errorMsg);
+                    const dialog = require('electron').dialog;
+                    const dialog_options = {
+                        buttons: ['Oh no...'],
+                        title:   "Error",
+                        message: e.message,
+                        detail:  "Check out " + jsonPath + " for the mistake.\n"+
+                        "The program might continue as normal, but the custom keybings wont work.\n\n" +
+                        "Also try a JSON validation website/program if you are lost!\n"
+                    };
+                    dialog.showMessageBox(null,dialog_options);
+                }
             }
         });
     }
@@ -83,13 +85,13 @@ function loadKeybindSettings(clientDefaults) {
     return { topLevel: topLevel, merged: merged };
 }
 
-/** The same merged view without applying migrations or registering shortcuts. */
+/** The same merged view without applying migrations, registering shortcuts or error dialogs. */
 function resolveKeybindSettings(clientDefaults) {
-    return loadKeybindSettings(clientDefaults).merged;
+    return loadKeybindSettings(clientDefaults, false).merged;
 }
 
 function customKeybinds() {
-    const loaded = loadKeybindSettings(platform.runtime.getKeybindDefaults());
+    const loaded = loadKeybindSettings(platform.runtime.getKeybindDefaults(), true);
     finalKeybinds = loaded.merged;
     _migrateRuffleDefaults(loaded.topLevel);
     return finalKeybinds;
