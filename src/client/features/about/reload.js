@@ -11,21 +11,21 @@
  * @returns {number} how many game windows were reloaded
  */
 function gameMovie(deps) {
-    deps = deps || {};
-    const windows = Array.isArray(deps.windows) ? deps.windows : [];
-    let reloaded = 0;
-    windows.forEach(function (win) {
-        if (!win || !win.webContents) return;
-        const url = win.aquaStarSwfUrl || win.webContents.getURL();
-        if (!deps.isGameUrl || !deps.isGameUrl(url)) return;
-        try {
-            win.webContents.reload();
-            reloaded++;
-        } catch (error) {
-            if (typeof deps.onError === 'function') deps.onError(error, win);
-        }
-    });
-    return reloaded;
+  deps = deps || {};
+  const windows = Array.isArray(deps.windows) ? deps.windows : [];
+  let reloaded = 0;
+  windows.forEach(function (win) {
+    if (!win || !win.webContents) return;
+    const url = win.aquaStarSwfUrl || win.webContents.getURL();
+    if (!deps.isGameUrl || !deps.isGameUrl(url)) return;
+    try {
+      win.webContents.reload();
+      reloaded++;
+    } catch (error) {
+      if (typeof deps.onError === 'function') deps.onError(error, win);
+    }
+  });
+  return reloaded;
 }
 
 module.exports = { gameMovie: gameMovie };

@@ -9,87 +9,87 @@
 const toggles = require('./toggles.js');
 
 function createOptionsWindow(deps) {
-    deps = deps || {};
-    const feature = deps.feature;
+  deps = deps || {};
+  const feature = deps.feature;
 
-    function message(error) {
-        return (error && error.message) || String(error);
-    }
+  function message(error) {
+    return (error && error.message) || String(error);
+  }
 
-    /** Everything the page draws: the labels in order, the walkspeed field, the current state. */
-    function view() {
-        const state = feature.state();
+  /** Everything the page draws: the labels in order, the walkspeed field, the current state. */
+  function view() {
+    const state = feature.state();
+    return {
+      toggles: toggles.TOGGLES.map(function (toggle) {
+        // The one entry that owns a number box as well as a tick is Walkspeed (its submenu
+        // carries the value in the reference). The page draws it in its own row rather than
+        // in the plain list, so it is never on screen twice.
         return {
-            toggles: toggles.TOGGLES.map(function (toggle) {
-                // The one entry that owns a number box as well as a tick is Walkspeed (its submenu
-                // carries the value in the reference). The page draws it in its own row rather than
-                // in the plain list, so it is never on screen twice.
-                return {
-                    id: toggle.id,
-                    label: toggle.label,
-                    on: state[toggle.id] === true,
-                    field: toggle.id === toggles.WALK_SPEED.id
-                };
-            }),
-            walkSpeed: state.walkSpeed,
-            walkSpeedOn: state.walkSpeedOn,
-            walkSpeedMin: toggles.WALK_SPEED.min,
-            walkSpeedMax: toggles.WALK_SPEED.max,
-            results: state.results
+          id: toggle.id,
+          label: toggle.label,
+          on: state[toggle.id] === true,
+          field: toggle.id === toggles.WALK_SPEED.id
         };
-    }
+      }),
+      walkSpeed: state.walkSpeed,
+      walkSpeedOn: state.walkSpeedOn,
+      walkSpeedMin: toggles.WALK_SPEED.min,
+      walkSpeedMax: toggles.WALK_SPEED.max,
+      results: state.results
+    };
+  }
 
-    /** Move one tick. A refusal comes back as the answer, never as a thrown error. */
-    async function set(id, on) {
-        try {
-            const answer = await feature.setToggle(id, on);
-            return Object.assign({}, answer, { view: view() });
-        } catch (error) {
-            return { ok: false, error: message(error), view: view() };
-        }
+  /** Move one tick. A refusal comes back as the answer, never as a thrown error. */
+  async function set(id, on) {
+    try {
+      const answer = await feature.setToggle(id, on);
+      return Object.assign({}, answer, { view: view() });
+    } catch (error) {
+      return { ok: false, error: message(error), view: view() };
     }
+  }
 
-    async function setSpeed(value) {
-        try {
-            await feature.setWalkSpeed(value);
-            return { ok: true, error: null, view: view() };
-        } catch (error) {
-            return { ok: false, error: message(error), view: view() };
-        }
+  async function setSpeed(value) {
+    try {
+      await feature.setWalkSpeed(value);
+      return { ok: true, error: null, view: view() };
+    } catch (error) {
+      return { ok: false, error: message(error), view: view() };
     }
+  }
 
-    function handle(channel, args) {
-        if (channel === 'optionsView') return Promise.resolve(view());
-        if (channel === 'optionsSet') return set(args && args[0], args && args[1]);
-        if (channel === 'optionsWalkSpeed') return setSpeed(args && args[0]);
-        throw new Error('[AquGrim:grimlite-parity] unknown options channel "' + channel + '"');
-    }
+  function handle(channel, args) {
+    if (channel === 'optionsView') return Promise.resolve(view());
+    if (channel === 'optionsSet') return set(args && args[0], args && args[1]);
+    if (channel === 'optionsWalkSpeed') return setSpeed(args && args[0]);
+    throw new Error('[AquGrim:grimlite-parity] unknown options channel "' + channel + '"');
+  }
 
-    function attachTo(host) {
-        ['optionsView', 'optionsSet', 'optionsWalkSpeed'].forEach(function (channel) {
-            host.ipc.handle(channel, function () {
-                return handle(channel, Array.prototype.slice.call(arguments, 1));
-            });
-        });
-    }
+  function attachTo(host) {
+    ['optionsView', 'optionsSet', 'optionsWalkSpeed'].forEach(function (channel) {
+      host.ipc.handle(channel, function () {
+        return handle(channel, Array.prototype.slice.call(arguments, 1));
+      });
+    });
+  }
 
-    return { handle: handle, attachTo: attachTo, view: view };
+  return { handle: handle, attachTo: attachTo, view: view };
 }
 
-/** The window as the plugin uses it: the feature, the page's own words, the channels. */
+/** The window as the client uses it: the feature, the page's own words, the channels. */
 function createFromHost(host, deps) {
-    deps = deps || {};
-    const feature = deps.feature || require('./options.js').createOptionsFeature(host, deps);
-    feature.attach();
-    const window = createOptionsWindow({
-        feature: feature
-    });
-    window.attachTo(host);
-    window.feature = feature;
-    return window;
+  deps = deps || {};
+  const feature = deps.feature || require('./options.js').createOptionsFeature(host, deps);
+  feature.attach();
+  const window = createOptionsWindow({
+    feature: feature
+  });
+  window.attachTo(host);
+  window.feature = feature;
+  return window;
 }
 
 module.exports = {
-    createOptionsWindow: createOptionsWindow,
-    createFromHost: createFromHost
+  createOptionsWindow: createOptionsWindow,
+  createFromHost: createFromHost
 };

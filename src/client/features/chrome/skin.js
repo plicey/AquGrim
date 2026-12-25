@@ -6,40 +6,50 @@
 const LAUNCHER_TITLE = 'Artix Game Launcher';
 
 function createLauncherSkin(deps) {
-    deps = deps || {};
-    const getWindow = deps.getWindow || function () { return null; };
-    const title = deps.title || function () { return 'AquGrim'; };
-    const chrome = deps.chrome || function () {};
-    let launcher = false;
-
-    function currentTitle() {
-        return launcher ? LAUNCHER_TITLE : title();
-    }
-
-    function apply(win) {
-        win.setTitle(currentTitle());
-        if (typeof win.setMenuBarVisibility === 'function') {
-            win.setMenuBarVisibility(!launcher);
-        }
-        chrome(win, !launcher);
-    }
-
-    return {
-        title: currentTitle,
-        launcher: function () { return launcher; },
-        toggle: function () {
-            const win = getWindow();
-            if (!win || (win.isDestroyed && win.isDestroyed())) {
-                return { ok: false, error: 'the game window is not open' };
-            }
-            launcher = !launcher;
-            apply(win);
-            return { ok: true, launcher: launcher, title: currentTitle() };
-        }
+  deps = deps || {};
+  const getWindow =
+    deps.getWindow ||
+    function () {
+      return null;
     };
+  const title =
+    deps.title ||
+    function () {
+      return 'AquGrim';
+    };
+  const chrome = deps.chrome || function () {};
+  let launcher = false;
+
+  function currentTitle() {
+    return launcher ? LAUNCHER_TITLE : title();
+  }
+
+  function apply(win) {
+    win.setTitle(currentTitle());
+    if (typeof win.setMenuBarVisibility === 'function') {
+      win.setMenuBarVisibility(!launcher);
+    }
+    chrome(win, !launcher);
+  }
+
+  return {
+    title: currentTitle,
+    launcher: function () {
+      return launcher;
+    },
+    toggle: function () {
+      const win = getWindow();
+      if (!win || (win.isDestroyed && win.isDestroyed())) {
+        return { ok: false, error: 'the game window is not open' };
+      }
+      launcher = !launcher;
+      apply(win);
+      return { ok: true, launcher: launcher, title: currentTitle() };
+    }
+  };
 }
 
 module.exports = {
-    createLauncherSkin: createLauncherSkin,
-    LAUNCHER_TITLE: LAUNCHER_TITLE
+  createLauncherSkin: createLauncherSkin,
+  LAUNCHER_TITLE: LAUNCHER_TITLE
 };

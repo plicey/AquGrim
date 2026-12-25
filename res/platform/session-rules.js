@@ -7,11 +7,9 @@
 // event (filtered by the union of all rule URL patterns) and fans each request out to
 // every rule whose patterns match, in registration order.
 //
-// Response bodies: Electron 11 has no webRequest.filterResponseData (added in a later
-// Electron line), so a body cannot be rewritten on the wire. A rule that declares
-// onResponseBody instead hands its matched request to a body service (ctx.responseBody),
-// which serves that URL from loopback with the replacement body. The rule stays inside the
-// single onBeforeRequest listener, so one-listener-per-event still holds.
+// Response bodies: a rule that declares onResponseBody hands its matched request to a body
+// service (ctx.responseBody), which serves that URL from loopback with the replacement body.
+// The rule stays inside the single onBeforeRequest listener, so one-listener-per-event holds.
 
 /**
  * Match an Electron/Chrome match pattern ("*://*.example.com/*", "<all_urls>") against a URL.

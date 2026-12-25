@@ -42,7 +42,7 @@ const SHELL_SCAN = {
     'main.js',
     'scripts/make-locale-templates.js',
     'scripts/verify-staging.js',
-    'scripts/smoke-plugins.js',
+    'scripts/smoke-client.js',
     'res'
   ],
   excludeDirs: ['res/ruffle'],
@@ -166,7 +166,7 @@ test('isolation scans keep their configured roots and excluded directories', () 
     'main.js',
     'scripts/make-locale-templates.js',
     'scripts/verify-staging.js',
-    'scripts/smoke-plugins.js',
+    'scripts/smoke-client.js',
     'res/locale.js'
   ].forEach(function (file) {
     assert.ok(shell.indexOf(file) !== -1, file + ' must stay in the shell scan');

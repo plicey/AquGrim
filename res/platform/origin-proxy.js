@@ -2,9 +2,9 @@
 // and forwards everything it does not have to that path's upstream origin. The client names
 // the hosts (routes: local prefix -> upstream origin); the platform names no game.
 //
-// Why it exists: PPAPI Flash inside Chromium grants no local-trusted sandbox, so a bridge SWF
-// cannot load the game SWF cross-origin - the loaded content's own policy denies it. Serving
-// page and SWF from one loopback origin is what makes a same-origin bridge legal.
+// Why it exists: Chromium's Flash runtime enforces same-origin ApplicationDomain access, so a
+// bridge SWF cannot load the game SWF cross-origin. Serving page and SWF from one loopback
+// origin is what makes a same-origin bridge legal.
 
 const http = require('http');
 const https = require('https');

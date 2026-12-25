@@ -608,7 +608,7 @@
             ruffle.loaded.channel === 'latest' ? (messages.ruffleLatestLabel || 'Latest (Stable)') :
             (messages.ruffleDownloadedLabel || 'Downloaded version')))
         : (messages.ruffleBundledLabel || 'Bundled fallback');
-      statusValue.textContent = (ruffle.isActive ? '' : (messages.ruffleInactiveLabel || 'Ruffle is not active; Flash Player is selected.\n')) +
+      statusValue.textContent = (ruffle.isActive ? '' : (messages.ruffleInactiveLabel || 'Ruffle is not active.\n')) +
         (messages.ruffleConfiguredChannelLabel || 'Configured update channel: ') + configuredChannel + '\n' +
         (messages.ruffleLoadedLabel || 'Selected at startup: ') + selected + ' — ' + ruffle.loaded.version + '\n' +
         (messages.ruffleFallbackLabel || 'Fallback: ') + ruffle.fallback.version;

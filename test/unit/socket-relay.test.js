@@ -32,25 +32,39 @@ function exchange(port, frames, settleMs) {
     const socket = net.createConnection({ host: '127.0.0.1', port: port });
     const got = [];
     socket.on('connect', function () {
-      frames.forEach(function (frame) { socket.write(frame); });
+      frames.forEach(function (frame) {
+        socket.write(frame);
+      });
     });
-    socket.on('data', function (d) { got.push(d.toString('latin1')); });
+    socket.on('data', function (d) {
+      got.push(d.toString('latin1'));
+    });
     socket.on('error', reject);
-    setTimeout(function () { socket.destroy(); resolve(got.join('')); }, settleMs || 250);
+    setTimeout(function () {
+      socket.destroy();
+      resolve(got.join(''));
+    }, settleMs || 250);
   });
 }
 
 function delay(ms) {
-  return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  return new Promise(function (resolve) {
+    setTimeout(resolve, ms);
+  });
 }
 
 const STEERED = { steering: { engaged: ['steer-login'], unengaged: [] } };
 
 async function startedRelay(upstream, extra) {
-  const relay = socketRelay.createRelay(Object.assign({
-    allowedHosts: ['127.0.0.1'],
-    policyDomain: 'game.example'
-  }, extra || {}));
+  const relay = socketRelay.createRelay(
+    Object.assign(
+      {
+        allowedHosts: ['127.0.0.1'],
+        policyDomain: 'game.example'
+      },
+      extra || {}
+    )
+  );
   await relay.start(STEERED);
   const port = await relay.targetPort({ host: '127.0.0.1', port: upstream.port });
   return { relay: relay, port: port };
@@ -76,9 +90,11 @@ test('relay keeps a frame that arrived in the same chunk as the policy request',
   const upstream = await standInUpstream();
   const started = await startedRelay(upstream);
   try {
-    const out = await exchange(started.port, [
-      '<policy-file-request/>' + NUL + "<msg t='sys'><body action='verChk' r='0'><ver v='166'/></body></msg>" + NUL
-    ], 400);
+    const out = await exchange(
+      started.port,
+      ['<policy-file-request/>' + NUL + "<msg t='sys'><body action='verChk' r='0'><ver v='166'/></body></msg>" + NUL],
+      400
+    );
     assert.ok(out.indexOf('apiOK') >= 0, 'the frame after the policy must reach upstream: ' + JSON.stringify(out));
     assert.ok(upstream.seen.join('').indexOf('verChk') >= 0, 'upstream never saw the frame');
   } finally {
@@ -91,19 +107,26 @@ test('relay shows both directions in order with frame boundaries preserved', asy
   const upstream = await standInUpstream();
   const frames = [];
   const started = await startedRelay(upstream, {
-    onFrame: function (frame) { frames.push(frame.direction + ' ' + frame.data.toString('latin1')); }
+    onFrame: function (frame) {
+      frames.push(frame.direction + ' ' + frame.data.toString('latin1'));
+    }
   });
   try {
-    await exchange(started.port, [
-      "<msg t='sys'><body action='verChk' r='0'></body></msg>" + NUL + '%xt%zm%first%',
-      'second%' + NUL
-    ], 400);
+    await exchange(
+      started.port,
+      ["<msg t='sys'><body action='verChk' r='0'></body></msg>" + NUL + '%xt%zm%first%', 'second%' + NUL],
+      400
+    );
     await delay(50);
-    assert.deepStrictEqual(frames, [
-      "toServer <msg t='sys'><body action='verChk' r='0'></body></msg>",
-      'toServer %xt%zm%first%second%',
-      "toClient <msg t='sys'><body action='apiOK' r='0'></body></msg>"
-    ], 'frames must arrive in order, NUL-stripped, boundaries intact: ' + JSON.stringify(frames));
+    assert.deepStrictEqual(
+      frames,
+      [
+        "toServer <msg t='sys'><body action='verChk' r='0'></body></msg>",
+        'toServer %xt%zm%first%second%',
+        "toClient <msg t='sys'><body action='apiOK' r='0'></body></msg>"
+      ],
+      'frames must arrive in order, NUL-stripped, boundaries intact: ' + JSON.stringify(frames)
+    );
   } finally {
     await started.relay.close();
     upstream.server.close();
@@ -115,7 +138,9 @@ test('relay send path writes a frame to either side of the open connection', asy
   const started = await startedRelay(upstream);
   const client = net.createConnection({ host: '127.0.0.1', port: started.port });
   const toClient = [];
-  client.on('data', function (d) { toClient.push(d.toString('latin1')); });
+  client.on('data', function (d) {
+    toClient.push(d.toString('latin1'));
+  });
   try {
     await new Promise(function (resolve, reject) {
       client.on('connect', resolve);
@@ -130,10 +155,14 @@ test('relay send path writes a frame to either side of the open connection', asy
     assert.strictEqual(started.relay.send(connection.id, 'toClient', '%xt%zm%incoming%'), true);
     await delay(200);
 
-    assert.ok(upstream.seen.join('').indexOf('%xt%zm%injected%' + NUL) >= 0,
-      'a frame sent to the server arrives NUL-framed: ' + JSON.stringify(upstream.seen.join('')));
-    assert.ok(toClient.join('').indexOf('%xt%zm%incoming%' + NUL) >= 0,
-      'a frame sent to the client arrives NUL-framed: ' + JSON.stringify(toClient.join('')));
+    assert.ok(
+      upstream.seen.join('').indexOf('%xt%zm%injected%' + NUL) >= 0,
+      'a frame sent to the server arrives NUL-framed: ' + JSON.stringify(upstream.seen.join(''))
+    );
+    assert.ok(
+      toClient.join('').indexOf('%xt%zm%incoming%' + NUL) >= 0,
+      'a frame sent to the client arrives NUL-framed: ' + JSON.stringify(toClient.join(''))
+    );
 
     assert.strictEqual(started.relay.send(999999, 'toServer', 'x'), false, 'an unknown connection is refused');
     assert.strictEqual(started.relay.send(connection.id, 'sideways', 'x'), false, 'an unknown direction is refused');
@@ -147,16 +176,34 @@ test('relay send path writes a frame to either side of the open connection', asy
 test('relay target table denies by default and refuses hosts outside the allowlist', async () => {
   const relay = socketRelay.createRelay({ allowedHosts: ['*.example'], policyDomain: 'game.example' });
   await relay.start(STEERED);
-  await assert.rejects(function () { return relay.targetPort({ host: '127.0.0.1', port: 5593 }); },
-    /not allowed/, 'a host outside the allowlist is refused');
-  await assert.rejects(function () { return relay.targetPort({ host: 'example.evil.test', port: 5593 }); },
-    /not allowed/, 'a suffix lookalike is refused');
-  await assert.rejects(function () { return relay.targetPort({ host: 'sock7.example' }); },
-    /host and a port/, 'a target needs both host and port');
+  await assert.rejects(
+    function () {
+      return relay.targetPort({ host: '127.0.0.1', port: 5593 });
+    },
+    /not allowed/,
+    'a host outside the allowlist is refused'
+  );
+  await assert.rejects(
+    function () {
+      return relay.targetPort({ host: 'example.evil.test', port: 5593 });
+    },
+    /not allowed/,
+    'a suffix lookalike is refused'
+  );
+  await assert.rejects(
+    function () {
+      return relay.targetPort({ host: 'sock7.example' });
+    },
+    /host and a port/,
+    'a target needs both host and port'
+  );
 
   const first = await relay.targetPort({ host: 'SOCK7.EXAMPLE', port: 5593 });
-  assert.strictEqual(await relay.targetPort({ host: 'sock7.example', port: 5593 }), first,
-    'the same server keeps one port for the session');
+  assert.strictEqual(
+    await relay.targetPort({ host: 'sock7.example', port: 5593 }),
+    first,
+    'the same server keeps one port for the session'
+  );
   const second = await relay.targetPort({ host: 'sock8.example', port: 5593 });
   assert.notStrictEqual(second, first, 'a different server gets its own port');
   assert.deepStrictEqual(relay.targets(), [
@@ -168,35 +215,63 @@ test('relay target table denies by default and refuses hosts outside the allowli
 
 test('relay refuses to start when steering is not engaged, and names the rule', async () => {
   const relay = socketRelay.createRelay({ allowedHosts: ['*.example'], policyDomain: 'game.example' });
-  const refused = await relay.start({ steering: { engaged: [], unengaged: ['steer-login'] } })
-    .then(function () { return null; }, function (error) { return error; });
+  const refused = await relay.start({ steering: { engaged: [], unengaged: ['steer-login'] } }).then(
+    function () {
+      return null;
+    },
+    function (error) {
+      return error;
+    }
+  );
 
   assert.ok(refused, 'a relay that cannot steer must not come up');
   assert.ok(/steer-login/.test(refused.message), 'the refusal names the unengaged rule: ' + refused.message);
   assert.strictEqual(relay.port, null, 'nothing is bound after a refusal');
   assert.strictEqual(relay.isRunning(), false);
-  await assert.rejects(function () { return relay.targetPort({ host: 'sock7.example', port: 1 }); },
-    /has not started/, 'a refused relay serves no target');
+  await assert.rejects(
+    function () {
+      return relay.targetPort({ host: 'sock7.example', port: 1 });
+    },
+    /has not started/,
+    'a refused relay serves no target'
+  );
   await relay.close();
 });
 
 test('relay refuses a wildcard policy domain, a missing domain, or an empty allowlist', async () => {
   const wildcard = socketRelay.createRelay({ allowedHosts: ['*.example'], policyDomain: '*' });
-  const wildcardError = await wildcard.start(STEERED)
-    .then(function () { return null; }, function (error) { return error; });
-  assert.ok(wildcardError && /domain/.test(wildcardError.message),
-    'a wildcard policy admits every SWF on the machine');
+  const wildcardError = await wildcard.start(STEERED).then(
+    function () {
+      return null;
+    },
+    function (error) {
+      return error;
+    }
+  );
+  assert.ok(wildcardError && /domain/.test(wildcardError.message), 'a wildcard policy admits every SWF on the machine');
   await wildcard.close();
 
   const missing = socketRelay.createRelay({ allowedHosts: ['*.example'] });
-  const missingError = await missing.start(STEERED)
-    .then(function () { return null; }, function (error) { return error; });
+  const missingError = await missing.start(STEERED).then(
+    function () {
+      return null;
+    },
+    function (error) {
+      return error;
+    }
+  );
   assert.ok(missingError && /domain/.test(missingError.message), 'no domain means no gate, so refuse');
   await missing.close();
 
   const open = socketRelay.createRelay({ allowedHosts: [], policyDomain: 'game.example' });
-  const openError = await open.start(STEERED)
-    .then(function () { return null; }, function (error) { return error; });
+  const openError = await open.start(STEERED).then(
+    function () {
+      return null;
+    },
+    function (error) {
+      return error;
+    }
+  );
   assert.ok(openError && /allowlist/.test(openError.message), 'no allowlist means forward anywhere');
   await open.close();
 });
@@ -222,8 +297,11 @@ test('a client cannot choose a host: the listener port is the target, so there i
     await exchange(firstPort, ['%xt%zm%only-first%' + NUL], 250);
     await exchange(secondPort, ['%xt%zm%only-second%' + NUL], 250);
     assert.ok(first.seen.join('').indexOf('only-first') >= 0);
-    assert.strictEqual(first.seen.join('').indexOf('only-second'), -1,
-      'the first target must never receive what was sent to the second');
+    assert.strictEqual(
+      first.seen.join('').indexOf('only-second'),
+      -1,
+      'the first target must never receive what was sent to the second'
+    );
     assert.ok(second.seen.join('').indexOf('only-second') >= 0);
     assert.strictEqual(second.seen.join('').indexOf('only-first'), -1);
   } finally {
@@ -249,9 +327,17 @@ test('every listener is bound to loopback only, and closing releases the ports',
     if (nonLoopback) {
       const refused = await new Promise(function (resolve) {
         const socket = net.createConnection({ host: nonLoopback, port: port });
-        socket.on('connect', function () { socket.destroy(); resolve(false); });
-        socket.on('error', function () { resolve(true); });
-        setTimeout(function () { socket.destroy(); resolve(false); }, 1500);
+        socket.on('connect', function () {
+          socket.destroy();
+          resolve(false);
+        });
+        socket.on('error', function () {
+          resolve(true);
+        });
+        setTimeout(function () {
+          socket.destroy();
+          resolve(false);
+        }, 1500);
       });
       assert.strictEqual(refused, true, 'the relay must not be reachable off loopback');
     }
@@ -262,8 +348,13 @@ test('every listener is bound to loopback only, and closing releases the ports',
 
   const after = await new Promise(function (resolve) {
     const socket = net.createConnection({ host: '127.0.0.1', port: port });
-    socket.on('connect', function () { socket.destroy(); resolve(false); });
-    socket.on('error', function () { resolve(true); });
+    socket.on('connect', function () {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.on('error', function () {
+      resolve(true);
+    });
   });
   assert.strictEqual(after, true, 'closing the relay releases its ports');
 });
@@ -282,11 +373,19 @@ test('a policy request split across chunks is still recognised, and a mid-frame 
           socket.write('request/>' + NUL + "<msg t='sys'><body action='verChk' r='0'></body></msg>" + NUL);
         }, 60);
       });
-      socket.on('data', function (d) { got.push(d.toString('latin1')); });
+      socket.on('data', function (d) {
+        got.push(d.toString('latin1'));
+      });
       socket.on('error', reject);
-      setTimeout(function () { socket.destroy(); resolve(got.join('')); }, 450);
+      setTimeout(function () {
+        socket.destroy();
+        resolve(got.join(''));
+      }, 450);
     });
-    assert.ok(out.indexOf('<cross-domain-policy>') >= 0, 'the split request was still answered: ' + JSON.stringify(out));
+    assert.ok(
+      out.indexOf('<cross-domain-policy>') >= 0,
+      'the split request was still answered: ' + JSON.stringify(out)
+    );
     assert.ok(out.indexOf('apiOK') >= 0, 'and its following frame still reached upstream');
   } finally {
     await started.relay.close();
@@ -298,7 +397,9 @@ test('the relay keeps no frame content of its own: frames are handed out, not ac
   const upstream = await standInUpstream();
   const frames = [];
   const started = await startedRelay(upstream, {
-    onFrame: function (frame) { frames.push(frame); }
+    onFrame: function (frame) {
+      frames.push(frame);
+    }
   });
   try {
     await exchange(started.port, ['%xt%zm%a-long-frame-value%' + NUL], 300);

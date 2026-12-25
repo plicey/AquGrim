@@ -6,8 +6,8 @@
 // script into the game window and routes client calls through it. Nothing here names a game:
 // the call surface arrives from the client's callback declaration.
 //
-// The bridge SWF must sit in the same origin as the game SWF or Chromium's PPAPI Flash denies
-// every ApplicationDomain access (#2119/#2121); that same-origin arrangement is what the loopback
+// The bridge SWF must share an origin with the game SWF or Chromium denies every
+// ApplicationDomain access (#2119/#2121); that same-origin arrangement is what the loopback
 // game origin provides, and it is the client's business, not the platform's.
 
 const CALLBACK_NAME_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;

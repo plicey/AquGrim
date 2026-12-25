@@ -1,5 +1,5 @@
 // The game-page Auto Attack agent end to end in a real Electron renderer, with a fake movie:
-// the bridge channel injects the page side and the plugin's bundle, the preload carries the
+// the bridge channel injects the page side and the client's bundle, the preload carries the
 // message channel, and the agent's local loop calls UseSkill on the fake game. No Ruffle, no
 // login. Run it with a display (or xvfb):
 //
@@ -15,8 +15,8 @@ app.setPath('userData', profile);
 app.commandLine.appendSwitch('no-sandbox');
 const errors = [];
 const deadline = setTimeout(function () {
-    console.error('SMOKE timeout', errors);
-    app.exit(1);
+  console.error('SMOKE timeout', errors);
+  app.exit(1);
 }, 30000);
 
 const page = `<!doctype html><style>html,body{height:100%;margin:0}</style><body>
@@ -56,63 +56,71 @@ const page = `<!doctype html><style>html,body{height:100%;margin:0}</style><body
 </script></body>`;
 
 ipcMain.on('gamePageMessage', function (event, message) {
-    const win = BrowserWindow.fromWebContents(event.sender);
-    if (!win) return;
-    if (message && message.type === 'hello') {
-        event.sender.executeJavaScript('window.__smoke.hello = true; true;');
-    }
-    if (message && message.type === 'started') {
-        // Tell the page it started; the platform's chrome does this by updating the strip.
-        event.sender.executeJavaScript('window.__smoke.started = true; true;');
-    }
-    if (message && message.type === 'status' && message.reason) {
-        event.sender.executeJavaScript('window.__smoke.reason = ' + JSON.stringify(message.reason) + '; true;');
-    }
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win) return;
+  if (message && message.type === 'hello') {
+    event.sender.executeJavaScript('window.__smoke.hello = true; true;');
+  }
+  if (message && message.type === 'started') {
+    // Tell the page it started; the platform's chrome does this by updating the strip.
+    event.sender.executeJavaScript('window.__smoke.started = true; true;');
+  }
+  if (message && message.type === 'status' && message.reason) {
+    event.sender.executeJavaScript('window.__smoke.reason = ' + JSON.stringify(message.reason) + '; true;');
+  }
 });
 
-app.whenReady().then(async function () {
+app
+  .whenReady()
+  .then(async function () {
     const html = path.join(profile, 'smoke.html');
     fs.writeFileSync(html, page);
     const win = new BrowserWindow({
-        show: false,
-        width: 960,
-        height: 550,
-        webPreferences: {
-            contextIsolation: true,
-            nodeIntegration: false,
-            sandbox: false,
-            preload: path.join(root, 'res/features/capture/preload_capture.js')
-        }
+      show: false,
+      width: 960,
+      height: 550,
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: false,
+        preload: path.join(root, 'res/features/capture/preload_capture.js')
+      }
     });
     win.webContents.on('console-message', function (event) {
-        const text = event.message || '';
-        if (/error|panic/i.test(text)) errors.push(text.slice(0, 500));
+      const text = event.message || '';
+      if (/error|panic/i.test(text)) errors.push(text.slice(0, 500));
     });
     await win.loadFile(html);
 
     const channel = require(root + '/res/platform/bridge-channel.js').createBridgeChannel({
-        getGameWindow: function () { return win; },
-        executeJavaScript: function (webContents, source) {
-            return webContents.executeJavaScript(source);
-        },
-        probeNames: ['getGameObject', 'UseSkill', 'getBridgeFps'],
-        getAgentSource: function () {
-            return require(root + '/src/client/features/auto-attack/page-bundle.js').source();
-        },
-        log: function (line) { console.log('channel: ' + line); }
+      getGameWindow: function () {
+        return win;
+      },
+      executeJavaScript: function (webContents, source) {
+        return webContents.executeJavaScript(source);
+      },
+      probeNames: ['getGameObject', 'UseSkill', 'getBridgeFps'],
+      getAgentSource: function () {
+        return require(root + '/src/client/features/auto-attack/page-bundle.js').source();
+      },
+      log: function (line) {
+        console.log('channel: ' + line);
+      }
     });
     const attached = await channel.attach();
     if (!attached.ok) throw new Error('attach: ' + attached.error);
     win.webContents.send('gamePageMessage', {
-        type: 'start',
-        rotation: [
-            { index: '1', safe: false, wait: false },
-            { index: '2', safe: false, wait: false },
-            { index: '4', safe: false, wait: false }
-        ],
-        automaticBasicAttack: true
+      type: 'start',
+      rotation: [
+        { index: '1', safe: false, wait: false },
+        { index: '2', safe: false, wait: false },
+        { index: '4', safe: false, wait: false }
+      ],
+      automaticBasicAttack: true
     });
-    await new Promise(function (resolve) { setTimeout(resolve, 800); });
+    await new Promise(function (resolve) {
+      setTimeout(resolve, 800);
+    });
     const state = await win.webContents.executeJavaScript(`(()=>{
       const agent = window.__aquaAutoAttackAgent;
       return {
@@ -123,11 +131,19 @@ app.whenReady().then(async function () {
     })()`);
     console.log('SMOKE ' + JSON.stringify({ attached: attached.ok, state: state, errors: errors }));
     clearTimeout(deadline);
-    const casts = state.smoke.calls.filter(function (one) { return one.name === 'UseSkill'; });
-    const ok = state.hasPageApi && state.smoke.hello && state.smoke.started && state.agent &&
-        state.agent.running && casts.length > 0;
+    const casts = state.smoke.calls.filter(function (one) {
+      return one.name === 'UseSkill';
+    });
+    const ok =
+      state.hasPageApi &&
+      state.smoke.hello &&
+      state.smoke.started &&
+      state.agent &&
+      state.agent.running &&
+      casts.length > 0;
     app.exit(ok ? 0 : 1);
-}).catch(function (error) {
-    console.error(error && error.stack || error);
+  })
+  .catch(function (error) {
+    console.error((error && error.stack) || error);
     app.exit(1);
-});
+  });

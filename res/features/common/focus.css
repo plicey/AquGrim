@@ -24,7 +24,7 @@ summary:focus-visible,
   background-color: #2f2f2f;
 }
 
-/* Chromium's native scrollbar otherwise stays bright against AquaStar's dark
+/* Chromium's native scrollbar otherwise stays bright against AquGrim's dark
    HTML feature windows. Kept here so every feature that shares focus styling
    also shares the same unobtrusive scroll treatment. */
 ::-webkit-scrollbar {

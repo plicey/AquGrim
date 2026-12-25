@@ -14,7 +14,7 @@
     status.className = bad ? 'status bad' : 'status';
   }
 
-  // Modes, from the plugin, so the page and the preload cannot drift apart.
+  // Modes, from the client, so the page and the preload cannot drift apart.
   api.modes().then(function (modes) {
     var host = document.getElementById('modes');
     modes.forEach(function (item) {
@@ -42,19 +42,23 @@
     // DevTest.cs disables btnCall while Get/Set Object writes and waits the second out.
     if (mode === 'getSetObject') callButton.disabled = true;
     setStatus('calling...');
-    api.run(mode, fn.value, args.value, argsEnabled.checked).then(function (out) {
-      if (out && out.ok) {
-        // The loader answers strings; show them as they came, the way the reference does.
-        result.value = out.value === null ? 'null' : String(out.value);
-        setStatus('');
-      } else {
-        setStatus((out && out.error) || 'the call failed', true);
-      }
-    }).catch(function (error) {
-      setStatus(String(error && error.message ? error.message : error), true);
-    }).then(function () {
-      callButton.disabled = false;
-    });
+    api
+      .run(mode, fn.value, args.value, argsEnabled.checked)
+      .then(function (out) {
+        if (out && out.ok) {
+          // The loader answers strings; show them as they came, the way the reference does.
+          result.value = out.value === null ? 'null' : String(out.value);
+          setStatus('');
+        } else {
+          setStatus((out && out.error) || 'the call failed', true);
+        }
+      })
+      .catch(function (error) {
+        setStatus(String(error && error.message ? error.message : error), true);
+      })
+      .then(function () {
+        callButton.disabled = false;
+      });
   });
 
   document.getElementById('copy').addEventListener('click', function () {

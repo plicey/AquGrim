@@ -2,7 +2,7 @@
   "name": "aquagrim",
   "version": "0.0.1",
   "productName": "AquGrim",
-  "description": "AquGrim alpha - Flash companion launcher for Adventure Quest Worlds",
+  "description": "AquGrim - a desktop client for Adventure Quest Worlds with a bundled Ruffle/Mugetsu runtime",
   "homepage": "https://github.com/plicey/AquGrim",
   "main": "main.js",
   "scripts": {
@@ -14,17 +14,18 @@
     "dist-wl": "electron-builder -wl --publish never",
     "dist-m": "electron-builder -m --publish never",
     "loc": "node scripts/count-loc.js",
-    "lint": "eslint main.js res scripts test --ext .js",
-    "format": "prettier --write package.json .github .eslintrc.cjs .prettierrc.json test",
-    "format:check": "prettier --check package.json .github .eslintrc.cjs .prettierrc.json test",
+    "lint": "eslint main.js res scripts src test --ext .js,.cjs",
+    "format": "prettier --write package.json .github .eslintrc.cjs .prettierrc.json test src",
+    "format:check": "prettier --check package.json .github .eslintrc.cjs .prettierrc.json test src",
     "test": "node scripts/run-tests-safe.js",
-    "smoke:plugins": "node scripts/smoke-plugins.js",
-    "test:ci": "npm run test && npm run smoke:plugins && npm run pack"
+    "smoke:client": "node scripts/smoke-client.js",
+    "test:ci": "npm run test && npm run smoke:client && npm run pack"
   },
   "keywords": [
-    "aqw;",
-    "aquastar;",
-    "aqlite;"
+    "aqw",
+    "aquagrim",
+    "aqlite",
+    "ruffle"
   ],
   "author": "aquastar",
   "license": "MIT",
@@ -67,7 +68,7 @@
         "--no-sandbox"
       ],
       "maintainer": "aquastar",
-      "synopsis": "AQW launcher with native Flash",
+      "synopsis": "AQW desktop client with bundled Ruffle/Mugetsu",
       "icon": "build/icons",
       "target": [
         {

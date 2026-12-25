@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build AquaStar for a single platform/arch with the matching PPAPI Flash binary.
+# Build AquGrim for a single platform/arch, staging the matching FlashPlayer asset.
 # Usage: bash scripts/build-arch.sh <linux|win> <x64|ia32|armv7l>
 set -euo pipefail
 
@@ -42,7 +42,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORKDIR="${ROOT}/work-${PLATFORM}-${ARCH}"
 
 if [ ! -f "${ROOT}/FlashPlayer/${FLASH}" ]; then
-    echo "Flash plugin not found: ${ROOT}/FlashPlayer/${FLASH}" >&2
+    echo "FlashPlayer asset not found: ${ROOT}/FlashPlayer/${FLASH}" >&2
     exit 1
 fi
 
@@ -51,7 +51,7 @@ if [ ! -d "${ROOT}/node_modules" ]; then
     exit 1
 fi
 
-echo "--> Building ${PLATFORM} ${ARCH} (Flash: ${FLASH})"
+echo "--> Building ${PLATFORM} ${ARCH} (FlashPlayer asset: ${FLASH})"
 
 rm -rf "$WORKDIR"
 mkdir -p "$WORKDIR/FlashPlayer"

@@ -40,19 +40,34 @@ function fakeRuntime(answers) {
 }
 
 function window(overrides) {
-  const deps = Object.assign({
-    store: {
-      readOrCreate: function (create) { return create(); },
-      read: function () { return {}; },
-      write: function (next) { return next; }
+  const deps = Object.assign(
+    {
+      store: {
+        readOrCreate: function (create) {
+          return create();
+        },
+        read: function () {
+          return {};
+        },
+        write: function (next) {
+          return next;
+        }
+      },
+      defaultBotsDirectory: '',
+      message: function () {
+        return {};
+      },
+      dialogs: {
+        open: function () {
+          return Promise.resolve({ canceled: true });
+        },
+        save: function () {
+          return Promise.resolve({ canceled: true });
+        }
+      }
     },
-    defaultBotsDirectory: '',
-    message: function () { return {}; },
-    dialogs: {
-      open: function () { return Promise.resolve({ canceled: true }); },
-      save: function () { return Promise.resolve({ canceled: true }); }
-    }
-  }, overrides || {});
+    overrides || {}
+  );
   return manager.createBotManager(deps);
 }
 
@@ -66,7 +81,7 @@ async function openedBot(overrides) {
   return feature;
 }
 
-test('ticking Enable Bot starts this window\'s bot on the document the window is holding', async () => {
+test("ticking Enable Bot starts this window's bot on the document the window is holding", async () => {
   const runtime = fakeRuntime();
   const feature = await openedBot({ runtime: runtime, windowKey: 'win-a' });
   const state = await feature.handle('botManagerEnable', null, [true]);
@@ -111,7 +126,12 @@ test('stopping the bot turns the live zone handler off when a zone is selected',
     runtime: runtime,
     windowKey: 'win-a',
     specialHandler: function () {
-      return { set: function (zone, on) { zones.push([zone, on]); return { ok: true }; } };
+      return {
+        set: function (zone, on) {
+          zones.push([zone, on]);
+          return { ok: true };
+        }
+      };
     }
   });
   await feature.handle('botManagerSetting', null, ['AutoZone', 'Auto Zone - Dark Carnax']);
@@ -123,19 +143,21 @@ test('stopping the bot turns the live zone handler off when a zone is selected',
   ]);
 });
 
-test('the state read reports this window\'s bot, and says so when there is no engine', () => {
+test("the state read reports this window's bot, and says so when there is no engine", () => {
   const runtime = fakeRuntime();
   const feature = window({ runtime: runtime, windowKey: 'win-a' });
-  return Promise.resolve(feature.handle('botManagerState', null, [])).then(function (state) {
-    assert.strictEqual(state.bot.running, false, 'nothing started yet');
-    assert.strictEqual(state.enabled, false);
-  }).then(function () {
-    const bare = window();
-    return Promise.resolve(bare.handle('botManagerState', null, [])).then(function (state) {
-      assert.strictEqual(state.bot, null, 'no engine means no bot state to invent');
+  return Promise.resolve(feature.handle('botManagerState', null, []))
+    .then(function (state) {
+      assert.strictEqual(state.bot.running, false, 'nothing started yet');
       assert.strictEqual(state.enabled, false);
+    })
+    .then(function () {
+      const bare = window();
+      return Promise.resolve(bare.handle('botManagerState', null, [])).then(function (state) {
+        assert.strictEqual(state.bot, null, 'no engine means no bot state to invent');
+        assert.strictEqual(state.enabled, false);
+      });
     });
-  });
 });
 
 test('two windows asking are two bots, each keyed by the window that asked', async () => {
@@ -146,7 +168,9 @@ test('two windows asking are two bots, each keyed by the window that asked', asy
   const feature = window({
     defaultBotsDirectory: dir,
     runtime: runtime,
-    windowKeyFor: function (event) { return event && event.sender ? 'win-' + event.sender.id : 'default'; }
+    windowKeyFor: function (event) {
+      return event && event.sender ? 'win-' + event.sender.id : 'default';
+    }
   });
   const copy = path.join(dir, 'plain.gbot');
   fs.writeFileSync(copy, fs.readFileSync(path.join(FIXTURES, 'plain.gbot'), 'utf8'));
@@ -162,8 +186,14 @@ test('two windows asking are two bots, each keyed by the window that asked', asy
   assert.strictEqual(first.bot.running, true);
   assert.strictEqual(second.bot.running, true);
   await feature.handle('botManagerEnable', { sender: { id: 1 } }, [false]);
-  assert.strictEqual((await feature.handle('botManagerState', { sender: { id: 1 } }, [])).bot.running, false,
-    'the first window stopped its own bot');
-  assert.strictEqual((await feature.handle('botManagerState', { sender: { id: 2 } }, [])).bot.running, true,
-    'and the second window\'s bot is untouched');
+  assert.strictEqual(
+    (await feature.handle('botManagerState', { sender: { id: 1 } }, [])).bot.running,
+    false,
+    'the first window stopped its own bot'
+  );
+  assert.strictEqual(
+    (await feature.handle('botManagerState', { sender: { id: 2 } }, [])).bot.running,
+    true,
+    "and the second window's bot is untouched"
+  );
 });

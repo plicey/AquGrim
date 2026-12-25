@@ -34,7 +34,12 @@ test('the bot reader parses every fixture, unwraps the list wrappers and keeps u
 
   // all three Skill.SkillType values; the absent one is Normal (0)
   const sets = parsedFixture('skill-sets.gbot');
-  assert.deepStrictEqual(sets.Skills.map(function (s) { return s.Type === undefined ? 0 : s.Type; }), [2, 0, 0, 1]);
+  assert.deepStrictEqual(
+    sets.Skills.map(function (s) {
+      return s.Type === undefined ? 0 : s.Type;
+    }),
+    [2, 0, 0, 1]
+  );
   assert.strictEqual(sets.Quests.length, 4);
 
   // legacy keys current Grimlite drops, and a key no build ever had
@@ -71,8 +76,13 @@ test('an unreadable bot is an error the user can act on, not a silent empty bot'
 });
 
 test('a bot round-trips byte-exact: nothing is added, dropped or reordered by a load-then-save', () => {
-  ['plain.gbot', 'skill-sets.gbot', 'legacy-keys.gbot', 'always-write.gbot',
-    'nested/compressed-description.gbot'].forEach(function (name) {
+  [
+    'plain.gbot',
+    'skill-sets.gbot',
+    'legacy-keys.gbot',
+    'always-write.gbot',
+    'nested/compressed-description.gbot'
+  ].forEach(function (name) {
     const text = fixtureText(name);
     assert.strictEqual(bots.serializeBot(parsedFixture(name)), text, name + ' did not survive a round trip');
   });
@@ -135,10 +145,10 @@ test('every command the reference forces a default on is listed, so a new one is
   const text = bots.serializeBot({ Commands: bots.wrapList('Commands', [accept]) });
   assert.ok(text.indexOf('"ghostAccept": false') !== -1, text);
   // a command with no forced member is passed through as the author built it
-  assert.deepStrictEqual(
-    bots.newCommand('Grimoire.Botting.Commands.Misc.CmdLabel, Grimoire', { Name: 'START' }),
-    { $type: 'Grimoire.Botting.Commands.Misc.CmdLabel, Grimoire', Name: 'START' }
-  );
+  assert.deepStrictEqual(bots.newCommand('Grimoire.Botting.Commands.Misc.CmdLabel, Grimoire', { Name: 'START' }), {
+    $type: 'Grimoire.Botting.Commands.Misc.CmdLabel, Grimoire',
+    Name: 'START'
+  });
 });
 
 test('the reader reconstructs the omitted defaults, both non-zero initialisers included', () => {

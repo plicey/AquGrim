@@ -35,25 +35,32 @@ test('each capture switch gates its own direction, and neither gates the other',
   capture.setCaptureFromClient(true);
   capture.accept(frame('toServer', '%xt%zm%from-client%'));
   capture.accept(frame('toClient', "<msg t='sys'>from-server</msg>"));
-  assert.deepStrictEqual(capture.lines(), ['From client: %xt%zm%from-client%'],
-    'the client switch shows client traffic and nothing else');
+  assert.deepStrictEqual(
+    capture.lines(),
+    ['From client: %xt%zm%from-client%'],
+    'the client switch shows client traffic and nothing else'
+  );
 
   capture.setCaptureFromClient(false);
   capture.setCaptureFromServer(true);
   capture.accept(frame('toServer', '%xt%zm%second-client%'));
   capture.accept(frame('toClient', "<msg t='sys'>second-server</msg>"));
-  assert.deepStrictEqual(capture.lines(), [
-    'From client: %xt%zm%from-client%',
-    'From server: <msg t=\'sys\'>second-server</msg>'
-  ], 'the server switch shows server traffic and nothing else');
+  assert.deepStrictEqual(
+    capture.lines(),
+    ['From client: %xt%zm%from-client%', "From server: <msg t='sys'>second-server</msg>"],
+    'the server switch shows server traffic and nothing else'
+  );
 
   capture.setCaptureFromServer(false);
   capture.accept(frame('toServer', '%xt%zm%hidden-again%'));
-  assert.strictEqual(capture.lines().length, 2,
-    'turning both switches off stops capture without clearing what was captured');
+  assert.strictEqual(
+    capture.lines().length,
+    2,
+    'turning both switches off stops capture without clearing what was captured'
+  );
 });
 
-test('the filter is applied as frames arrive, on the reference\'s own terms', () => {
+test("the filter is applied as frames arrive, on the reference's own terms", () => {
   const capture = tamperer.createCapture({ send: wire().send });
   capture.setCaptureFromClient(true);
   capture.setCaptureFromServer(true);
@@ -70,10 +77,11 @@ test('the filter is applied as frames arrive, on the reference\'s own terms', ()
   capture.accept(frame('toServer', '%xt%zm%movetocell%lower%'));
   capture.accept(frame('toServer', '%xt%zm%MoveToCell%exact%'));
   capture.accept(frame('toClient', "<msg t='sys'><body action='movetocell'/></msg>"));
-  assert.deepStrictEqual(capture.lines().slice(3), [
-    'From client: %xt%zm%MoveToCell%exact%',
-    'From server: <msg t=\'sys\'><body action=\'movetocell\'/></msg>'
-  ], 'client matching is case-sensitive, server matching is not');
+  assert.deepStrictEqual(
+    capture.lines().slice(3),
+    ['From client: %xt%zm%MoveToCell%exact%', "From server: <msg t='sys'><body action='movetocell'/></msg>"],
+    'client matching is case-sensitive, server matching is not'
+  );
 
   capture.setFilter('  apiOK  ');
   capture.accept(frame('toClient', "<msg t='sys'><body action='apiOK'/></msg>"));
@@ -82,13 +90,16 @@ test('the filter is applied as frames arrive, on the reference\'s own terms', ()
 
 // The reference prints one captured packet per line, then a blank line
 // (`txtReceive.AppendText(text + Environment.NewLine + Environment.NewLine)`).
-test('a capture is appended in the reference\'s own two-line shape', () => {
+test("a capture is appended in the reference's own two-line shape", () => {
   const capture = tamperer.createCapture({ send: wire().send });
   capture.setCaptureFromClient(true);
   capture.accept(frame('toServer', '%xt%zm%one%'));
   capture.accept(frame('toServer', '%xt%zm%two%'));
-  assert.strictEqual(capture.text(), 'From client: %xt%zm%one%\n\nFrom client: %xt%zm%two%\n\n',
-    'each line stands alone, with the reference\'s own blank line after it');
+  assert.strictEqual(
+    capture.text(),
+    'From client: %xt%zm%one%\n\nFrom client: %xt%zm%two%\n\n',
+    "each line stands alone, with the reference's own blank line after it"
+  );
 
   // Clear empties what has been captured (`btnClear_Click`), and the capture switches stay put.
   capture.clear();
@@ -109,10 +120,11 @@ test('the two send actions write the edited frame to their own side', () => {
 
   assert.strictEqual(capture.sendToServer('%xt%zm%edited-to-server%'), true);
   assert.strictEqual(capture.sendToClient("<msg t='sys'>edited-to-client</msg>"), true);
-  assert.deepStrictEqual(link.sent, [
-    'toServer %xt%zm%edited-to-server%',
-    'toClient <msg t=\'sys\'>edited-to-client</msg>'
-  ], 'each button writes its own side, and only its own');
+  assert.deepStrictEqual(
+    link.sent,
+    ['toServer %xt%zm%edited-to-server%', "toClient <msg t='sys'>edited-to-client</msg>"],
+    'each button writes its own side, and only its own'
+  );
 
   // A frame the relay will not take is refused to the window, never queued silently.
   const refused = tamperer.createCapture({ send: wire({ accept: false }).send });
@@ -120,7 +132,7 @@ test('the two send actions write the edited frame to their own side', () => {
   assert.strictEqual(refused.sendToClient('%xt%zm%nowhere%'), false);
 });
 
-test('the window is the reference\'s own controls, word for word', () => {
+test("the window is the reference's own controls, word for word", () => {
   // PacketTamperer.Designer.cs at 816d9cd: the two checkboxes, the filter label, the two send
   // buttons and Clear, with the rich boxes above.
   assert.deepStrictEqual(tamperer.LABELS, {

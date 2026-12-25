@@ -136,11 +136,7 @@ test('a POST body reaches the upstream unchanged, and upstream 3xx is followed h
     const hops = upstream.seen.map(function (e) {
       return e.url;
     });
-    assert.deepStrictEqual(hops, [
-      '/game/api/login/now?ran=0.5',
-      '/game/old/Loader4.swf',
-      '/game/new/target.swf'
-    ]);
+    assert.deepStrictEqual(hops, ['/game/api/login/now?ran=0.5', '/game/old/Loader4.swf', '/game/new/target.swf']);
   } finally {
     await proxy.close();
     await upstream.close();
@@ -151,7 +147,7 @@ test('an upstream outage surfaces instead of hanging, and a redirect loop never 
   // missing answer must not wedge the client. A 3xx the origin itself will not follow must not
   // be handed to the client either, or the client follows it off loopback.
   const upstream = await startUpstream(function (entry, res) {
-    res.writeHead(301, { Location: entry.url });   // redirects to itself, forever
+    res.writeHead(301, { Location: entry.url }); // redirects to itself, forever
     res.end();
   });
   const proxy = createOriginProxy({ routes: [{ prefix: '/', origin: upstream.origin }] });
@@ -235,7 +231,10 @@ test('a declared user-agent policy is applied to upstream requests', async funct
   const proxy = createOriginProxy({
     routes: [{ prefix: '/', origin: upstream.origin }],
     userAgent: function (received) {
-      return received.replace(/ Chrome\/\S+| Electron\/\S+/g, '').replace(/\s{2,}/g, ' ').trim();
+      return received
+        .replace(/ Chrome\/\S+| Electron\/\S+/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
     }
   });
   const origin = await proxy.listen(0);
@@ -243,10 +242,7 @@ test('a declared user-agent policy is applied to upstream requests', async funct
     await request(origin + '/game/gamefiles/Loader4.swf', {
       headers: { 'user-agent': 'Mozilla/5.0 (X11) AquaStar/2 Chrome/87 Electron/11.5.0 Safari/537.36' }
     });
-    assert.strictEqual(
-      upstream.seen[0].headers['user-agent'],
-      'Mozilla/5.0 (X11) AquaStar/2 Safari/537.36'
-    );
+    assert.strictEqual(upstream.seen[0].headers['user-agent'], 'Mozilla/5.0 (X11) AquaStar/2 Safari/537.36');
   } finally {
     await proxy.close();
     await upstream.close();

@@ -1,4 +1,4 @@
-// Downloads Ruffle's *web self-hosted* stable or nightly builds. AquaStar embeds
+// Downloads Ruffle's *web self-hosted* stable or nightly builds. AquGrim embeds
 // Ruffle in an Electron page, so the desktop executable releases are not used.
 const fs = require('fs');
 const path = require('path');
@@ -10,7 +10,7 @@ const LATEST_URL = 'https://api.github.com/repos/ruffle-rs/ruffle/releases/lates
 
 function request(url, redirectCount) {
     return new Promise((resolve, reject) => {
-        https.get(url, { headers: { 'User-Agent': 'AquaStar Ruffle Updater', 'Accept': 'application/vnd.github+json' } }, (res) => {
+        https.get(url, { headers: { 'User-Agent': 'AquGrim Ruffle Updater', 'Accept': 'application/vnd.github+json' } }, (res) => {
             if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirectCount < 5) {
                 res.resume();
                 return resolve(request(res.headers.location, redirectCount + 1));

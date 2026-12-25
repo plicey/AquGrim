@@ -34,22 +34,40 @@ const RENDERER = fs.readFileSync(path.join(FEATURE, 'bot-manager-renderer.js'), 
 function memoryStore() {
   let value;
   return {
-    read: function () { if (value === undefined) throw new Error('empty'); return JSON.parse(JSON.stringify(value)); },
-    write: function (next) { value = JSON.parse(JSON.stringify(next)); return next; },
-    readOrCreate: function (create) { if (value === undefined) value = create(); return JSON.parse(JSON.stringify(value)); }
+    read: function () {
+      if (value === undefined) throw new Error('empty');
+      return JSON.parse(JSON.stringify(value));
+    },
+    write: function (next) {
+      value = JSON.parse(JSON.stringify(next));
+      return next;
+    },
+    readOrCreate: function (create) {
+      if (value === undefined) value = create();
+      return JSON.parse(JSON.stringify(value));
+    }
   };
 }
 
 function window(overrides) {
-  const deps = Object.assign({
-    store: memoryStore(),
-    defaultBotsDirectory: '',
-    message: function () { return {}; },
-    dialogs: {
-      open: function () { return Promise.resolve({ canceled: true }); },
-      save: function () { return Promise.resolve({ canceled: true }); }
-    }
-  }, overrides || {});
+  const deps = Object.assign(
+    {
+      store: memoryStore(),
+      defaultBotsDirectory: '',
+      message: function () {
+        return {};
+      },
+      dialogs: {
+        open: function () {
+          return Promise.resolve({ canceled: true });
+        },
+        save: function () {
+          return Promise.resolve({ canceled: true });
+        }
+      }
+    },
+    overrides || {}
+  );
   return manager.createBotManager(deps);
 }
 
@@ -89,17 +107,20 @@ test('every button the sheet draws builds something, reads the game, or says why
 });
 
 test('an action-only game control is not sent through the read-fill path', () => {
-  assert.ok(/if \(result\.values\)/.test(RENDERER),
-    'the page must only fill boxes when the action returned values');
+  assert.ok(/if \(result\.values\)/.test(RENDERER), 'the page must only fill boxes when the action returned values');
 });
 
 test('Hunt Get writes the literal -[room], and alt appends the current cells', async () => {
   const answers = {
-    'world.strMapName': '"yulgar"', 'world.strFrame': '"Enter"', 'world.strPad': '"Spawn"'
+    'world.strMapName': '"yulgar"',
+    'world.strFrame': '"Enter"',
+    'world.strPad': '"Spawn"'
   };
   const feature = window({
     bridge: {
-      attach: function () { return Promise.resolve({ ok: true }); },
+      attach: function () {
+        return Promise.resolve({ ok: true });
+      },
       call: function (name, args) {
         assert.strictEqual(name, 'getGameObject');
         return Promise.resolve({ ok: true, value: answers[args[0]] });
@@ -109,12 +130,13 @@ test('Hunt Get writes the literal -[room], and alt appends the current cells', a
   const plain = await feature.handle('botManagerGame', null, ['btnGetMapF', { fields: {} }]);
   assert.deepStrictEqual(plain.values, { map: 'yulgar', cell: 'Enter', pad: 'Spawn' });
 
-  const ctrl = await feature.handle('botManagerGame', null,
-    ['btnGetMapF', { ctrl: true, fields: {} }]);
+  const ctrl = await feature.handle('botManagerGame', null, ['btnGetMapF', { ctrl: true, fields: {} }]);
   assert.strictEqual(ctrl.values.map, 'yulgar-[room]');
 
-  const alt = await feature.handle('botManagerGame', null,
-    ['btnGetMapF', { alt: true, fields: { tbCellF: 'r1', tbPadF: 'p1' } }]);
+  const alt = await feature.handle('botManagerGame', null, [
+    'btnGetMapF',
+    { alt: true, fields: { tbCellF: 'r1', tbPadF: 'p1' } }
+  ]);
   assert.deepStrictEqual(alt.values, { map: 'yulgar-[room]', cell: 'r1,Enter', pad: 'p1,Spawn' });
 });
 
@@ -122,9 +144,14 @@ test('the access-level and alignment buttons act instead of doing nothing', asyn
   const sent = [];
   const calls = [];
   const feature = window({
-    sendFrame: function (frame) { sent.push(frame); return true; },
+    sendFrame: function (frame) {
+      sent.push(frame);
+      return true;
+    },
     bridge: {
-      attach: function () { return Promise.resolve({ ok: true }); },
+      attach: function () {
+        return Promise.resolve({ ok: true });
+      },
       call: function (name, args) {
         calls.push([name, args]);
         return Promise.resolve({ ok: true, value: 'null' });
@@ -138,27 +165,37 @@ test('the access-level and alignment buttons act instead of doing nothing', asyn
 
   const member = await feature.handle('botManagerGame', null, ['btnSetMem', {}]);
   assert.strictEqual(member.ok, true);
-  assert.ok(calls.some(function (one) {
-    return one[0] === 'setGameObject' && one[1][0] === 'world.myAvatar.pMC.pname.ti.textColor';
-  }), JSON.stringify(calls));
-  assert.ok(calls.some(function (one) {
-    return one[0] === 'setGameObject' && one[1][0] === 'world.myAvatar.objData.iUpgDays' && one[1][1] === 30;
-  }), JSON.stringify(calls));
+  assert.ok(
+    calls.some(function (one) {
+      return one[0] === 'setGameObject' && one[1][0] === 'world.myAvatar.pMC.pname.ti.textColor';
+    }),
+    JSON.stringify(calls)
+  );
+  assert.ok(
+    calls.some(function (one) {
+      return one[0] === 'setGameObject' && one[1][0] === 'world.myAvatar.objData.iUpgDays' && one[1][1] === 30;
+    }),
+    JSON.stringify(calls)
+  );
 });
 
 test('Load Map and Add item whitelist reach their reference actions', async () => {
   const calls = [];
   const feature = window({
     game: {
-      loadQuest: function (id) { calls.push(['loadQuest', id]); return Promise.resolve(); },
+      loadQuest: function (id) {
+        calls.push(['loadQuest', id]);
+        return Promise.resolve();
+      },
       quest: function (id) {
         calls.push(['quest', id]);
-        return Promise.resolve({ rewards: [{ sName: 'Reward' }],
-          RequiredItems: [{ sName: 'Requirement' }] });
+        return Promise.resolve({ rewards: [{ sName: 'Reward' }], RequiredItems: [{ sName: 'Requirement' }] });
       }
     },
     bridge: {
-      attach: function () { return Promise.resolve({ ok: true }); },
+      attach: function () {
+        return Promise.resolve({ ok: true });
+      },
       call: function (name, args) {
         calls.push([name, args]);
         return Promise.resolve({ ok: true, value: 'null' });
@@ -166,26 +203,44 @@ test('Load Map and Add item whitelist reach their reference actions', async () =
     }
   });
 
-  const loaded = await feature.handle('botManagerGame', null,
-    ['btnLoadMap', { fields: { tbLoadMap: 'yulgar-1.swf' } }]);
+  const loaded = await feature.handle('botManagerGame', null, [
+    'btnLoadMap',
+    { fields: { tbLoadMap: 'yulgar-1.swf' } }
+  ]);
   assert.strictEqual(loaded.ok, true);
-  assert.ok(calls.some(function (one) {
-    return one[0] === 'callGameFunction' && one[1][0] === 'world.loadMap' && one[1][1] === 'yulgar-1.swf';
-  }), JSON.stringify(calls));
+  assert.ok(
+    calls.some(function (one) {
+      return one[0] === 'callGameFunction' && one[1][0] === 'world.loadMap' && one[1][1] === 'yulgar-1.swf';
+    }),
+    JSON.stringify(calls)
+  );
 
-  const added = await feature.handle('botManagerGame', null, ['btnQAddToWhitelist', {
-    fields: { numQQuestId: '123', chkQRewards: true, chkQRequirements: true }
-  }]);
+  const added = await feature.handle('botManagerGame', null, [
+    'btnQAddToWhitelist',
+    {
+      fields: { numQQuestId: '123', chkQRewards: true, chkQRequirements: true }
+    }
+  ]);
   assert.strictEqual(added.ok, true, added.error);
-  assert.ok(added.state.lists.Drops.some(function (row) { return row.text === 'Reward'; }));
-  assert.ok(added.state.lists.Drops.some(function (row) { return row.text === 'Requirement'; }));
+  assert.ok(
+    added.state.lists.Drops.some(function (row) {
+      return row.text === 'Reward';
+    })
+  );
+  assert.ok(
+    added.state.lists.Drops.some(function (row) {
+      return row.text === 'Requirement';
+    })
+  );
 });
 
 test('a reachable control reads through the generic surface and reports the values', async () => {
   const calls = [];
   const feature = window({
     bridge: {
-      attach: function () { return Promise.resolve({ ok: true }); },
+      attach: function () {
+        return Promise.resolve({ ok: true });
+      },
       call: function (name, args) {
         calls.push({ name: name, args: args });
         const path = args[0];
@@ -209,7 +264,9 @@ test('a "no member" answer is reported, never swallowed into a blank field', asy
   // (AquaBridge.toJson wraps a thrown member error as {"error":...}).
   const feature = window({
     bridge: {
-      attach: function () { return Promise.resolve({ ok: true }); },
+      attach: function () {
+        return Promise.resolve({ ok: true });
+      },
       call: function () {
         return Promise.resolve({ ok: true, value: JSON.stringify({ error: 'no member strFrame at world' }) });
       }
@@ -223,7 +280,11 @@ test('a "no member" answer is reported, never swallowed into a blank field', asy
 
 test('a bridge that cannot answer at all says so instead of reading as empty', async () => {
   const feature = window({
-    bridge: { attach: function () { return Promise.resolve({ ok: false, error: 'no game window' }); } }
+    bridge: {
+      attach: function () {
+        return Promise.resolve({ ok: false, error: 'no game window' });
+      }
+    }
   });
   const result = await feature.handle('botManagerGame', null, ['btnCurrCell', {}]);
   assert.strictEqual(result.ok, false);
@@ -239,9 +300,14 @@ test('Hide Loading and Set FPS act through the loader surface too', async () => 
     }
   });
   assert.strictEqual((await feature.handle('botManagerGame', null, ['btnHideLoading', {}])).ok, true);
-  assert.strictEqual((await feature.handle('botManagerGame', null,
-    ['btnSetFPS', { fields: { numSetFPS: '60' } }])).ok, true);
-  assert.deepStrictEqual(calls, [['HideConnMC', []], ['SetFPS', [60]]]);
+  assert.strictEqual(
+    (await feature.handle('botManagerGame', null, ['btnSetFPS', { fields: { numSetFPS: '60' } }])).ok,
+    true
+  );
+  assert.deepStrictEqual(calls, [
+    ['HideConnMC', []],
+    ['SetFPS', [60]]
+  ]);
 });
 
 test('the sheet hands the page the game controls and their reasons, so none is a dead button', () => {
@@ -259,8 +325,13 @@ test('loader-backed controls act through the loader surface instead of reporting
   const bridgeCalls = [];
   const feature = window({
     bridge: {
-      attach: function () { return Promise.resolve({ ok: true }); },
-      call: function (name, args) { bridgeCalls.push([name, args]); return Promise.resolve({ ok: true, value: 'null' }); }
+      attach: function () {
+        return Promise.resolve({ ok: true });
+      },
+      call: function (name, args) {
+        bridgeCalls.push([name, args]);
+        return Promise.resolve({ ok: true, value: 'null' });
+      }
     },
     loaderCall: function (name, args) {
       calls.push([name, args || []]);
@@ -274,14 +345,28 @@ test('loader-backed controls act through the loader surface instead of reporting
   const walked = await feature.handle('botManagerGame', null, ['btnWalkCur', {}]);
   assert.deepStrictEqual(walked.values, { x: 12, y: 34 });
 
-  const swapped = await feature.handle('botManagerGame', null,
-    ['btnCellSwap', { fields: { txtCell: 'Enter', txtPad: 'Spawn' } }]);
+  const swapped = await feature.handle('botManagerGame', null, [
+    'btnCellSwap',
+    { fields: { txtCell: 'Enter', txtPad: 'Spawn' } }
+  ]);
   assert.deepStrictEqual(swapped.values, { join: 'yulgar-1', cell: 'Enter', pad: 'Spawn' });
 
   assert.strictEqual((await feature.handle('botManagerGame', null, ['btnSetSpawn2', {}])).ok, true);
   assert.strictEqual((await feature.handle('botManagerGame', null, ['btnReloadMap', {}])).ok, true);
-  assert.ok(calls.some(function (one) { return one[0] === 'SetSpawnPoint'; }));
-  assert.ok(calls.some(function (one) { return one[0] === 'ReloadMap'; }));
-  assert.ok(bridgeCalls.some(function (one) { return one[0] === 'sendClientPacket'; }),
-    'the reference sends "Spawnpoint set: cell, pad" to the client');
+  assert.ok(
+    calls.some(function (one) {
+      return one[0] === 'SetSpawnPoint';
+    })
+  );
+  assert.ok(
+    calls.some(function (one) {
+      return one[0] === 'ReloadMap';
+    })
+  );
+  assert.ok(
+    bridgeCalls.some(function (one) {
+      return one[0] === 'sendClientPacket';
+    }),
+    'the reference sends "Spawnpoint set: cell, pad" to the client'
+  );
 });

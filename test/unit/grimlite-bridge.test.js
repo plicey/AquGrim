@@ -13,7 +13,9 @@ function fakeChannel(answers) {
   let attaches = 0;
   return {
     calls: calls,
-    attaches: function () { return attaches; },
+    attaches: function () {
+      return attaches;
+    },
     attach: function () {
       attaches++;
       return Promise.resolve({ ok: true });
@@ -43,25 +45,34 @@ test('equipping resolves the name to the item and hands the game its id, as the 
 
   await game.equipItem('Sword of Awe');
 
-  assert.deepStrictEqual(channel.calls[0], {
-    name: 'getGameObject',
-    args: ['world.myAvatar.items']
-  }, 'the item is looked up in the inventory first');
-  assert.deepStrictEqual(channel.calls[1], {
-    name: 'callGameFunction',
-    args: ['world.sendEquipItemRequest', { ItemID: 42 }]
-  }, 'then the game is handed the item id, not the name');
+  assert.deepStrictEqual(
+    channel.calls[0],
+    {
+      name: 'getGameObject',
+      args: ['world.myAvatar.items']
+    },
+    'the item is looked up in the inventory first'
+  );
+  assert.deepStrictEqual(
+    channel.calls[1],
+    {
+      name: 'callGameFunction',
+      args: ['world.sendEquipItemRequest', { ItemID: 42 }]
+    },
+    'then the game is handed the item id, not the name'
+  );
 });
 
 test('equipping a name the inventory does not hold says so, without calling the game', async () => {
   const channel = fakeChannel({ 'world.myAvatar.items': JSON.stringify([]) });
   const game = bridge.createGameAccess(fakeHost(channel));
-  await assert.rejects(function () { return game.equipItem('Nothing'); },
-    /no item named "Nothing" in the inventory/);
+  await assert.rejects(function () {
+    return game.equipItem('Nothing');
+  }, /no item named "Nothing" in the inventory/);
   assert.strictEqual(channel.calls.length, 1, 'only the lookup should have happened');
 });
 
-test('the inventory is read through the reference\'s own name and normalised', async () => {
+test("the inventory is read through the reference's own name and normalised", async () => {
   // GetInventoryItems answers the InventoryItem JSON: ItemID / sName / sType / bCoins / bEquip,
   // with the two booleans written as the 0/1 the reference's BoolConverter reads.
   const channel = fakeChannel({
@@ -88,9 +99,14 @@ test('the bank counts come back as numbers, from the call that reports each', as
   const game = bridge.createGameAccess(fakeHost(channel));
 
   assert.deepStrictEqual(await game.readBankSlots(), { total: 100, used: 37 });
-  assert.deepStrictEqual(channel.calls.map(function (c) { return c.args[0]; }).sort(), [
-    'world.myAvatar.iBankCount', 'world.myAvatar.objData.iBankSlots'
-  ]);
+  assert.deepStrictEqual(
+    channel.calls
+      .map(function (c) {
+        return c.args[0];
+      })
+      .sort(),
+    ['world.myAvatar.iBankCount', 'world.myAvatar.objData.iBankSlots']
+  );
 });
 
 test('a transfer asks the game for it by name, and hands back nothing invented', async () => {
@@ -118,18 +134,32 @@ test('an error the game itself reports is surfaced, not swallowed', async () => 
   });
   const game = bridge.createGameAccess(fakeHost(channel));
 
-  await assert.rejects(function () { return game.readInventory(); }, function (error) {
-    return error.message === 'no member items at world';
-  });
+  await assert.rejects(
+    function () {
+      return game.readInventory();
+    },
+    function (error) {
+      return error.message === 'no member items at world';
+    }
+  );
 
   // Any other refusal is handed through untouched: this adapter does not editorialise a game
   // that failed for its own reasons.
-  const other = bridge.createGameAccess(fakeHost(fakeChannel({
-    'world.myAvatar.items': JSON.stringify({ error: 'the game is not loaded yet' })
-  })));
-  await assert.rejects(function () { return other.readInventory(); }, function (error) {
-    return error.message === 'the game is not loaded yet';
-  });
+  const other = bridge.createGameAccess(
+    fakeHost(
+      fakeChannel({
+        'world.myAvatar.items': JSON.stringify({ error: 'the game is not loaded yet' })
+      })
+    )
+  );
+  await assert.rejects(
+    function () {
+      return other.readInventory();
+    },
+    function (error) {
+      return error.message === 'the game is not loaded yet';
+    }
+  );
 });
 
 test('a bridge that will not attach, and an app with no channel, both report why', async () => {
@@ -140,18 +170,30 @@ test('a bridge that will not attach, and an app with no channel, both report why
         error: 'the bridge movie did not register its callbacks within 20000ms'
       });
     },
-    call: function () { throw new Error('must not be reached'); }
+    call: function () {
+      throw new Error('must not be reached');
+    }
   };
   const game = bridge.createGameAccess(fakeHost(refusing));
-  await assert.rejects(function () { return game.readInventory(); }, function (error) {
-    return /did not register its callbacks/.test(error.message);
-  });
+  await assert.rejects(
+    function () {
+      return game.readInventory();
+    },
+    function (error) {
+      return /did not register its callbacks/.test(error.message);
+    }
+  );
 
   // An app older than the bridge has no host.bridge at all: report it rather than throwing.
   const noChannel = bridge.createGameAccess({ log: function () {} });
-  await assert.rejects(function () { return noChannel.equipItem('x'); }, function (error) {
-    return error.message === bridge.ERRORS.unchannelled;
-  });
+  await assert.rejects(
+    function () {
+      return noChannel.equipItem('x');
+    },
+    function (error) {
+      return error.message === bridge.ERRORS.unchannelled;
+    }
+  );
 });
 
 test('the channel is attached once, and a failed attach is retried rather than cached', async () => {
@@ -162,11 +204,15 @@ test('the channel is attached once, and a failed attach is retried rather than c
       attaches++;
       return Promise.resolve(allow ? { ok: true } : { ok: false, error: 'no game window yet' });
     },
-    call: function () { return Promise.resolve({ ok: true, value: 'null' }); }
+    call: function () {
+      return Promise.resolve({ ok: true, value: 'null' });
+    }
   };
   const game = bridge.createGameAccess(fakeHost(flaky));
 
-  await assert.rejects(function () { return game.readBankSlots(); });
+  await assert.rejects(function () {
+    return game.readBankSlots();
+  });
   assert.strictEqual(attaches, 1);
 
   // The game window opens later: the next attempt attaches again and works.
@@ -188,7 +234,7 @@ test('sleep is real pacing, not a game call', async () => {
   assert.deepStrictEqual(channel.calls, [], 'pacing must not reach the game');
 });
 
-test('the adapter exposes only what this plugin\'s features ask for', () => {
+test("the adapter exposes only what this plugin's features ask for", () => {
   const game = bridge.createGameAccess(fakeHost(fakeChannel({})));
   assert.deepStrictEqual(Object.keys(game).sort(), [
     // The five named wants the Bank and Sets windows ask for, plus the reference loader's typed
@@ -201,22 +247,30 @@ test('the adapter exposes only what this plugin\'s features ask for', () => {
     // call for the reference loader's own names, and the raw channel for the wants no name
     // answers. It is handed straight to bot/items.js, so those commands reach the game through
     // this module rather than through a second copy of the surface's table.
-    'botGame', 'equipItem', 'loaderCall', 'loaderSurface', 'readBankSlots', 'readInventory',
-    'sleep', 'transferToBank'
+    'botGame',
+    'equipItem',
+    'loaderCall',
+    'loaderSurface',
+    'readBankSlots',
+    'readInventory',
+    'sleep',
+    'transferToBank'
   ]);
 });
 
 // Ticket #48: the loader surface sits behind the same adapter, so a feature never reaches the
 // bridge's generic callbacks for a name the reference loader would have answered.
-test('the adapter reaches the reference loader\'s surface through the same channel', async () => {
+test("the adapter reaches the reference loader's surface through the same channel", async () => {
   // fakeChannel answers by the path it is asked for, which is exactly what pins the mapping.
   const channel = fakeChannel({ 'world.myAvatar.dataLeaf.intLevel': '42' });
   const game = bridge.createGameAccess(fakeHost(channel));
   const answer = await game.loaderCall('Level', []);
   assert.strictEqual(answer, 42);
-  assert.deepStrictEqual(channel.calls[0],
+  assert.deepStrictEqual(
+    channel.calls[0],
     { name: 'getGameObject', args: ['world.myAvatar.dataLeaf.intLevel'] },
-    'Level is a read, so it goes through getGameObject with the path the loader body reads');
+    'Level is a read, so it goes through getGameObject with the path the loader body reads'
+  );
   const surface = game.loaderSurface();
   assert.ok(surface.names().indexOf('GetBankItems') !== -1);
 });
@@ -232,7 +286,11 @@ test('the loader-only list is exactly the names this module calls', () => {
   // never calls - GetBankItems, TransferToInventory, BankSwap, IsActionAvailable - are not here,
   // because the list would then claim more than the code asks for.
   assert.deepStrictEqual(Object.keys(bridge.LOADER_ONLY).sort(), [
-    'BankSlots', 'Equip', 'GetInventoryItems', 'TransferToBank', 'UsedBankSlots'
+    'BankSlots',
+    'Equip',
+    'GetInventoryItems',
+    'TransferToBank',
+    'UsedBankSlots'
   ]);
 });
 
@@ -246,9 +304,12 @@ test('an equip reaches the game through the surface, so a loader-only name is no
   });
   const game = bridge.createGameAccess(fakeHost(channel));
   await game.equipItem('Sword of Awe');
-  assert.deepStrictEqual(channel.calls.map(function (c) { return c.args[0]; }), [
-    'world.myAvatar.items', 'world.sendEquipItemRequest'
-  ]);
+  assert.deepStrictEqual(
+    channel.calls.map(function (c) {
+      return c.args[0];
+    }),
+    ['world.myAvatar.items', 'world.sendEquipItemRequest']
+  );
 });
 
 test('ordinary equip preserves a rejected game request for the sets window', async () => {

@@ -1827,10 +1827,7 @@ test('every game read the strip makes is a loader name the surface answers', () 
     'selfAura',
     'targetAura'
   ].forEach(function (name) {
-    assert.ok(
-      source.indexOf("read('" + name + "'") !== -1 || source.indexOf('read("' + name + '"') !== -1,
-      'the strip must read ' + name
-    );
+    assert.ok(new RegExp('read\\(\\s*[\'"]' + name + '[\'"]').test(source), 'the strip must read ' + name);
   });
   assert.strictEqual(source.indexOf('world.'), -1, 'no dot-path is spelled out here');
   assert.strictEqual(

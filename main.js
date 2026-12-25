@@ -222,10 +222,9 @@ async function applySessionRules() {
     );
 }
 
-// For anyone looking why we arent sandboxed and neither is AE...
-// To look in the filesystem for the flash plugin, it needs the "no sandbox" part.
-// If anyone out there think we just dont know about it, uncomment here and see for yourself...
-// Game/main windows disable per-window sandbox so PPAPI Flash can load.
+// The app does not enable the Electron-wide sandbox: game/main windows keep per-window
+// sandbox: false so their wrapper and capture preload run against local Ruffle assets, while
+// settings and client feature windows stay sandboxed.
 //app.enableSandbox();
 
 app.on('second-instance', () => {

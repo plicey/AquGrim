@@ -26,7 +26,9 @@ function fakeGame(options) {
   };
   const called = [];
   const bridge = {
-    attach: function () { return Promise.resolve({ ok: true }); },
+    attach: function () {
+      return Promise.resolve({ ok: true });
+    },
     // The loader surface's own door: the reference's helper names, which is what the session asks.
     loaderCall: function (name, args) {
       called.push({ name: name, args: args || [] });
@@ -65,8 +67,12 @@ function runtimeWith(game) {
         log: function () {}
       });
     },
-    sleep: function () { return Promise.resolve(); },
-    log: function (line) { records.push(line); }
+    sleep: function () {
+      return Promise.resolve();
+    },
+    log: function (line) {
+      records.push(line);
+    }
   });
 }
 
@@ -77,7 +83,9 @@ function command(className, properties) {
 // The platform's packet tap, in the shape src/client/main.js passes on: subscribe,
 // fan out, release.
 const tap = {
-  on: function () { return function () {}; },
+  on: function () {
+    return function () {};
+  },
   emit: function () {}
 };
 
@@ -109,8 +117,11 @@ test('a bot built from flow statements ends, on demand and on its own stop', asy
   //   n=1 -> 1>3 no, jump; n=2 -> no, jump; n=3 -> no, jump; n=4 -> 4>3 yes, fall through to stop.
   // So the counter it stopped with is 4, and the loop body ran four times - a number only
   // repetition can produce, and the off-by-one is the reference's, not this port's.
-  assert.strictEqual(manager.forWindow('game').engine.ints().n, 4,
-    'the loop ran its body four times before falling through to the stop');
+  assert.strictEqual(
+    manager.forWindow('game').engine.ints().n,
+    4,
+    'the loop ran its body four times before falling through to the stop'
+  );
 });
 
 test('the engine reaches the game through the session the plugin injects', async () => {
@@ -120,10 +131,18 @@ test('the engine reaches the game through the session the plugin injects', async
   // A bot with no stop walks its list forever, which is what the reference does; this one ends.
   await manager.start('game', { Commands: [command('CmdBlank', {}), command('CmdStop', {})] });
   await manager.idle('game');
-  const helpers = game.called.filter(function (c) { return c.name !== 'getGameObject'; })
-    .map(function (c) { return c.name; });
-  assert.strictEqual(helpers[helpers.length - 1], 'CancelTarget',
-    'stopping pulls the character out of combat, through the loader name for it');
+  const helpers = game.called
+    .filter(function (c) {
+      return c.name !== 'getGameObject';
+    })
+    .map(function (c) {
+      return c.name;
+    });
+  assert.strictEqual(
+    helpers[helpers.length - 1],
+    'CancelTarget',
+    'stopping pulls the character out of combat, through the loader name for it'
+  );
   assert.ok(helpers.indexOf('IsLoggedIn') !== -1, 'the loop checks the sign-in the loader answers');
 
   // And the same call when the window's own tick stops it rather than the bot reaching CmdStop.
@@ -131,9 +150,13 @@ test('the engine reaches the game through the session the plugin injects', async
   const manager2 = runtimeWith(second);
   await manager2.start('game', { Commands: [command('CmdBlank', {})] });
   await manager2.stop('game');
-  const secondHelpers = second.called.map(function (c) { return c.name; });
-  assert.ok(secondHelpers.indexOf('CancelTarget') !== -1,
-    'stopping pulls the character out of combat, as the reference does');
+  const secondHelpers = second.called.map(function (c) {
+    return c.name;
+  });
+  assert.ok(
+    secondHelpers.indexOf('CancelTarget') !== -1,
+    'stopping pulls the character out of combat, as the reference does'
+  );
 });
 
 test('a window with no sign-in refuses the start and names what is missing', async () => {

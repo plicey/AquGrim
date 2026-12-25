@@ -4,82 +4,83 @@
 const bank = require('./bank.js');
 
 function createBankWindow(deps) {
-    deps = deps || {};
-    const game = deps.game;
-    // The reference's refusals are the logic's own words; everything the page draws (labels,
-    // status lines) arrives from the plugin's locale catalog through the same channel.
-    function messages() {
-        const supplied = typeof deps.messages === 'function' ? deps.messages() : deps.messages;
-        return Object.assign({}, bank.MESSAGES, supplied || {});
-    }
+  deps = deps || {};
+  const game = deps.game;
+  // The reference's refusals are the logic's own words; everything the page draws (labels,
+  // status lines) arrives from the client's locale catalog through the same channel.
+  function messages() {
+    const supplied = typeof deps.messages === 'function' ? deps.messages() : deps.messages;
+    return Object.assign({}, bank.MESSAGES, supplied || {});
+  }
 
-    function handle(channel, event, args) {
-        void event;
-        if (channel === 'bankCategories') {
-            return Promise.resolve({
-                categories: bank.CATEGORIES,
-                acChoices: bank.AC_CHOICES
-            });
-        }
-        if (channel === 'bankCategory') {
-            return bankTransfer(bank.bankCategory, (args && args[0]) || {});
-        }
-        if (channel === 'bankAll') {
-            return bankTransfer(bank.bankAll, (args && args[0]) || {});
-        }
-        if (channel === 'bankMessages') {
-            return Promise.resolve(messages());
-        }
-        throw new Error('[AquGrim:grimlite-parity] unknown bank channel "' + channel + '"');
+  function handle(channel, event, args) {
+    void event;
+    if (channel === 'bankCategories') {
+      return Promise.resolve({
+        categories: bank.CATEGORIES,
+        acChoices: bank.AC_CHOICES
+      });
     }
-
-    // A window must never receive a rejection it cannot show: the game being unreachable is a
-    // result the page reports like any other, with nothing transferred.
-    function bankTransfer(run, selection) {
-        return Promise.resolve()
-            .then(function () { return run(game, selection); })
-            .catch(function (error) {
-                return {
-                    transferred: 0,
-                    total: 0,
-                    error: (error && error.message) || String(error)
-                };
-            });
+    if (channel === 'bankCategory') {
+      return bankTransfer(bank.bankCategory, (args && args[0]) || {});
     }
-
-    function attach() {
-        if (!deps.host) return;
-        deps.host.ipc.handle('bankCategories', function (event) {
-            return handle('bankCategories', event, []);
-        });
-        deps.host.ipc.handle('bankCategory', function (event, selection) {
-            return handle('bankCategory', event, [selection]);
-        });
-        deps.host.ipc.handle('bankAll', function (event, selection) {
-            return handle('bankAll', event, [selection]);
-        });
-        deps.host.ipc.handle('bankMessages', function (event) {
-            return handle('bankMessages', event, []);
-        });
+    if (channel === 'bankAll') {
+      return bankTransfer(bank.bankAll, (args && args[0]) || {});
     }
+    if (channel === 'bankMessages') {
+      return Promise.resolve(messages());
+    }
+    throw new Error('[AquGrim:grimlite-parity] unknown bank channel "' + channel + '"');
+  }
 
-    return { handle: handle, attach: attach };
+  // A window must never receive a rejection it cannot show: the game being unreachable is a
+  // result the page reports like any other, with nothing transferred.
+  function bankTransfer(run, selection) {
+    return Promise.resolve()
+      .then(function () {
+        return run(game, selection);
+      })
+      .catch(function (error) {
+        return {
+          transferred: 0,
+          total: 0,
+          error: (error && error.message) || String(error)
+        };
+      });
+  }
+
+  function attach() {
+    if (!deps.host) return;
+    deps.host.ipc.handle('bankCategories', function (event) {
+      return handle('bankCategories', event, []);
+    });
+    deps.host.ipc.handle('bankCategory', function (event, selection) {
+      return handle('bankCategory', event, [selection]);
+    });
+    deps.host.ipc.handle('bankAll', function (event, selection) {
+      return handle('bankAll', event, [selection]);
+    });
+    deps.host.ipc.handle('bankMessages', function (event) {
+      return handle('bankMessages', event, []);
+    });
+  }
+
+  return { handle: handle, attach: attach };
 }
 
-/** The window as the plugin uses it: the page's channels, and the game access from the Host. */
+/** The window as the client uses it: the page's channels, and the game access from the context. */
 function createFromHost(host, deps) {
-    deps = deps || {};
-    return createBankWindow({
-        host: host,
-        game: deps.game || require('../../bridge.js').createGameAccess(host),
-        messages: function () {
-            return typeof host.getLocaleStrings === 'function' &&
-                host.getLocaleStrings('bankMessages');
-        }
-    });
+  deps = deps || {};
+  return createBankWindow({
+    host: host,
+    game: deps.game || require('../../bridge.js').createGameAccess(host),
+    messages: function () {
+      return typeof host.getLocaleStrings === 'function' && host.getLocaleStrings('bankMessages');
+    }
+  });
 }
 
 module.exports = {
-    createBankWindow: createBankWindow,
-    createFromHost: createFromHost
+  createBankWindow: createBankWindow,
+  createFromHost: createFromHost
 };

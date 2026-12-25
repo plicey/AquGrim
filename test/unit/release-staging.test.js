@@ -2,6 +2,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { spawnSync } = require('child_process');
 
 const { verifyStaging, RUNTIME_ENTRIES, REQUIRED_FILES } = require('../../scripts/verify-staging.js');
 
@@ -33,6 +34,17 @@ function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'aquastar-staging-'));
 }
 
+function stagedApp() {
+  const root = path.join(__dirname, '../..');
+  const dir = tmpDir();
+  ['res', 'Icon', 'src'].forEach((name) => fs.cpSync(path.join(root, name), path.join(dir, name), { recursive: true }));
+  fs.mkdirSync(path.join(dir, 'FlashPlayer'));
+  fs.mkdirSync(path.join(dir, 'node_modules'));
+  fs.copyFileSync(path.join(root, 'main.js'), path.join(dir, 'main.js'));
+  fs.copyFileSync(path.join(root, 'package.json'), path.join(dir, 'package.json'));
+  return dir;
+}
+
 test('verify-staging accepts the repository itself (the shape electron-builder --dir ships)', () => {
   assert.deepStrictEqual(verifyStaging(path.join(__dirname, '../..')), []);
 });
@@ -51,16 +63,8 @@ test('verify-staging reports every runtime entry that is missing', () => {
 });
 
 test('verify-staging fails a staged app missing the internal runtime or client files', () => {
-  const root = path.join(__dirname, '../..');
-  const dir = tmpDir();
+  const dir = stagedApp();
   try {
-    ['res', 'Icon', 'src'].forEach((name) =>
-      fs.cpSync(path.join(root, name), path.join(dir, name), { recursive: true })
-    );
-    fs.mkdirSync(path.join(dir, 'FlashPlayer'));
-    fs.mkdirSync(path.join(dir, 'node_modules'));
-    fs.copyFileSync(path.join(root, 'main.js'), path.join(dir, 'main.js'));
-    fs.copyFileSync(path.join(root, 'package.json'), path.join(dir, 'package.json'));
     assert.deepStrictEqual(verifyStaging(dir), []);
 
     REQUIRED_FILES.forEach((rel) => {
@@ -81,17 +85,33 @@ test('verify-staging fails a staged app missing the internal runtime or client f
   }
 });
 
-test('verify-staging requires no plugins directory or manifest', () => {
+test('verify-staging CLI exits non-zero and names a missing runtime file', () => {
   const root = path.join(__dirname, '../..');
-  const dir = tmpDir();
+  const dir = stagedApp();
   try {
-    ['res', 'Icon', 'src'].forEach((name) =>
-      fs.cpSync(path.join(root, name), path.join(dir, name), { recursive: true })
-    );
-    fs.mkdirSync(path.join(dir, 'FlashPlayer'));
-    fs.mkdirSync(path.join(dir, 'node_modules'));
-    fs.copyFileSync(path.join(root, 'main.js'), path.join(dir, 'main.js'));
-    fs.copyFileSync(path.join(root, 'package.json'), path.join(dir, 'package.json'));
+    fs.rmSync(path.join(dir, 'src', 'app', 'index.js'));
+
+    const result = spawnSync(process.execPath, [path.join(root, 'scripts/verify-staging.js'), dir], {
+      encoding: 'utf8'
+    });
+    assert.strictEqual(result.status, 1, result.stdout + result.stderr);
+    assert.ok(result.stderr.indexOf("missing 'src/app/index.js'") !== -1, result.stderr);
+
+    fs.writeFileSync(path.join(dir, 'src', 'app', 'index.js'), '');
+    fs.rmSync(path.join(dir, 'src', 'client', 'assets', 'aqua-bridge.swf'));
+    const second = spawnSync(process.execPath, [path.join(root, 'scripts/verify-staging.js'), dir], {
+      encoding: 'utf8'
+    });
+    assert.strictEqual(second.status, 1, second.stdout + second.stderr);
+    assert.ok(second.stderr.indexOf("missing 'src/client/assets/aqua-bridge.swf'") !== -1, second.stderr);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('verify-staging requires no plugins directory or manifest', () => {
+  const dir = stagedApp();
+  try {
     assert.strictEqual(fs.existsSync(path.join(dir, 'plugins')), false);
     assert.deepStrictEqual(verifyStaging(dir), []);
     fs.rmSync(path.join(dir, 'src', 'client', 'main.js'));

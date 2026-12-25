@@ -27,14 +27,18 @@
 
 /** The dot-paths the generic bridge surface can walk, by the name the window asks for. */
 const READS = {
-    cell: 'world.strFrame',
-    pad: 'world.strPad',
-    map: 'world.strMapName'
+  cell: 'world.strFrame',
+  pad: 'world.strPad',
+  map: 'world.strMapName'
 };
 
 function loaderOnly(name) {
-    return 'the stock game has no "' + name + '": the reference serves it from its own loader ' +
-        '(Loader/grimoire.swf), so this control waits on the bridge helper surface';
+  return (
+    'the stock game has no "' +
+    name +
+    '": the reference serves it from its own loader ' +
+    '(Loader/grimoire.swf), so this control waits on the bridge helper surface'
+  );
 }
 
 /**
@@ -44,75 +48,78 @@ function loaderOnly(name) {
  * waits for.
  */
 const GAME_BUTTONS = {
-    // btnCurrCell_Click: fill the cell and pad boxes from where the player stands.
-    btnCurrCell: {
-        reads: ['cell', 'pad'],
-        plain: { txtCell: 'cell', txtPad: 'pad' },
-        alt: { append: { txtCell: 'cell', txtPad: 'pad' } }
-    },
-    // btnGetMapF_Click: the Hunt tab's Get. The plain branch reads map, cell and pad; ctrl appends
-    // the literal "-[room]" and alt also appends the two cells (bot-manager.js's own transform).
-    btnGetMapF: {
-        reads: ['map', 'cell', 'pad'],
-        plain: { tbMapF: 'map', tbCellF: 'cell', tbPadF: 'pad' }
-    },
+  // btnCurrCell_Click: fill the cell and pad boxes from where the player stands.
+  btnCurrCell: {
+    reads: ['cell', 'pad'],
+    plain: { txtCell: 'cell', txtPad: 'pad' },
+    alt: { append: { txtCell: 'cell', txtPad: 'pad' } }
+  },
+  // btnGetMapF_Click: the Hunt tab's Get. The plain branch reads map, cell and pad; ctrl appends
+  // the literal "-[room]" and alt also appends the two cells (bot-manager.js's own transform).
+  btnGetMapF: {
+    reads: ['map', 'cell', 'pad'],
+    plain: { tbMapF: 'map', tbCellF: 'cell', tbPadF: 'pad' }
+  },
 
-    // btnWalkCur_Click: Player.Position, which the loader composes for itself.
-    btnWalkCur: { needs: 'Position' },
-    // btnCellSwap_Click and its ">" twin: Player.Map + RoomNumber into the join box.
-    btnCellSwap: { needs: 'RoomNumber' },
-    button2: { needs: 'RoomNumber' },
-    // btnSetSpawn2_Click, btnReloadMap_Click, btnHideLoading_Click, btnSetFPS_Click: each is one
-    // Flash.Call into the loader's own surface.
-    btnSetSpawn2: { needs: 'SetSpawnPoint' },
-    btnReloadMap: { needs: 'ReloadMap' },
-    btnHideLoading: { needs: 'HideConnMC' },
-    btnSetFPS: { needs: 'SetFPS' },
+  // btnWalkCur_Click: Player.Position, which the loader composes for itself.
+  btnWalkCur: { needs: 'Position' },
+  // btnCellSwap_Click and its ">" twin: Player.Map + RoomNumber into the join box.
+  btnCellSwap: { needs: 'RoomNumber' },
+  button2: { needs: 'RoomNumber' },
+  // btnSetSpawn2_Click, btnReloadMap_Click, btnHideLoading_Click, btnSetFPS_Click: each is one
+  // Flash.Call into the loader's own surface.
+  btnSetSpawn2: { needs: 'SetSpawnPoint' },
+  btnReloadMap: { needs: 'ReloadMap' },
+  btnHideLoading: { needs: 'HideConnMC' },
+  btnSetFPS: { needs: 'SetFPS' },
 
-    // Not a game read and not a loader helper either: btnSetLevel_Click hands a "levelUp" frame to
-    // the client the way the server would. That path is the bridge's sendClientPacket, which is
-    // still unverified against a live client (docs/FLASH_CHECKLIST.md, ticket #28).
-    btnSetLevel: {
-        why: 'the reference injects a "levelUp" frame as if the server had sent it; this window ' +
-            'sends nothing yet - the bridge sendClientPacket path is unverified (ticket #28)'
-    },
-    // btnchangeName_Click and btnchangeGuild_Click keep a name locally, and the reference's own
-    // join handler substitutes it for what the server sends. That handler is the bot engine
-    // (ticket #37), so there is nothing for the window to set on its own.
-    btnchangeName: {
-        why: 'the reference keeps this name locally and its join handler substitutes it for what ' +
-            'the server sends; that handler is the bot engine (ticket #37)'
-    },
-    btnchangeGuild: {
-        why: 'the reference keeps this guild locally and its join handler substitutes it for what ' +
-            'the server sends; that handler is the bot engine (ticket #37)'
-    }
+  // Not a game read and not a loader helper either: btnSetLevel_Click hands a "levelUp" frame to
+  // the client the way the server would. That path is the bridge's sendClientPacket, which is
+  // still unverified against a live client (docs/FLASH_CHECKLIST.md, ticket #28).
+  btnSetLevel: {
+    why:
+      'the reference injects a "levelUp" frame as if the server had sent it; this window ' +
+      'sends nothing yet - the bridge sendClientPacket path is unverified (ticket #28)'
+  },
+  // btnchangeName_Click and btnchangeGuild_Click keep a name locally, and the reference's own
+  // join handler substitutes it for what the server sends. That handler is the bot engine
+  // (ticket #37), so there is nothing for the window to set on its own.
+  btnchangeName: {
+    why:
+      'the reference keeps this name locally and its join handler substitutes it for what ' +
+      'the server sends; that handler is the bot engine (ticket #37)'
+  },
+  btnchangeGuild: {
+    why:
+      'the reference keeps this guild locally and its join handler substitutes it for what ' +
+      'the server sends; that handler is the bot engine (ticket #37)'
+  }
 };
 
 /** What a control is waiting for, in the words the window shows. */
 function why(spec, id) {
-    if (spec.why) return spec.why;
-    if (spec.needs) return loaderOnly(spec.needs);
-    return 'this control is not wired yet';
+  if (spec.why) return spec.why;
+  if (spec.needs) return loaderOnly(spec.needs);
+  return 'this control is not wired yet';
 }
 
 /** The variant a modifier selects, when the reference gives that branch its own behaviour. */
 function variantOf(spec, modifiers) {
-    const mods = modifiers || {};
-    if (mods.alt && spec.alt) return spec.alt;
-    if (mods.ctrl && spec.ctrl) return spec.ctrl;
-    return null;
+  const mods = modifiers || {};
+  if (mods.alt && spec.alt) return spec.alt;
+  if (mods.ctrl && spec.ctrl) return spec.ctrl;
+  return null;
 }
 
 /** The control ids the sheet hands the page, so none of them is drawn as a dead button. */
 function ids() {
-    return Object.keys(GAME_BUTTONS);
+  return Object.keys(GAME_BUTTONS);
 }
 
 module.exports = {
-    READS: READS,
-    GAME_BUTTONS: GAME_BUTTONS,
-    why: why,
-    variantOf: variantOf,
-    ids: ids
+  READS: READS,
+  GAME_BUTTONS: GAME_BUTTONS,
+  why: why,
+  variantOf: variantOf,
+  ids: ids
 };

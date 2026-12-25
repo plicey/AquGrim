@@ -27,25 +27,38 @@ function fakePage(options) {
     },
     embeds: []
   };
-  document.querySelector = function () { return options.ruffle ? element : null; };
+  document.querySelector = function () {
+    return options.ruffle ? element : null;
+  };
   const sandbox = { document: document, JSON: JSON };
   sandbox.window = { location: { href: 'http://127.0.0.1:9/wrapper.html?swf=game.swf' } };
-  assert.strictEqual(vm.runInNewContext(bridgeChannel.buildPageSource({ worldKey: 'aquaBridge', probeNames: ['getGameObject'] }), sandbox), true);
+  assert.strictEqual(
+    vm.runInNewContext(
+      bridgeChannel.buildPageSource({ worldKey: 'aquaBridge', probeNames: ['getGameObject'] }),
+      sandbox
+    ),
+    true
+  );
   return { page: sandbox.window.aquaBridge, calls: calls, sandbox: sandbox };
 }
-
 
 /** A fake game window and bridge channel wiring, shared by the channel tests. */
 function channelHarness(options) {
   options = options || {};
   const executed = [];
   const fakeWindow = {
-    isDestroyed: function () { return false; },
-    getURL: function () { return options.url || 'http://127.0.0.1:9/wrapper.html'; },
+    isDestroyed: function () {
+      return false;
+    },
+    getURL: function () {
+      return options.url || 'http://127.0.0.1:9/wrapper.html';
+    },
     webContents: { id: options.id || 1 }
   };
   const channel = bridgeChannel.createBridgeChannel({
-    getGameWindow: function () { return fakeWindow; },
+    getGameWindow: function () {
+      return fakeWindow;
+    },
     getAgentSource: options.getAgentSource,
     readyTimeoutMs: options.readyTimeoutMs,
     log: function () {},
@@ -73,8 +86,12 @@ test('callMany runs a read set in one page call and keeps each answer', () => {
   assert.strictEqual(answers[0].value, '{"strFrame":"frame"}');
   assert.strictEqual(answers[1].ok, true);
   assert.strictEqual(answers[1].value, 'value-of-UseSkill');
-  assert.deepStrictEqual(page.calls.map(function (one) { return one.name; }),
-    ['getGameObject', 'UseSkill']);
+  assert.deepStrictEqual(
+    page.calls.map(function (one) {
+      return one.name;
+    }),
+    ['getGameObject', 'UseSkill']
+  );
   assert.strictEqual(page.page.callMany([]).length, 0);
 });
 
@@ -135,8 +152,12 @@ test('a call the SWF does not answer is an error result, never a thrown exceptio
 
 test('the channel refuses a call when there is no game window, and names what it needs', async () => {
   const channel = bridgeChannel.createBridgeChannel({
-    getGameWindow: function () { return null; },
-    executeJavaScript: function () { throw new Error('must not be reached'); },
+    getGameWindow: function () {
+      return null;
+    },
+    executeJavaScript: function () {
+      throw new Error('must not be reached');
+    },
     log: function () {}
   });
   const call = await channel.call('getGameObject', ['world.strFrame']);
@@ -149,12 +170,18 @@ test('the channel injects one page-side script and routes calls to the SWF eleme
   const injected = [];
   const page = fakePage();
   const fakeWindow = {
-    isDestroyed: function () { return false; },
-    getURL: function () { return 'http://127.0.0.1:9/wrapper.html?swf=game.swf'; },
+    isDestroyed: function () {
+      return false;
+    },
+    getURL: function () {
+      return 'http://127.0.0.1:9/wrapper.html?swf=game.swf';
+    },
     webContents: { id: 7 }
   };
   const channel = bridgeChannel.createBridgeChannel({
-    getGameWindow: function () { return fakeWindow; },
+    getGameWindow: function () {
+      return fakeWindow;
+    },
     log: function () {},
     executeJavaScript: function (webContents, source, label) {
       assert.strictEqual(webContents, fakeWindow.webContents);
@@ -189,13 +216,22 @@ test('the channel injects one page-side script and routes calls to the SWF eleme
 test('a name that is not a plain callback name is refused before it reaches a page', async () => {
   let executed = 0;
   const win = {
-    isDestroyed: function () { return false; },
-    getURL: function () { return 'http://127.0.0.1:9/wrapper.html'; },
+    isDestroyed: function () {
+      return false;
+    },
+    getURL: function () {
+      return 'http://127.0.0.1:9/wrapper.html';
+    },
     webContents: { id: 3 }
   };
   const channel = bridgeChannel.createBridgeChannel({
-    getGameWindow: function () { return win; },
-    executeJavaScript: function () { executed++; return Promise.resolve(null); },
+    getGameWindow: function () {
+      return win;
+    },
+    executeJavaScript: function () {
+      executed++;
+      return Promise.resolve(null);
+    },
     log: function () {}
   });
   for (const bad of ['', 'a b', 'x();alert(1)', 'a-b', 7, null]) {
@@ -225,10 +261,19 @@ test('the channel answers a callMany set in one renderer hop, never one call at 
     { name: 'getGameObject', args: ['b'] }
   ]);
   assert.strictEqual(answers.ok, true, answers.error);
-  assert.deepStrictEqual(answers.value.map(function (one) { return one.value; }), ['one', 'two']);
-  assert.strictEqual(h.executed.filter(function (one) {
-    return one.source.indexOf('.callMany(') !== -1;
-  }).length, 1, 'one hop for the set');
+  assert.deepStrictEqual(
+    answers.value.map(function (one) {
+      return one.value;
+    }),
+    ['one', 'two']
+  );
+  assert.strictEqual(
+    h.executed.filter(function (one) {
+      return one.source.indexOf('.callMany(') !== -1;
+    }).length,
+    1,
+    'one hop for the set'
+  );
 
   for (const bad of [null, {}, [{ name: 'x();alert(1)' }], [{ name: 'ok', args: 'no' }]]) {
     const refused = await h.channel.callMany(bad);
@@ -241,7 +286,9 @@ test('a registered page agent is injected once per page, after the bridge api is
   let source = 'window.__agent = 1;';
   const h = channelHarness({
     id: 12,
-    getAgentSource: function () { return source; },
+    getAgentSource: function () {
+      return source;
+    },
     executeJavaScript: function (webContents, content) {
       injected.push(content);
       return Promise.resolve(true);
@@ -270,7 +317,9 @@ test('concurrent attach calls share one run and inject the page agent once', asy
   let agents = 0;
   const h = channelHarness({
     id: 13,
-    getAgentSource: function () { return 'window.__agent = 1;'; },
+    getAgentSource: function () {
+      return 'window.__agent = 1;';
+    },
     executeJavaScript: function (webContents, content) {
       if (content.indexOf('probeNames') !== -1) {
         pageSide++;
@@ -278,13 +327,22 @@ test('concurrent attach calls share one run and inject the page agent once', asy
       }
       if (content.indexOf('window.__agent') !== -1) {
         agents++;
-        return new Promise(function (resolve) { setTimeout(function () { resolve(true); }, 10); });
+        return new Promise(function (resolve) {
+          setTimeout(function () {
+            resolve(true);
+          }, 10);
+        });
       }
       return Promise.resolve(true);
     }
   });
   const results = await Promise.all([h.channel.attach(), h.channel.attach()]);
-  assert.ok(results.every(function (one) { return one.ok === true; }), 'both attaches succeed');
+  assert.ok(
+    results.every(function (one) {
+      return one.ok === true;
+    }),
+    'both attaches succeed'
+  );
   assert.strictEqual(pageSide, 1, 'one page-side injection');
   assert.strictEqual(agents, 1, 'one page-agent injection');
 });
@@ -294,7 +352,9 @@ test('an unconfirmed page-agent injection fails attach and is retried', async ()
   let allow = false;
   const h = channelHarness({
     id: 14,
-    getAgentSource: function () { return 'window.__agent = 1;'; },
+    getAgentSource: function () {
+      return 'window.__agent = 1;';
+    },
     executeJavaScript: function (webContents, content) {
       if (content.indexOf('probeNames') !== -1) return Promise.resolve(true);
       if (content.indexOf('window.__agent') !== -1) {
@@ -317,17 +377,23 @@ test('an unconfirmed page-agent injection fails attach and is retried', async ()
 
 test('attach reports a bridge that never registers its callbacks instead of hanging', async () => {
   const win = {
-    isDestroyed: function () { return false; },
-    getURL: function () { return 'http://127.0.0.1:9/wrapper.html'; },
+    isDestroyed: function () {
+      return false;
+    },
+    getURL: function () {
+      return 'http://127.0.0.1:9/wrapper.html';
+    },
     webContents: { id: 9 }
   };
   const channel = bridgeChannel.createBridgeChannel({
-    getGameWindow: function () { return win; },
+    getGameWindow: function () {
+      return win;
+    },
     readyTimeoutMs: 40,
     log: function () {},
     executeJavaScript: function (webContents, source) {
-      if (source.indexOf('probeNames') !== -1) return Promise.resolve(true);   // api injected
-      return Promise.resolve(false);                                          // never ready
+      if (source.indexOf('probeNames') !== -1) return Promise.resolve(true); // api injected
+      return Promise.resolve(false); // never ready
     }
   });
   const attached = await channel.attach();

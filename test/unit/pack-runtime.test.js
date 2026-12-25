@@ -5,6 +5,7 @@ const path = require('path');
 const repoRoot = path.join(__dirname, '../..');
 const distRoot = path.join(repoRoot, 'dist');
 const { REQUIRED_FILES: REQUIRED_REL } = require('../../scripts/verify-staging.js');
+const { productName } = require('../../package.json');
 
 function assertFilesUnder(root, label) {
   REQUIRED_REL.forEach((rel) => {
@@ -33,8 +34,8 @@ function listCandidateAppRoots() {
     'win-ia32-unpacked/resources/app',
     'linux-unpacked/resources/app',
     'linux-arm64-unpacked/resources/app',
-    'mac/AquaStar.app/Contents/Resources/app',
-    'mac-arm64/AquaStar.app/Contents/Resources/app'
+    'mac/' + productName + '.app/Contents/Resources/app',
+    'mac-arm64/' + productName + '.app/Contents/Resources/app'
   ].forEach((rel) => pushIfApp(path.join(distRoot, rel)));
 
   // Also pick up any other *-unpacked/resources/app layout.
@@ -43,7 +44,7 @@ function listCandidateAppRoots() {
       return;
     }
     pushIfApp(path.join(distRoot, ent.name, 'resources', 'app'));
-    const macApp = path.join(distRoot, ent.name, 'AquaStar.app', 'Contents', 'Resources', 'app');
+    const macApp = path.join(distRoot, ent.name, productName + '.app', 'Contents', 'Resources', 'app');
     pushIfApp(macApp);
   });
 

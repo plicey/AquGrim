@@ -3,7 +3,7 @@
  * Lightweight smoke checks for the integrated client runtime and assets (no Electron window).
  * Exit 1 on failure. Safe for CI alongside npm test.
  *
- * Manual PPAPI / UI checklist: docs/FLASH_CHECKLIST.md
+ * Manual Ruffle/UI checklist: docs/FLASH_CHECKLIST.md
  */
 'use strict';
 
@@ -143,8 +143,8 @@ ok(mainSrc.indexOf('appLanguage') !== -1, 'boot respects appLanguage preference'
 ok(fs.existsSync(path.join(root, 'docs', 'FLASH_CHECKLIST.md')), 'FLASH_CHECKLIST.md exists');
 
 if (process.exitCode) {
-  console.error('smoke-plugins: FAILED');
+  console.error('smoke-client: FAILED');
   process.exit(1);
 }
-console.log('smoke-plugins: all checks passed');
-console.log('Manual Flash checklist: docs/FLASH_CHECKLIST.md');
+console.log('smoke-client: all checks passed');
+console.log('Manual Ruffle checklist: docs/FLASH_CHECKLIST.md');

@@ -189,7 +189,7 @@ function _windowAddContext(newWin){
 }
 
 function _resolveTargetWindow(onlyHtml = false) {
-    // PPAPI Flash steals renderer keyboard focus; fall back to last focused window.
+    // Embedded game content can take renderer keyboard focus; fall back to last focused window.
     var target = BrowserWindow.getFocusedWindow() || lastFocusedWindow;
     if (target === null) return null;
 

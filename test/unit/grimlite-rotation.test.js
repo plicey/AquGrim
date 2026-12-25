@@ -25,17 +25,30 @@ function session(answers) {
 function runnerFor(fake) {
   return createRunner({
     read: fake.read,
-    signedIn: function () { return Promise.resolve({ ok: true, error: null }); },
-    basicAttackEnabled: function () { return true; },
+    signedIn: function () {
+      return Promise.resolve({ ok: true, error: null });
+    },
+    basicAttackEnabled: function () {
+      return true;
+    },
     log: function () {},
-    timers: { setInterval: function () { return 1; }, clearInterval: function () {} }
+    timers: {
+      setInterval: function () {
+        return 1;
+      },
+      clearInterval: function () {}
+    }
   });
 }
 
 function casts(fake) {
-  return fake.calls.filter(function (call) {
-    return call.name === 'useSkill' || call.name === 'forceUseSkill';
-  }).map(function (call) { return call.args[0]; });
+  return fake.calls
+    .filter(function (call) {
+      return call.name === 'useSkill' || call.name === 'forceUseSkill';
+    })
+    .map(function (call) {
+      return call.args[0];
+    });
 }
 
 test('the rotation grammar and the preset parser are one module', () => {
@@ -43,10 +56,8 @@ test('the rotation grammar and the preset parser are one module', () => {
   assert.deepStrictEqual(grammar.parse(grammar.format('2', 'SH', '>=', '50')), [
     { index: '2', safe: true, isMp: false, op: '>=', value: 50, wait: false }
   ]);
-  const page = fs.readFileSync(path.join(REPO,
-    'src/client/features/auto-attack/auto-attack.html'), 'utf8');
-  assert.ok(page.indexOf('<script src="grammar.js"></script>') !== -1,
-    'the editor loads the same grammar module');
+  const page = fs.readFileSync(path.join(REPO, 'src/client/features/auto-attack/auto-attack.html'), 'utf8');
+  assert.ok(page.indexOf('<script src="grammar.js"></script>') !== -1, 'the editor loads the same grammar module');
   assert.strictEqual(page.indexOf('skill-step.js'), -1, 'the old builder script is gone');
   assert.strictEqual(page.indexOf('operators.js'), -1, 'the old operator script is gone');
 });
@@ -84,11 +95,15 @@ test('a bracket group parses into one row with its skills in order', () => {
     { type: 'group', skills: [{ index: '3' }, { index: '4' }] },
     { index: '2', safe: false, wait: false }
   ]);
-  assert.deepStrictEqual(grammar.parse('(4;3)'), [
-    { type: 'group', skills: [{ index: '4' }, { index: '3' }] }
-  ]);
+  assert.deepStrictEqual(grammar.parse('(4;3)'), [{ type: 'group', skills: [{ index: '4' }, { index: '3' }] }]);
   ['(3;4', '()', '((3);4)', 'cooldown { (3;4) }', '(3;spam 4 1000ms)', ')'].forEach(function (text) {
-    assert.throws(function () { grammar.parse(text); }, Error, text);
+    assert.throws(
+      function () {
+        grammar.parse(text);
+      },
+      Error,
+      text
+    );
   });
 });
 
@@ -98,7 +113,9 @@ test('a bracket group checks all its skills first and casts them in order', asyn
     className: 'Shaman',
     useSkill: true,
     skillsAvailable: function (slots) {
-      return slots.map(function () { return 0; });
+      return slots.map(function () {
+        return 0;
+      });
     }
   });
   const runner = runnerFor(fake);
@@ -109,7 +126,9 @@ test('a bracket group checks all its skills first and casts them in order', asyn
   assert.deepStrictEqual(casts(fake), ['3', '2'], 'the second follows in bracket order');
   await runner.tick();
   assert.deepStrictEqual(casts(fake), ['3', '2', '4'], 'the rotation continues after the bracket');
-  const batch = fake.calls.filter(function (call) { return call.name === 'skillsAvailable'; })[0];
+  const batch = fake.calls.filter(function (call) {
+    return call.name === 'skillsAvailable';
+  })[0];
   assert.deepStrictEqual(batch.args[0], ['3', '2'], 'both bracket skills are checked in one read');
   runner.stop();
 });
@@ -120,9 +139,14 @@ test('a bracket group waits out the cooldown before pressing its next skill', as
   const fake = session({
     hasTarget: true,
     className: 'Shaman',
-    useSkill: function (index) { if (index === '3') firstCast = true; return true; },
+    useSkill: function (index) {
+      if (index === '3') firstCast = true;
+      return true;
+    },
     skillsAvailable: function (slots) {
-      return slots.map(function (slot) { return firstCast && slot === '2' ? cooling : 0; });
+      return slots.map(function (slot) {
+        return firstCast && slot === '2' ? cooling : 0;
+      });
     }
   });
   const runner = runnerFor(fake);
@@ -145,7 +169,9 @@ test('a bracket group presses nothing when one of its skills is cooling', async 
     className: 'Shaman',
     useSkill: true,
     skillsAvailable: function (slots) {
-      return slots.map(function (slot) { return slot === '2' ? 5000 : 0; });
+      return slots.map(function (slot) {
+        return slot === '2' ? 5000 : 0;
+      });
     }
   });
   const runner = runnerFor(fake);

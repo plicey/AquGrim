@@ -2,11 +2,10 @@ const http = require('http');
 
 // The response-body half of the shared session-rule layer.
 //
-// Why a service instead of an in-flight filter: Electron 11 has no webRequest.filterResponseData
-// (it arrived in a later Electron line), so a response body cannot be rewritten on the wire on the
-// pinned version. Instead the session-rule layer redirects a matched request to this loopback
-// service, which fetches the real upstream itself, lets the owning rule replace the body, and
-// serves the result. The client sees one response; the platform saw everything in it.
+// Why a service instead of an in-flight filter: the session-rule layer redirects a matched
+// request to this loopback service, which fetches the real upstream itself, lets the owning rule
+// replace the body, and serves the result. The client sees one response; the platform saw
+// everything in it.
 //
 // Safety, because this carries a live session and a credential POST:
 // - one route only (BODY_ROUTE); anything else is a 404. It is not a general proxy.

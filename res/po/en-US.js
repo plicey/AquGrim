@@ -13,13 +13,13 @@ exports.dialogMessages = {
         expand(k.forward)   + ' / ' + expand(k.backward) + ' - Navigate history in browser windows.\n\n' +
         'Game shortcuts (if any) are listed below.';
     },
-    helpAppDataPath     : "AppData folder for aquastar.json and optional local SWF override (can change if the user moves the app): ",
+    helpAppDataPath     : "AppData folder for aquagrim.json and optional local SWF override (can change if the user moves the app): ",
     helpCustomKeyPath  : "",
 
     aboutTitle     : "About AquGrim Version: ",
-    aboutMessage   : "AquGrim is a Flash game client.",
+    aboutMessage   : "AquGrim is a desktop game client.",
     aboutDetail    :
-        "Thanks to everyone who made this possible:\naquaspy\nElectron\nAdobe Flash Player\nand you for supporting the project.\n\nProject / releases: ",
+        "Thanks to everyone who made this possible:\naquaspy\nElectron\nMugetsu Web / Ruffle\nand you for supporting the project.\n\nProject / releases: ",
     aboutDebug     : "Debug Info",
 
     aboutGithubPrompt : "AquGrim Releases page",
@@ -70,7 +70,7 @@ exports.settingsMessages = {
     optionLabels: {
         appLanguage: "Language",
         customUrl: "Custom game URL",
-        renderMode: "Flash Renderer",
+        renderMode: "Game renderer",
         gameQuality: "Game quality",
         adaptiveResolution: "Lower resolution when slow",
         ruffleUpdateChannel: "Ruffle Update Channel",
@@ -81,8 +81,8 @@ exports.settingsMessages = {
     optionHints: {
         appLanguage: "UI language for AquGrim. Restart required after changing.",
         customUrl: "Loads a different SWF URL instead of the game's primary URL. Leave empty for the default. Ignored if a local SWF file (below) is active.",
-        renderMode: "Which Flash runtime loads game windows. Takes effect after restart when switching to Ruffle.",
-        gameQuality: "Flash render quality. High keeps smoothing with less work than Best; Low is fastest and roughest. Reload the game window to apply.",
+        renderMode: "Which runtime loads game windows. Ruffle (Mugetsu Web) is bundled with AquGrim.",
+        gameQuality: "Render quality. High keeps smoothing with less work than Best; Low is fastest and roughest. Reload the game window to apply.",
         adaptiveResolution: "Temporarily lowers render resolution when the game runs slowly, then restores it when performance recovers.",
         ruffleUpdateChannel: "Latest uses Ruffle's most recent stable release. Nightly includes newer experimental changes. To apply a channel change, fully close AquGrim and open it again; do not use only the Restart button.",
         ruffleAutoUpdate: "Checks the selected channel in the background every time AquGrim opens. A download is applied after restart.",
@@ -111,7 +111,7 @@ exports.settingsMessages = {
     ruffleLatestLabel: "Latest (Stable)",
     ruffleNightlyLabel: "Nightly (Experimental)",
     ruffleFallbackLabel: "Bundled fallback: ",
-    ruffleInactiveLabel: "Ruffle is not active; Flash Player is selected.\n",
+    ruffleInactiveLabel: "Ruffle is not active.\n",
     ruffleDownloadedLabel: "Downloaded version",
     ruffleBundledLabel: "Bundled fallback",
     ruffleUpdateLabel: "Update Ruffle",
@@ -128,7 +128,7 @@ exports.settingsMessages = {
     ruffleRestoreConfirm: "Restore the Ruffle version packaged with AquGrim? Downloaded Ruffle files will be removed after restart.",
     ruffleRestoreMessage: "Bundled Ruffle will be restored when AquGrim restarts.",
     optionWarnings: {
-        renderMode: "Ruffle is an experimental, open-source Flash emulator. It may be slower, less stable, or behave differently than the real Flash Player, especially in crowded rooms. Switch anyway?",
+        renderMode: "Ruffle is an experimental, open-source Flash emulator. It may behave differently from the original Flash Player, especially in crowded rooms. Continue?",
         enableDevTools: "This option is for developers. Normal players usually don't need it. Enable anyway?"
     }
 }

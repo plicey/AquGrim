@@ -19,21 +19,21 @@ const path = require('path');
 
 /** The reference's own Random.Next(1001, 99999), behind a seam a test can pin. */
 function defaultRandom() {
-    return {
-        next: function (min, max) {
-            return min + Math.floor(Math.random() * (max - min));
-        }
-    };
+  return {
+    next: function (min, max) {
+      return min + Math.floor(Math.random() * (max - min));
+    }
+  };
 }
 
 /** Fill a template's placeholders with the values that were actually read. */
 function fill(text, pairs) {
-    let out = text;
-    pairs.forEach(function (pair) {
-        if (pair[1] === undefined || pair[1] === null) return;
-        out = out.split(pair[0]).join(String(pair[1]));
-    });
-    return out;
+  let out = text;
+  pairs.forEach(function (pair) {
+    if (pair[1] === undefined || pair[1] === null) return;
+    out = out.split(pair[0]).join(String(pair[1]));
+  });
+  return out;
 }
 
 /**
@@ -48,17 +48,19 @@ function fill(text, pairs) {
  * field where the game's own answer belongs: the caller reports the read that failed instead.
  */
 function packetText(text, values, random) {
-    const source = String(text === null || text === undefined ? '' : text);
-    const known = values || {};
-    const rng = random || defaultRandom();
-    let out = fill(source, [
-        ['{ROOM_ID}', known.roomId],
-        ['{ROOM_NUMBER}', known.roomNumber],
-        ['PLAYERNAME', known.username],
-        ['{GETMAP}', known.map]
-    ]);
-    while (out.indexOf('--') !== -1) out = out.replace(/-{1,}/g, '-');
-    return out.replace(/1e[0-9]+/gi, function () { return String(rng.next(1001, 99999)); });
+  const source = String(text === null || text === undefined ? '' : text);
+  const known = values || {};
+  const rng = random || defaultRandom();
+  let out = fill(source, [
+    ['{ROOM_ID}', known.roomId],
+    ['{ROOM_NUMBER}', known.roomNumber],
+    ['PLAYERNAME', known.username],
+    ['{GETMAP}', known.map]
+  ]);
+  while (out.indexOf('--') !== -1) out = out.replace(/-{1,}/g, '-');
+  return out.replace(/1e[0-9]+/gi, function () {
+    return String(rng.next(1001, 99999));
+  });
 }
 
 /**
@@ -69,10 +71,9 @@ function packetText(text, values, random) {
  * Anything that is not a level frame is handed back as null, so the caller sends it as written.
  */
 function levelUpPacket(text) {
-    const parts = String(text === null || text === undefined ? '' : text).split(' ');
-    if (parts[0] !== 'Level' || !parts[1]) return null;
-    return '{"t":"xt","b":{"r":-1,"o":{"cmd":"levelUp","intExpToLevel":"200000",' +
-        '"intLevel":' + parts[1] + '}}}';
+  const parts = String(text === null || text === undefined ? '' : text).split(' ');
+  if (parts[0] !== 'Level' || !parts[1]) return null;
+  return '{"t":"xt","b":{"r":-1,"o":{"cmd":"levelUp","intExpToLevel":"200000",' + '"intLevel":' + parts[1] + '}}}';
 }
 
 /**
@@ -98,59 +99,60 @@ function levelUpPacket(text) {
  * @returns {string|null} the file to read
  */
 function resolveBotPath(written, root, exists) {
-    const text = String(written === null || written === undefined ? '' : written).replace(/\\/g, '/');
-    if (!text) return null;
-    const file = function (candidate) {
-        return candidate && typeof exists === 'function' && exists(candidate) ? candidate : null;
-    };
-    if (path.isAbsolute(text)) return file(text);
-    const direct = file(text);
-    if (direct) return direct;
-    if (!root) return null;
-    const inRoot = file(path.join(root, text));
-    if (inRoot) return inRoot;
-    const below = text.replace(/^Bots\//i, '');
-    if (below !== text) return file(path.join(root, below));
-    return null;
+  const text = String(written === null || written === undefined ? '' : written).replace(/\\/g, '/');
+  if (!text) return null;
+  const file = function (candidate) {
+    return candidate && typeof exists === 'function' && exists(candidate) ? candidate : null;
+  };
+  if (path.isAbsolute(text)) return file(text);
+  const direct = file(text);
+  if (direct) return direct;
+  if (!root) return null;
+  const inRoot = file(path.join(root, text));
+  if (inRoot) return inRoot;
+  const below = text.replace(/^Bots\//i, '');
+  if (below !== text) return file(path.join(root, below));
+  return null;
 }
 
 /** One clock reading, formatted the three ways CmdLog's own templates ask for. */
 function times(now) {
-    const two = function (value) { return value < 10 ? '0' + value : String(value); };
-    const hours = now.getHours();
-    const twelve = hours % 12 === 0 ? 12 : hours % 12;
-    const stamp = two(hours) + ':' + two(now.getMinutes()) + ':' + two(now.getSeconds());
-    return {
-        plain: stamp,
-        twelve: two(twelve) + ':' + two(now.getMinutes()) + ':' + two(now.getSeconds()) +
-            (hours < 12 ? ' AM' : ' PM'),
-        twentyFour: stamp
-    };
+  const two = function (value) {
+    return value < 10 ? '0' + value : String(value);
+  };
+  const hours = now.getHours();
+  const twelve = hours % 12 === 0 ? 12 : hours % 12;
+  const stamp = two(hours) + ':' + two(now.getMinutes()) + ':' + two(now.getSeconds());
+  return {
+    plain: stamp,
+    twelve: two(twelve) + ':' + two(now.getMinutes()) + ':' + two(now.getSeconds()) + (hours < 12 ? ' AM' : ' PM'),
+    twentyFour: stamp
+  };
 }
 
 /** The item a {ITEM: x} template names, by the loader's own field names (iQty / iStk). */
 function itemOf(items, name) {
-    const want = String(name === null || name === undefined ? '' : name);
-    const list = Array.isArray(items) ? items : [];
-    for (let i = 0; i < list.length; i++) {
-        if (list[i] && String(list[i].sName) === want) return list[i];
-    }
-    return null;
+  const want = String(name === null || name === undefined ? '' : name);
+  const list = Array.isArray(items) ? items : [];
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] && String(list[i].sName) === want) return list[i];
+  }
+  return null;
 }
 
 /** The faction a {REP ...: x} template names; one the player has none of reads as zeros. */
 function factionOf(factions, name) {
-    const want = String(name === null || name === undefined ? '' : name);
-    const list = Array.isArray(factions) ? factions : [];
-    for (let i = 0; i < list.length; i++) {
-        if (list[i] && String(list[i].sName) === want) return list[i];
-    }
-    return {};
+  const want = String(name === null || name === undefined ? '' : name);
+  const list = Array.isArray(factions) ? factions : [];
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] && String(list[i].sName) === want) return list[i];
+  }
+  return {};
 }
 
 function numberOr(value, fallback) {
-    const number = Number(value);
-    return isFinite(number) ? number : fallback;
+  const number = Number(value);
+  return isFinite(number) ? number : fallback;
 }
 
 /**
@@ -167,9 +169,9 @@ function numberOr(value, fallback) {
  * @param {string} [name] the helper name, for the sentence
  */
 function refusalText(said, row, name) {
-    const why = row && row.why;
-    if (!why || String(said).indexOf(why) !== -1) return String(said);
-    return said + " - the surface own reason for " + name + ": " + why;
+  const why = row && row.why;
+  if (!why || String(said).indexOf(why) !== -1) return String(said);
+  return said + ' - the surface own reason for ' + name + ': ' + why;
 }
 
 /**
@@ -184,73 +186,81 @@ function refusalText(said, row, name) {
  * an item or faction the game does not have reads as the reference's own empty object - zeros.
  */
 function logText(text, values) {
-    const known = values || {};
-    const items = known.items;
-    const factions = known.factions;
-    const clock = times(known.time instanceof Date ? known.time : new Date());
-    let out = fill(String(text === null || text === undefined ? '' : text), [
-        ['{USERNAME}', known.username],
-        ['{MAP}', known.map],
-        ['{ROOM_ID}', known.roomId],
-        ['{ROOM_NUM}', known.roomNumber],
-        ['{GOLD}', known.gold],
-        ['{LEVEL}', known.level],
-        ['{CELL}', known.cell],
-        ['{PAD}', known.pad],
-        ['{HEALTH}', known.health],
-        ['{MANA}', known.mana],
-        ['{TIME}', clock.plain],
-        ['{TIME: 12}', clock.twelve],
-        ['{TIME: 24}', clock.twentyFour]
-    ]);
-    out = out.replace(/\{ITEM:\s*(.*?)\}/gi, function (match, name) {
-        const item = itemOf(items, name);
-        return String(item ? numberOr(item.iQty, 0) : 0);
+  const known = values || {};
+  const items = known.items;
+  const factions = known.factions;
+  const clock = times(known.time instanceof Date ? known.time : new Date());
+  let out = fill(String(text === null || text === undefined ? '' : text), [
+    ['{USERNAME}', known.username],
+    ['{MAP}', known.map],
+    ['{ROOM_ID}', known.roomId],
+    ['{ROOM_NUM}', known.roomNumber],
+    ['{GOLD}', known.gold],
+    ['{LEVEL}', known.level],
+    ['{CELL}', known.cell],
+    ['{PAD}', known.pad],
+    ['{HEALTH}', known.health],
+    ['{MANA}', known.mana],
+    ['{TIME}', clock.plain],
+    ['{TIME: 12}', clock.twelve],
+    ['{TIME: 24}', clock.twentyFour]
+  ]);
+  out = out.replace(/\{ITEM:\s*(.*?)\}/gi, function (match, name) {
+    const item = itemOf(items, name);
+    return String(item ? numberOr(item.iQty, 0) : 0);
+  });
+  out = out.replace(/\{ITEM MAX:\s*(.*?)\}/gi, function (match, name) {
+    const item = itemOf(items, name);
+    return String(item ? numberOr(item.iStk, 0) : 0);
+  });
+  const rep = function (name, pick) {
+    return String(pick(factionOf(factions, name)));
+  };
+  out = out.replace(/\{REP XP:\s*(.*?)\}/gi, function (match, name) {
+    return rep(name, function (f) {
+      return numberOr(f.iSpillRep, 0) + '/' + numberOr(f.iRepToRank, 0);
     });
-    out = out.replace(/\{ITEM MAX:\s*(.*?)\}/gi, function (match, name) {
-        const item = itemOf(items, name);
-        return String(item ? numberOr(item.iStk, 0) : 0);
+  });
+  out = out.replace(/\{REP CURRENT:\s*(.*?)\}/gi, function (match, name) {
+    return rep(name, function (f) {
+      return numberOr(f.iSpillRep, 0);
     });
-    const rep = function (name, pick) {
-        return String(pick(factionOf(factions, name)));
-    };
-    out = out.replace(/\{REP XP:\s*(.*?)\}/gi, function (match, name) {
-        return rep(name, function (f) {
-            return numberOr(f.iSpillRep, 0) + '/' + numberOr(f.iRepToRank, 0);
-        });
+  });
+  out = out.replace(/\{REP REMAINING:\s*(.*?)\}/gi, function (match, name) {
+    // Faction.RemainingRep is RequiredRep - Rep, over the same two fields.
+    return rep(name, function (f) {
+      return numberOr(f.iRepToRank, 0) - numberOr(f.iSpillRep, 0);
     });
-    out = out.replace(/\{REP CURRENT:\s*(.*?)\}/gi, function (match, name) {
-        return rep(name, function (f) { return numberOr(f.iSpillRep, 0); });
+  });
+  out = out.replace(/\{REP REQUIRED:\s*(.*?)\}/gi, function (match, name) {
+    return rep(name, function (f) {
+      return numberOr(f.iRepToRank, 0);
     });
-    out = out.replace(/\{REP REMAINING:\s*(.*?)\}/gi, function (match, name) {
-        // Faction.RemainingRep is RequiredRep - Rep, over the same two fields.
-        return rep(name, function (f) {
-            return numberOr(f.iRepToRank, 0) - numberOr(f.iSpillRep, 0);
-        });
+  });
+  out = out.replace(/\{REP RANK:\s*(.*?)\}/gi, function (match, name) {
+    return rep(name, function (f) {
+      return numberOr(f.iRank, 0);
     });
-    out = out.replace(/\{REP REQUIRED:\s*(.*?)\}/gi, function (match, name) {
-        return rep(name, function (f) { return numberOr(f.iRepToRank, 0); });
+  });
+  out = out.replace(/\{REP TOTAL:\s*(.*?)\}/gi, function (match, name) {
+    return rep(name, function (f) {
+      return numberOr(f.iRep, 0);
     });
-    out = out.replace(/\{REP RANK:\s*(.*?)\}/gi, function (match, name) {
-        return rep(name, function (f) { return numberOr(f.iRank, 0); });
-    });
-    out = out.replace(/\{REP TOTAL:\s*(.*?)\}/gi, function (match, name) {
-        return rep(name, function (f) { return numberOr(f.iRep, 0); });
-    });
-    out = out.replace(/\{INT VALUE:\s*(.*?)\}/gi, function (match, name) {
-        const held = (known.ints || {})[name];
-        return held === undefined ? match : String(held);
-    });
+  });
+  out = out.replace(/\{INT VALUE:\s*(.*?)\}/gi, function (match, name) {
+    const held = (known.ints || {})[name];
+    return held === undefined ? match : String(held);
+  });
 
-    const parts = out.split('\\');
-    const message = parts[0];
-    const colours = parts.slice(1);
-    let colourIndex = 0;
-    const marked = message.replace(/>(.*?)</g, function (match, raw) {
-        const colour = colourIndex < colours.length ? colours[colourIndex++] : 'FFFFFF';
-        return "<font color='#" + colour.replace(/^#+/, '') + "'>" + raw + '</font>';
-    });
-    return { plain: message.split('>').join('').split('<').join(''), marked: marked };
+  const parts = out.split('\\');
+  const message = parts[0];
+  const colours = parts.slice(1);
+  let colourIndex = 0;
+  const marked = message.replace(/>(.*?)</g, function (match, raw) {
+    const colour = colourIndex < colours.length ? colours[colourIndex++] : 'FFFFFF';
+    return "<font color='#" + colour.replace(/^#+/, '') + "'>" + raw + '</font>';
+  });
+  return { plain: message.split('>').join('').split('<').join(''), marked: marked };
 }
 
 /**
@@ -259,15 +269,28 @@ function logText(text, values) {
  * reach a command without failing a test first.
  */
 const LOADER_NAMES = [
-    'Cell', 'ChangeGuild', 'ChangeName', 'GetFactions', 'GetInventoryItems', 'GoTo', 'Gold',
-    'Level', 'Logout', 'Map', 'Pad', 'PlayersInMap', 'RoomId', 'RoomNumber', 'SetFPS'
+  'Cell',
+  'ChangeGuild',
+  'ChangeName',
+  'GetFactions',
+  'GetInventoryItems',
+  'GoTo',
+  'Gold',
+  'Level',
+  'Logout',
+  'Map',
+  'Pad',
+  'PlayersInMap',
+  'RoomId',
+  'RoomNumber',
+  'SetFPS'
 ];
 
 module.exports = {
-    packetText: packetText,
-    levelUpPacket: levelUpPacket,
-    resolveBotPath: resolveBotPath,
-    logText: logText,
-    refusalText: refusalText,
-    LOADER_NAMES: LOADER_NAMES
+  packetText: packetText,
+  levelUpPacket: levelUpPacket,
+  resolveBotPath: resolveBotPath,
+  logText: logText,
+  refusalText: refusalText,
+  LOADER_NAMES: LOADER_NAMES
 };

@@ -27,7 +27,9 @@
   const spamDelayBox = document.getElementById('numSpamDelay');
   const spamTimesBox = document.getElementById('numSpamTimes');
 
-  function shown(frame) { return framesApi.matchesFilter(frame, filter.value); }
+  function shown(frame) {
+    return framesApi.matchesFilter(frame, filter.value);
+  }
 
   function row(frame) {
     const item = document.createElement('li');
@@ -52,12 +54,17 @@
     const visible = frames.length - hidden;
     empty.classList.toggle('hidden', visible > 0);
     empty.textContent = frames.length
-      ? (hidden ? hidden + ' frame(s) hidden by the filter' : '')
-      : (watching ? 'Watching. Frames appear here as the client and the server exchange them.'
-        : 'Press Start to watch the game\u2019s traffic.');
-    status.textContent = failure || (watching
-      ? 'Watching \u2014 ' + frames.length + ' frame(s)' + (hidden ? ', ' + hidden + ' hidden by the filter' : '')
-      : 'Stopped. The tap is released; nothing is being read.');
+      ? hidden
+        ? hidden + ' frame(s) hidden by the filter'
+        : ''
+      : watching
+        ? 'Watching. Frames appear here as the client and the server exchange them.'
+        : 'Press Start to watch the game\u2019s traffic.';
+    status.textContent =
+      failure ||
+      (watching
+        ? 'Watching \u2014 ' + frames.length + ' frame(s)' + (hidden ? ', ' + hidden + ' hidden by the filter' : '')
+        : 'Stopped. The tap is released; nothing is being read.');
     status.classList.toggle('watching', watching);
     // btnStart_Click/btnStop_Click: Start goes dead while watching; Stop stays live. Copy and
     // Clear stay live too (btnCopy_Click/btnClear_Click) and do nothing with nothing to work on -
@@ -91,11 +98,15 @@
   function stop() {
     watching = false;
     draw();
-    api.stop().catch(function () { /* the window stays stopped either way */ });
+    api.stop().catch(function () {
+      /* the window stays stopped either way */
+    });
   }
 
   function wait(ms) {
-    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+    return new Promise(function (resolve) {
+      setTimeout(resolve, ms);
+    });
   }
 
   // The two spinners keep the designer's own bounds (both 0..2000) even when typed past them.
@@ -166,13 +177,18 @@
 
   filter.addEventListener('input', draw);
 
-  // Steering is the player's opt-in (packets.js): with it off the tap carries nothing, and the
+  // Steering runs with the relay (packets.js): with no relay the tap carries nothing, and the
   // window says so rather than looking broken.
-  api.steering().then(function (answer) {
-    if (!answer || !answer.notice) return;
-    banner.textContent = answer.notice;
-    banner.classList.remove('hidden');
-  }).catch(function () { /* the status line reports what went wrong */ });
+  api
+    .steering()
+    .then(function (answer) {
+      if (!answer || !answer.notice) return;
+      banner.textContent = answer.notice;
+      banner.classList.remove('hidden');
+    })
+    .catch(function () {
+      /* the status line reports what went wrong */
+    });
 
   // Opening the window reads nothing: the reference hooks its callback on Start too, and only
   // then. Start subscribes, Stop releases the tap.

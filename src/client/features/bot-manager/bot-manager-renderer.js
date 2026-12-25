@@ -1,5 +1,5 @@
 // The Bot Manager window (#36): the reference's eleven tabs, its six lists and its editing
-// conventions. The sheet it draws comes from the plugin's main process (bot/tabs.js, the
+// conventions. The sheet it draws comes from the client's main process (bot/tabs.js, the
 // transcription of BotManager.Designer.cs), so this file holds no control list of its own - it
 // renders whatever the sheet says, wires the handlers by control id, and sends every edit to the
 // document the main process holds.
@@ -10,7 +10,9 @@
 // reads and writes directly.
 (function () {
   var api = window.aquastarBotManager;
-  if (!api) { return; }
+  if (!api) {
+    return;
+  }
 
   var LIST_LABELS = ['Commands', 'Skills', 'Quests', 'Drops', 'Boosts', 'Items'];
 
@@ -100,10 +102,12 @@
 
   /** A designer label's own \r\n line breaks, kept as real lines in the fixed layout. */
   function appendText(host, text) {
-    String(text === undefined || text === null ? '' : text).split(/\r?\n/).forEach(function (line, at) {
-      if (at) host.appendChild(document.createElement('br'));
-      host.appendChild(document.createTextNode(line));
-    });
+    String(text === undefined || text === null ? '' : text)
+      .split(/\r?\n/)
+      .forEach(function (line, at) {
+        if (at) host.appendChild(document.createElement('br'));
+        host.appendChild(document.createTextNode(line));
+      });
   }
 
   function label(text, control, host) {
@@ -153,114 +157,116 @@
   function makeControl(entry, groupName) {
     var node;
     switch (entry.kind) {
-    case 'group':
-      node = el('fieldset', 'group');
-      if (entry.id) node.id = entry.id;
-      node.appendChild(el('legend', null, entry.text || ''));
-      (entry.children || []).forEach(function (child) {
-        node.appendChild(control(child, entry.id));
-      });
-      return node;
-    case 'split':
-    case 'panel':
-    case 'grid':
-      node = el('div', entry.kind);
-      if (entry.id) node.id = entry.id;
-      (entry.children || []).forEach(function (child) {
-        node.appendChild(control(child, groupName));
-      });
-      return node;
-    case 'button':
-      node = el('button', 'sheet-button', entry.text || entry.id);
-      node.id = entry.id;
-      if (entry.title) node.title = entry.title;
-      node.addEventListener('click', function (event) {
-        press(entry.id, { alt: event.altKey, ctrl: event.ctrlKey || event.metaKey });
-      });
-      return node;
-    case 'tick':
-    case 'radio':
-      node = el('input');
-      node.type = entry.kind === 'tick' ? 'checkbox' : 'radio';
-      // WinForms groups radios by their container, so a pair in one group box is one choice.
-      if (entry.kind === 'radio') node.name = groupName || entry.id;
-      node.id = entry.id;
-      node.checked = entry.checked === true;
-      if (entry.title) node.title = entry.title;
-      restore(node, remembered[entry.id]);
-      var wrapper = label(entry.text, node, el('span'));
-      if (entry.title) wrapper.title = entry.title;
-      return wrapper;
-    case 'text':
-      node = entry.multiline ? el('textarea', 'sheet-text') : el('input', 'sheet-text');
-      if (!entry.multiline) node.type = 'text';
-      node.id = entry.id;
-      node.placeholder = entry.text || '';
-      if (entry.readonly) node.readOnly = true;
-      restore(node, remembered[entry.id]);
-      return node;
-    case 'number':
-      node = el('input', 'sheet-number');
-      node.type = 'number';
-      node.id = entry.id;
-      // The designer's own spinner values (BotManager.Designer.cs).
-      if (entry.value !== undefined) node.value = String(entry.value);
-      if (entry.min !== undefined) node.min = String(entry.min);
-      if (entry.max !== undefined) node.max = String(entry.max);
-      restore(node, remembered[entry.id]);
-      return node;
-    case 'select':
-      node = el('select', 'sheet-select');
-      node.id = entry.id;
-      (entry.options || []).forEach(function (option) {
-        var item = el('option', null, option);
-        item.value = option;
-        node.appendChild(item);
-      });
-      // cbItemCmds and cmbSpecials start with no selection (their designer sets no index).
-      if (entry.unselected) node.selectedIndex = -1;
-      restore(node, remembered[entry.id]);
-      return node;
-    case 'label':
-      node = el('span', 'sheet-label');
-      appendText(node, entry.text || '');
-      if (entry.id) node.id = entry.id;
-      return node;
-    case 'list':
-      node = el('select', 'sheet-list');
-      node.id = entry.id;
-      node.multiple = entry.single !== true;
-      node.size = 5;
-      (entry.options || []).forEach(function (option) {
-        var item = el('option', null, option);
-        item.value = option;
-        node.appendChild(item);
-      });
-      return node;
-    case 'rtf':
-      if (entry.editable) {
-        node = el('textarea', 'sheet-rtf test-rtf');
+      case 'group':
+        node = el('fieldset', 'group');
+        if (entry.id) node.id = entry.id;
+        node.appendChild(el('legend', null, entry.text || ''));
+        (entry.children || []).forEach(function (child) {
+          node.appendChild(control(child, entry.id));
+        });
+        return node;
+      case 'split':
+      case 'panel':
+      case 'grid':
+        node = el('div', entry.kind);
+        if (entry.id) node.id = entry.id;
+        (entry.children || []).forEach(function (child) {
+          node.appendChild(control(child, groupName));
+        });
+        return node;
+      case 'button':
+        node = el('button', 'sheet-button', entry.text || entry.id);
+        node.id = entry.id;
+        if (entry.title) node.title = entry.title;
+        node.addEventListener('click', function (event) {
+          press(entry.id, { alt: event.altKey, ctrl: event.ctrlKey || event.metaKey });
+        });
+        return node;
+      case 'tick':
+      case 'radio':
+        node = el('input');
+        node.type = entry.kind === 'tick' ? 'checkbox' : 'radio';
+        // WinForms groups radios by their container, so a pair in one group box is one choice.
+        if (entry.kind === 'radio') node.name = groupName || entry.id;
+        node.id = entry.id;
+        node.checked = entry.checked === true;
+        if (entry.title) node.title = entry.title;
+        restore(node, remembered[entry.id]);
+        var wrapper = label(entry.text, node, el('span'));
+        if (entry.title) wrapper.title = entry.title;
+        return wrapper;
+      case 'text':
+        node = entry.multiline ? el('textarea', 'sheet-text') : el('input', 'sheet-text');
+        if (!entry.multiline) node.type = 'text';
+        node.id = entry.id;
         node.placeholder = entry.text || '';
-      } else {
-        node = el('div', 'sheet-rtf' + (entry.id === 'rtbInfo' ? ' info-pane' : ''));
-        if (entry.text) node.textContent = entry.text;
-      }
-      node.id = entry.id;
-      return node;
-    case 'tree':
-      node = el('ul', 'sheet-tree');
-      node.id = entry.id;
-      return node;
-    default:
-      node = el('div', 'sheet-unknown');
-      node.id = entry.id;
-      return node;
+        if (entry.readonly) node.readOnly = true;
+        restore(node, remembered[entry.id]);
+        return node;
+      case 'number':
+        node = el('input', 'sheet-number');
+        node.type = 'number';
+        node.id = entry.id;
+        // The designer's own spinner values (BotManager.Designer.cs).
+        if (entry.value !== undefined) node.value = String(entry.value);
+        if (entry.min !== undefined) node.min = String(entry.min);
+        if (entry.max !== undefined) node.max = String(entry.max);
+        restore(node, remembered[entry.id]);
+        return node;
+      case 'select':
+        node = el('select', 'sheet-select');
+        node.id = entry.id;
+        (entry.options || []).forEach(function (option) {
+          var item = el('option', null, option);
+          item.value = option;
+          node.appendChild(item);
+        });
+        // cbItemCmds and cmbSpecials start with no selection (their designer sets no index).
+        if (entry.unselected) node.selectedIndex = -1;
+        restore(node, remembered[entry.id]);
+        return node;
+      case 'label':
+        node = el('span', 'sheet-label');
+        appendText(node, entry.text || '');
+        if (entry.id) node.id = entry.id;
+        return node;
+      case 'list':
+        node = el('select', 'sheet-list');
+        node.id = entry.id;
+        node.multiple = entry.single !== true;
+        node.size = 5;
+        (entry.options || []).forEach(function (option) {
+          var item = el('option', null, option);
+          item.value = option;
+          node.appendChild(item);
+        });
+        return node;
+      case 'rtf':
+        if (entry.editable) {
+          node = el('textarea', 'sheet-rtf test-rtf');
+          node.placeholder = entry.text || '';
+        } else {
+          node = el('div', 'sheet-rtf' + (entry.id === 'rtbInfo' ? ' info-pane' : ''));
+          if (entry.text) node.textContent = entry.text;
+        }
+        node.id = entry.id;
+        return node;
+      case 'tree':
+        node = el('ul', 'sheet-tree');
+        node.id = entry.id;
+        return node;
+      default:
+        node = el('div', 'sheet-unknown');
+        node.id = entry.id;
+        return node;
     }
   }
 
   function index(controls) {
     (controls || []).forEach(function (entry) {
-      if (entry.id) { controlsById[entry.id] = entry; }
+      if (entry.id) {
+        controlsById[entry.id] = entry;
+      }
       index(entry.children);
     });
   }
@@ -272,7 +278,9 @@
       var button = el('button', 'tab', tab.title);
       button.id = 'tab-' + tab.id;
       if (tab.tooltip) button.title = tab.tooltip;
-      button.addEventListener('click', function () { showTab(tab.id); });
+      button.addEventListener('click', function () {
+        showTab(tab.id);
+      });
       bar.appendChild(button);
     });
     // The left column's controls carry the reference's ids as well.
@@ -308,7 +316,9 @@
       page.style.width = currentLayout.width * layoutScale + 'px';
       page.style.height = currentLayout.height * rowScale + 'px';
     }
-    (tab.controls || []).forEach(function (entry) { page.appendChild(control(entry)); });
+    (tab.controls || []).forEach(function (entry) {
+      page.appendChild(control(entry));
+    });
     currentLayout = null;
     tabHost.appendChild(page);
     index(tab.controls);
@@ -316,7 +326,9 @@
     wires();
     syncRules();
     drawList();
-    if (id === 'bots') { refreshTree(); }
+    if (id === 'bots') {
+      refreshTree();
+    }
   }
 
   // ---------------------------------------------------------------- values
@@ -350,7 +362,9 @@
 
   function textsOf(key) {
     var rows = state && state.lists ? state.lists[key] : null;
-    return (rows || []).map(function (row) { return row.text; });
+    return (rows || []).map(function (row) {
+      return row.text;
+    });
   }
 
   function selectedBoost() {
@@ -408,7 +422,10 @@
     if (!node || !state || !state.configuration) return;
     var server = state.configuration.Server;
     var name = server && server.Name ? String(server.Name) : '';
-    if (!name) { node.selectedIndex = -1; return; }
+    if (!name) {
+      node.selectedIndex = -1;
+      return;
+    }
     var known = false;
     Array.prototype.forEach.call(node.options, function (option) {
       if (option.value === name) known = true;
@@ -439,8 +456,12 @@
   // treeBots_AfterSelect's six labels, which live on the Bots tab itself (the footer repeats
   // them so they are visible from every tab).
   var BOT_LABELS = {
-    lblCommands: 'commands', lblSkills: 'skills', lblQuests: 'quests',
-    lblDrops: 'drops', lblBoosts: 'boosts', lblItems: 'items'
+    lblCommands: 'commands',
+    lblSkills: 'skills',
+    lblQuests: 'quests',
+    lblDrops: 'drops',
+    lblBoosts: 'boosts',
+    lblItems: 'items'
   };
 
   function drawBotsLabels() {
@@ -468,8 +489,7 @@
       var item = el('li', 'row');
       // lstCommands_DrawItem puts the [n] in front only in colour mode, and never on a LabelLess
       // row; the other five lists are plain listboxes with neither index nor colours.
-      var index = colourful() && state.selected === 'Commands' && row.showsIndex !== false
-        ? '[' + at + '] ' : '';
+      var index = colourful() && state.selected === 'Commands' && row.showsIndex !== false ? '[' + at + '] ' : '';
       item.textContent = index + row.text;
       if (colourful()) item.style.color = '#' + hexOf(row.colour);
       if (colourful() && row.centered) item.classList.add('centered');
@@ -482,7 +502,7 @@
     });
     if (!rows.length) list.appendChild(el('li', 'empty', messages.empty));
     drawCounters();
-     drawBotsLabels();
+    drawBotsLabels();
     drawStyle();
   }
 
@@ -506,12 +526,20 @@
     var host = document.getElementById('counters');
     host.textContent = '';
     LIST_LABELS.forEach(function (key) {
-      var text = state && state.labels
-        ? (key === 'Commands' ? state.labels.commands : state.labels[key.toLowerCase()])
-        : key + ': 0';
-      var node = el('span', 'counter' + (state && state.selected === key ? ' active' : ''),
-        String(text).replace(/\n/g, ' '));
-      node.addEventListener('click', function () { select(key); });
+      var text =
+        state && state.labels
+          ? key === 'Commands'
+            ? state.labels.commands
+            : state.labels[key.toLowerCase()]
+          : key + ': 0';
+      var node = el(
+        'span',
+        'counter' + (state && state.selected === key ? ' active' : ''),
+        String(text).replace(/\n/g, ' ')
+      );
+      node.addEventListener('click', function () {
+        select(key);
+      });
       host.appendChild(node);
     });
   }
@@ -556,7 +584,9 @@
     setEnabled('numBotDelay', !busy);
     setEnabled('chkSpecial', !busy && !!value('cmbSpecials'));
     setEnabled('chkHidePlayers', !busy || !anti);
-    ['btnUp', 'btnDown', 'btnClear', 'btnRemove'].forEach(function (id) { setEnabled(id, !busy); });
+    ['btnUp', 'btnDown', 'btnClear', 'btnRemove'].forEach(function (id) {
+      setEnabled(id, !busy);
+    });
   }
 
   var poll = null;
@@ -603,7 +633,8 @@
     var current = (state && state.selection) || [];
     var at = current.indexOf(index);
     var out = current.slice();
-    if (at === -1) out.push(index); else out.splice(at, 1);
+    if (at === -1) out.push(index);
+    else out.splice(at, 1);
     return out;
   }
 
@@ -648,8 +679,12 @@
       if (id === 'btnAddSkillSet') {
         return api.addList(id, valuesFromSheet(), modifiers).then(function (next) {
           applyState(next);
-          setStatus('Added [' + setName.toUpperCase() +
-            '] to Skills. Add the skills below that label, then press Use Skill Set.', false);
+          setStatus(
+            'Added [' +
+              setName.toUpperCase() +
+              '] to Skills. Add the skills below that label, then press Use Skill Set.',
+            false
+          );
           return next;
         });
       }
@@ -675,7 +710,10 @@
           return;
         }
         if (result.state) applyState(result.state);
-        if (id === 'cbBoosts') { fillBoosts(result.boosts || []); return; }
+        if (id === 'cbBoosts') {
+          fillBoosts(result.boosts || []);
+          return;
+        }
         // A control that acts without filling boxes (map item, access level, alignment, quest
         // whitelist) has no values; it must not be sent through the read-fill path.
         if (result.values) fillFromGame(id, result.values, modifiers);
@@ -683,34 +721,50 @@
       });
     }
     switch (id) {
-    case 'btnRemove': return api.key('remove').then(applyState);
-    case 'btnClear': return api.key('clear', { all: checked('chkAll') }).then(applyState);
-    case 'btnUp': return api.key('moveUp').then(applyState);
-    case 'btnDown': return api.key('moveDown').then(applyState);
-    case 'btnSearchCmd': return api.key('find', { text: value('txtSearchCmd') }).then(function (next) {
-      applyState(next);
-      // lblLabels_DoubleClick's commented-out TopIndex: the hit is scrolled into view.
-      if (next && next.hit !== null && next.hit !== undefined) scrollToRow(next.hit);
-      return next;
-    });
-    case 'btnSave': return save(true);
-    case 'btnLoad': return api.load(null).then(applyState);
-    case 'btnLoadCmd': return loadCommand();
-    case 'btnStatementAdd': return api.add('btnStatementAdd', valuesFromSheet(), {}).then(applyState);
-    case 'btnSetBotsDir': return api.chooseDirectory().then(function (result) {
-      botTreeState = result;
-      if (result && result.directory) setValue('txtSaved', result.directory);
-      applyState(result);
-      drawTree();
-      return result;
-    });
-    case 'btnSavedAdd': return addFolder();
-    case 'btnSoundAdd': return addSound();
-    case 'btnSoundDelete': return removeSound();
-    // btnSoundTest_Click: the reference beeps five times to test the drop notification.
-    case 'btnSoundTest': return api.beep();
-    case 'lstLogText': return null;
-    default: return Promise.resolve(null);
+      case 'btnRemove':
+        return api.key('remove').then(applyState);
+      case 'btnClear':
+        return api.key('clear', { all: checked('chkAll') }).then(applyState);
+      case 'btnUp':
+        return api.key('moveUp').then(applyState);
+      case 'btnDown':
+        return api.key('moveDown').then(applyState);
+      case 'btnSearchCmd':
+        return api.key('find', { text: value('txtSearchCmd') }).then(function (next) {
+          applyState(next);
+          // lblLabels_DoubleClick's commented-out TopIndex: the hit is scrolled into view.
+          if (next && next.hit !== null && next.hit !== undefined) scrollToRow(next.hit);
+          return next;
+        });
+      case 'btnSave':
+        return save(true);
+      case 'btnLoad':
+        return api.load(null).then(applyState);
+      case 'btnLoadCmd':
+        return loadCommand();
+      case 'btnStatementAdd':
+        return api.add('btnStatementAdd', valuesFromSheet(), {}).then(applyState);
+      case 'btnSetBotsDir':
+        return api.chooseDirectory().then(function (result) {
+          botTreeState = result;
+          if (result && result.directory) setValue('txtSaved', result.directory);
+          applyState(result);
+          drawTree();
+          return result;
+        });
+      case 'btnSavedAdd':
+        return addFolder();
+      case 'btnSoundAdd':
+        return addSound();
+      case 'btnSoundDelete':
+        return removeSound();
+      // btnSoundTest_Click: the reference beeps five times to test the drop notification.
+      case 'btnSoundTest':
+        return api.beep();
+      case 'lstLogText':
+        return null;
+      default:
+        return Promise.resolve(null);
     }
   }
 
@@ -726,7 +780,8 @@
    */
   function fillFromGame(id, values, modifiers) {
     var spec = (sheet.gameRows || {})[id] || {};
-    var branch = (modifiers && modifiers.alt && spec.alt) || (modifiers && modifiers.ctrl && spec.ctrl) || spec.plain || {};
+    var branch =
+      (modifiers && modifiers.alt && spec.alt) || (modifiers && modifiers.ctrl && spec.ctrl) || spec.plain || {};
     var set = branch.append || branch;
     var appending = !!branch.append;
     Object.keys(set).forEach(function (controlId) {
@@ -734,7 +789,7 @@
       if (!node) return;
       var next = values[set[controlId]];
       if (next === undefined || next === null) return;
-      node.value = appending ? (node.value + ',' + next) : String(next);
+      node.value = appending ? node.value + ',' + next : String(next);
     });
     setStatus(messages.read || 'Read from the game.', false);
   }
@@ -765,10 +820,16 @@
     // path is relative to the bots directory ("Bots\\..." in the reference).
     return api.pickBot().then(function (result) {
       if (!result || result.canceled || !result.path) return;
-      return api.add('btnLoadCmd', {
-        loadFileName: result.fileName,
-        loadFilePath: result.filePath
-      }, {}).then(applyState);
+      return api
+        .add(
+          'btnLoadCmd',
+          {
+            loadFileName: result.fileName,
+            loadFilePath: result.filePath
+          },
+          {}
+        )
+        .then(applyState);
     });
   }
 
@@ -793,7 +854,9 @@
   function soundNames() {
     var target = document.getElementById('lstSoundItems');
     if (!target) return [];
-    return Array.prototype.map.call(target.options, function (option) { return option.value; });
+    return Array.prototype.map.call(target.options, function (option) {
+      return option.value;
+    });
   }
 
   function save(ask) {
@@ -807,20 +870,23 @@
   }
 
   /**
-  * tabControl1_Selected: opening the Bots tab fills txtSaved with the chosen directory and
-  * calls UpdateTree. txtSaved is the tree's root, so a typed path re-lists from there.
-  */
+   * tabControl1_Selected: opening the Bots tab fills txtSaved with the chosen directory and
+   * calls UpdateTree. txtSaved is the tree's root, so a typed path re-lists from there.
+   */
   function refreshTree() {
-    return api.tree([], value('txtSaved')).then(function (result) {
-      botTreeState = result;
-      // tabControl1_Selected fills txtSaved with the configured Bots directory.
-      if (result && result.directory && !value('txtSaved')) setValue('txtSaved', result.directory);
-      drawTree();
-      applyConfiguration();
-      return result;
-    }).catch(function (error) {
-      setStatus(String(error && error.message ? error.message : error), true);
-    });
+    return api
+      .tree([], value('txtSaved'))
+      .then(function (result) {
+        botTreeState = result;
+        // tabControl1_Selected fills txtSaved with the configured Bots directory.
+        if (result && result.directory && !value('txtSaved')) setValue('txtSaved', result.directory);
+        drawTree();
+        applyConfiguration();
+        return result;
+      })
+      .catch(function (error) {
+        setStatus(String(error && error.message ? error.message : error), true);
+      });
   }
 
   function drawTree() {
@@ -843,7 +909,10 @@
         // treeBots_AfterSelect: a folder is a branch, a file is a bot. Ctrl+click adds a command.
         return api.treeSelect(path, event.ctrlKey || event.metaKey, value('txtSaved')).then(function (next) {
           state = Object.assign({}, state, next);
-          if (next.tree) { botTreeState = next.tree; drawTree(); }
+          if (next.tree) {
+            botTreeState = next.tree;
+            drawTree();
+          }
           drawList();
           applyConfiguration();
           if (next.error) setStatus(next.error, true);
@@ -928,27 +997,31 @@
   function richText(value) {
     var text = String(value || '');
     if (!/^\s*\{\\rtf/i.test(text)) return text;
-    return text
-      // {\field{\*\fldinst HYPERLINK "url"}{\fldrslt label}} displays as its label; a label
-      // that is not itself the URL keeps the target beside it, which is the one thing a plain
-      // text stand-in can still make clickable.
-      .replace(/\{\\field\{\\\*\\fldinst\s+HYPERLINK\s+"([^"]+)"\}\s*\{\\fldrslt\s*([^}]*)\}\}/gi,
-        function (_match, url, label) {
-          var shown = String(label || '').trim();
-          return shown && shown !== url ? shown + ' (' + url + ')' : url;
+    return (
+      text
+        // {\field{\*\fldinst HYPERLINK "url"}{\fldrslt label}} displays as its label; a label
+        // that is not itself the URL keeps the target beside it, which is the one thing a plain
+        // text stand-in can still make clickable.
+        .replace(
+          /\{\\field\{\\\*\\fldinst\s+HYPERLINK\s+"([^"]+)"\}\s*\{\\fldrslt\s*([^}]*)\}\}/gi,
+          function (_match, url, label) {
+            var shown = String(label || '').trim();
+            return shown && shown !== url ? shown + ' (' + url + ')' : url;
+          }
+        )
+        .replace(/\\u(-?\d+)\??/g, function (_match, code) {
+          var n = Number(code);
+          return String.fromCharCode((n + 65536) % 65536);
         })
-      .replace(/\\u(-?\d+)\??/g, function (_match, code) {
-        var n = Number(code);
-        return String.fromCharCode((n + 65536) % 65536);
-      })
-      .replace(/\\par[d]?\b/g, '\n')
-      .replace(/\\line\b/g, '\n')
-      .replace(/\\tab\b/g, '\t')
-      .replace(/\\'[0-9a-f]{2}/gi, '')
-      .replace(/\\[a-zA-Z]+-?\d* ?/g, '')
-      .replace(/[{}]/g, '')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
+        .replace(/\\par[d]?\b/g, '\n')
+        .replace(/\\line\b/g, '\n')
+        .replace(/\\tab\b/g, '\t')
+        .replace(/\\'[0-9a-f]{2}/gi, '')
+        .replace(/\\[a-zA-Z]+-?\d* ?/g, '')
+        .replace(/[{}]/g, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+    );
   }
 
   // ---------------------------------------------------------------- dialogs
@@ -990,7 +1063,11 @@
       });
       // btnGetInfo exists only for a command that has a Cell, Map or Pad member, and it fills the
       // boxes those names match from the player's own cell, map and pad.
-      if (form.fields.some(function (field) { return /^(cell|map|pad)$/i.test(field.key); })) {
+      if (
+        form.fields.some(function (field) {
+          return /^(cell|map|pad)$/i.test(field.key);
+        })
+      ) {
         var getInfo = el('button', 'sheet-button', messages.getInfo);
         getInfo.type = 'button';
         getInfo.addEventListener('click', function () {
@@ -1002,9 +1079,14 @@
             form.fields.forEach(function (field) {
               var key = String(field.key).toLowerCase();
               if (key.indexOf('swf') !== -1 || key.indexOf('max') !== -1) return;
-              var next = key.indexOf('cell') !== -1 ? result.values.cell
-                : (key.indexOf('map') !== -1 ? result.values.map
-                : (key.indexOf('pad') !== -1 ? result.values.pad : undefined));
+              var next =
+                key.indexOf('cell') !== -1
+                  ? result.values.cell
+                  : key.indexOf('map') !== -1
+                    ? result.values.map
+                    : key.indexOf('pad') !== -1
+                      ? result.values.pad
+                      : undefined;
               if (next !== undefined && next !== null && inputs[field.key]) inputs[field.key].value = String(next);
             });
           });
@@ -1018,14 +1100,24 @@
       };
       var submit = function () {
         var values = {};
-        Object.keys(inputs).forEach(function (key) { values[key] = inputs[key].value; });
-        api.edit(index, values).then(function (next) { closeModal(); applyState(next); });
+        Object.keys(inputs).forEach(function (key) {
+          values[key] = inputs[key].value;
+        });
+        api.edit(index, values).then(function (next) {
+          closeModal();
+          applyState(next);
+        });
       };
       // txtCmd_KeyDown and the form's own handler: Enter is OK, Escape is Cancel.
       body.onkeydown = function (event) {
         if (event.target && event.target.tagName === 'BUTTON') return;
-        if (event.key === 'Escape') { event.preventDefault(); closeModal(); }
-        else if (event.key === 'Enter' && !event.altKey) { event.preventDefault(); submit(); }
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeModal();
+        } else if (event.key === 'Enter' && !event.altKey) {
+          event.preventDefault();
+          submit();
+        }
       };
       document.getElementById('modalOk').onclick = submit;
       document.getElementById('modalCancel').onclick = closeModal;
@@ -1147,7 +1239,9 @@
     slider.max = '100';
     slider.value = String(state && state.style ? state.style.commandsSize : 60);
     var sizeLabel = el('span', 'sheet-label', messages.size + ': ' + slider.value);
-    slider.addEventListener('input', function () { sizeLabel.textContent = messages.size + ': ' + slider.value; });
+    slider.addEventListener('input', function () {
+      sizeLabel.textContent = messages.size + ': ' + slider.value;
+    });
     body.appendChild(slider);
     body.appendChild(sizeLabel);
 
@@ -1160,7 +1254,11 @@
     var random = el('button', 'sheet-button', messages.randomColors);
     random.type = 'button';
     random.addEventListener('click', function () {
-      var parts = String(rgb.value || '').split(',').map(function (part) { return Number(part); });
+      var parts = String(rgb.value || '')
+        .split(',')
+        .map(function (part) {
+          return Number(part);
+        });
       var r = isFinite(parts[0]) ? parts[0] : 255;
       var g = isFinite(parts[1]) ? parts[1] : 255;
       var b = isFinite(parts[2]) ? parts[2] : 255;
@@ -1173,7 +1271,10 @@
     var reload = el('button', 'sheet-button', messages.reloadColors);
     reload.type = 'button';
     reload.addEventListener('click', function () {
-      api.style({ action: 'reload' }).then(function (next) { applyState(next); sync(); });
+      api.style({ action: 'reload' }).then(function (next) {
+        applyState(next);
+        sync();
+      });
     });
     body.appendChild(reload);
 
@@ -1186,10 +1287,18 @@
 
     document.getElementById('modalOk').textContent = messages.saveSize;
     document.getElementById('modalOk').onclick = function () {
-      api.style({ action: 'colour', name: picker.value, value: 'FF' + colour.value.replace('#', '').toUpperCase() })
-        .then(function () { return api.style({ action: 'centered', name: picker.value, value: centered.checked }); })
-        .then(function () { return api.style({ action: 'size', value: Number(slider.value) }); })
-        .then(function (next) { closeModal(); applyState(next); });
+      api
+        .style({ action: 'colour', name: picker.value, value: 'FF' + colour.value.replace('#', '').toUpperCase() })
+        .then(function () {
+          return api.style({ action: 'centered', name: picker.value, value: centered.checked });
+        })
+        .then(function () {
+          return api.style({ action: 'size', value: Number(slider.value) });
+        })
+        .then(function (next) {
+          closeModal();
+          applyState(next);
+        });
     };
     document.getElementById('modalCancel').onclick = closeModal;
   }
@@ -1222,7 +1331,9 @@
         var from = Math.min(current[0], index);
         var to = Math.max(current[current.length - 1], index);
         next = [];
-        for (var at = from; at <= to; at++) { next.push(at); }
+        for (var at = from; at <= to; at++) {
+          next.push(at);
+        }
       } else if (event.ctrlKey || event.metaKey) {
         // Ctrl toggles one row in or out of the selection.
         next = selectionOf(index);
@@ -1247,8 +1358,11 @@
       else if (event.key === 'ArrowDown') action = 'moveDown';
       else if (event.key === 'Delete') action = 'remove';
       else if (event.key === 'd' || event.key === 'D') action = 'duplicate';
-      else if (event.key === 'v' || event.key === 'V') { event.preventDefault(); openPaste(); return; }
-      else if (event.key === 'x' || event.key === 'X') {
+      else if (event.key === 'v' || event.key === 'V') {
+        event.preventDefault();
+        openPaste();
+        return;
+      } else if (event.key === 'x' || event.key === 'X') {
         // Ctrl+X cuts; with nothing selected there is nothing to cut (and no clipboard write).
         if (!(state && state.selection && state.selection.length)) return;
         action = 'cut';
@@ -1257,9 +1371,11 @@
         // reference: with no selection the press is a no-op and the clipboard is left alone.
         if (!(state && state.selection && state.selection.length)) return;
         action = event.shiftKey ? 'copyAsText' : 'copyJson';
-      }
-      else if (event.key === 's' || event.key === 'S') { event.preventDefault(); save(true); return; }
-      else return;
+      } else if (event.key === 's' || event.key === 'S') {
+        event.preventDefault();
+        save(true);
+        return;
+      } else return;
       event.preventDefault();
       api.key(action).then(applyState);
     });
@@ -1267,24 +1383,35 @@
     ['dragover', 'drop'].forEach(function (type) {
       list.addEventListener(type, function (event) {
         event.preventDefault();
-        if (type !== 'drop') { event.dataTransfer.dropEffect = 'copy'; return; }
+        if (type !== 'drop') {
+          event.dataTransfer.dropEffect = 'copy';
+          return;
+        }
         var files = [];
-        Array.prototype.forEach.call(event.dataTransfer.files || [], function (file) { files.push(file.path); });
+        Array.prototype.forEach.call(event.dataTransfer.files || [], function (file) {
+          files.push(file.path);
+        });
         api.drop(files).then(applyState);
       });
     });
   }
 
   function wireChrome() {
-    document.getElementById('open').addEventListener('click', function () { api.load(null).then(applyState); });
-    document.getElementById('save').addEventListener('click', function () { save(true); });
+    document.getElementById('open').addEventListener('click', function () {
+      api.load(null).then(applyState);
+    });
+    document.getElementById('save').addEventListener('click', function () {
+      save(true);
+    });
     // The left column is static markup, not a generated sheet control, so these buttons need
     // their own click wiring. Without it Remove, Clear, Up, Down and Find were dead controls.
     ['btnUp', 'btnDown', 'btnClear', 'btnRemove', 'btnSearchCmd'].forEach(function (id) {
       var node = document.getElementById(id);
       if (!node || node.dataset.wired) return;
       node.dataset.wired = '1';
-      node.addEventListener('click', function () { press(id); });
+      node.addEventListener('click', function () {
+        press(id);
+      });
     });
     document.getElementById('menu').addEventListener('click', function (event) {
       event.stopPropagation();
@@ -1295,7 +1422,10 @@
       if (!popup.hidden && !popup.contains(event.target)) popup.hidden = true;
     });
     var selector = document.getElementById('cbLists');
-    if (selector) selector.addEventListener('change', function () { select(selector.value); });
+    if (selector)
+      selector.addEventListener('change', function () {
+        select(selector.value);
+      });
   }
 
   /** The ticks and numbers that write Configuration straight away, and the two rename boxes. */
@@ -1372,7 +1502,11 @@
     var merge = document.getElementById('chkMerge');
     if (merge && !merge.dataset.wired) {
       merge.dataset.wired = '1';
-      merge.addEventListener('change', function () { api.setting('Merge', merge.checked).then(function (next) { state = Object.assign({}, state, next); }); });
+      merge.addEventListener('change', function () {
+        api.setting('Merge', merge.checked).then(function (next) {
+          state = Object.assign({}, state, next);
+        });
+      });
     }
     // chkEnableBot_CheckedChanged: the tick starts this window's bot and clears it stops it. A
     // refused start un-ticks itself and shows the reason, which is the reference's own refusal
@@ -1444,7 +1578,9 @@
       var node = document.getElementById(id);
       if (!node || node.dataset.wired) return;
       node.dataset.wired = '1';
-      node.addEventListener('change', function () { api.setting(id === 'txtAuthor' ? 'Author' : 'Description', node.value); });
+      node.addEventListener('change', function () {
+        api.setting(id === 'txtAuthor' ? 'Author' : 'Description', node.value);
+      });
     });
     wireRemembered();
     wireStatements();
@@ -1461,12 +1597,16 @@
     var specialToggle = document.getElementById('chkSpecial');
     if (specialToggle && !specialToggle.dataset.wired) {
       specialToggle.dataset.wired = '1';
-      specialToggle.addEventListener('change', function () { toggleSpecial(specialToggle); });
+      specialToggle.addEventListener('change', function () {
+        toggleSpecial(specialToggle);
+      });
     }
     var colourful = document.getElementById('colorfulCommands');
     if (colourful && !colourful.dataset.wired) {
       colourful.dataset.wired = '1';
-      colourful.addEventListener('change', function () { drawList(); });
+      colourful.addEventListener('change', function () {
+        drawList();
+      });
     }
     drawLabelList();
   }
@@ -1484,7 +1624,10 @@
           if (node.type === 'radio' && node.name) {
             Array.prototype.forEach.call(
               document.querySelectorAll('input[type="radio"][name="' + node.name + '"]'),
-              function (other) { remembered[other.id] = other.checked; });
+              function (other) {
+                remembered[other.id] = other.checked;
+              }
+            );
           }
           syncRules();
         });
@@ -1594,27 +1737,32 @@
 
   // ---------------------------------------------------------------- boot
 
-  api.sheet().then(function (loaded) {
-    sheet = loaded;
-    return api.messages();
-  }).then(function (loaded) {
-    messages = Object.assign(messages, loaded || {});
-    document.getElementById('open').textContent = messages.load;
-    document.getElementById('save').textContent = messages.save;
-    document.getElementById('modalOk').textContent = messages.ok;
-    document.getElementById('modalCancel').textContent = messages.cancel;
-    document.getElementById('modalRaw').textContent = messages.raw;
-    document.title = messages.title;
-    buildSheet();
-    wireList();
-    wireChrome();
-    return api.style({ action: 'read' });
-  }).then(function (style) {
-    state = style;
-    drawList();
-    applyConfiguration();
-    setStatus(messages.empty + ' ' + messages.rowHint, false);
-  }).catch(function (error) {
-    setStatus(String(error && error.message ? error.message : error), true);
-  });
+  api
+    .sheet()
+    .then(function (loaded) {
+      sheet = loaded;
+      return api.messages();
+    })
+    .then(function (loaded) {
+      messages = Object.assign(messages, loaded || {});
+      document.getElementById('open').textContent = messages.load;
+      document.getElementById('save').textContent = messages.save;
+      document.getElementById('modalOk').textContent = messages.ok;
+      document.getElementById('modalCancel').textContent = messages.cancel;
+      document.getElementById('modalRaw').textContent = messages.raw;
+      document.title = messages.title;
+      buildSheet();
+      wireList();
+      wireChrome();
+      return api.style({ action: 'read' });
+    })
+    .then(function (style) {
+      state = style;
+      drawList();
+      applyConfiguration();
+      setStatus(messages.empty + ' ' + messages.rowHint, false);
+    })
+    .catch(function (error) {
+      setStatus(String(error && error.message ? error.message : error), true);
+    });
 })();

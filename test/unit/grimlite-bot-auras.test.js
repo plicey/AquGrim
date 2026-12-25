@@ -70,12 +70,20 @@ const SELF_KEY = 'p:' + SELF;
 
 // A store with its clock under the test's own control, so expiry is asserted without waiting.
 function store(clock) {
-  return auras.createAuraStore({ now: function () { return clock ? clock.at : 0; } });
+  return auras.createAuraStore({
+    now: function () {
+      return clock ? clock.at : 0;
+    }
+  });
 }
 
 // The two reads a statement makes, over the keyed managers.
-function selfValue(cache, name) { return cache.value(SELF_KEY, name); }
-function selfRemaining(cache, name) { return cache.remaining(SELF_KEY, name); }
+function selfValue(cache, name) {
+  return cache.value(SELF_KEY, name);
+}
+function selfRemaining(cache, name) {
+  return cache.remaining(SELF_KEY, name);
+}
 
 // ------------------------------------------------------------------ the cache (AuraSystem.cs)
 
@@ -116,8 +124,7 @@ test('a frame carrying the HUD stk count uses it instead of the effect val', () 
   // King's Echo sends `val: 24, stk: 8`: val is the effect value, stk is the 8 stacks the icon
   // shows. The reference cache stored val; modern frames carry the display count beside it.
   const cache = store();
-  cache.observe(fromServer(auraFrame('p:' + SELF,
-    auraOf('Residual Energy', 24, 10, { stk: 8 }))));
+  cache.observe(fromServer(auraFrame('p:' + SELF, auraOf('Residual Energy', 24, 10, { stk: 8 }))));
   assert.strictEqual(selfValue(cache, 'Residual Energy'), 8);
   assert.strictEqual(selfRemaining(cache, 'Residual Energy'), 10000);
 });
@@ -125,15 +132,13 @@ test('a frame carrying the HUD stk count uses it instead of the effect val', () 
 test('a repeated stk frame is idempotent, so duplicate delivery cannot inflate the stacks', () => {
   const clock = { at: 0 };
   const cache = store(clock);
-  const frame = fromServer(auraFrame('p:' + SELF,
-    auraOf('Residual Energy', 24, 10, { stk: 8, isNew: false })));
+  const frame = fromServer(auraFrame('p:' + SELF, auraOf('Residual Energy', 24, 10, { stk: 8, isNew: false })));
   cache.observe(frame);
   cache.observe(frame);
   cache.observe(frame);
   assert.strictEqual(selfValue(cache, 'Residual Energy'), 8);
   clock.at = 3000;
-  cache.observe(fromServer(auraFrame('p:' + SELF,
-    auraOf('Residual Energy', 99, 10, { stk: 3, isNew: false }))));
+  cache.observe(fromServer(auraFrame('p:' + SELF, auraOf('Residual Energy', 99, 10, { stk: 3, isNew: false }))));
   assert.strictEqual(selfValue(cache, 'Residual Energy'), 3, 'a later HUD count replaces it');
 });
 
@@ -142,18 +147,19 @@ test('a stk update on a live aura keeps its own duration, not a shorter frame du
   const cache = store(clock);
   cache.observe(fromServer(auraFrame('p:' + SELF, auraOf('Residual Energy', 24, 10, { stk: 8 }))));
   clock.at = 3000;
-  cache.observe(fromServer(auraFrame('p:' + SELF,
-    auraOf('Residual Energy', 24, 2, { stk: 5, isNew: false }))));
+  cache.observe(fromServer(auraFrame('p:' + SELF, auraOf('Residual Energy', 24, 2, { stk: 5, isNew: false }))));
   assert.strictEqual(selfValue(cache, 'Residual Energy'), 5);
-  assert.strictEqual(selfRemaining(cache, 'Residual Energy'), 10000,
-    'the aura own 10 s, not the 2 s the frame carried');
+  assert.strictEqual(
+    selfRemaining(cache, 'Residual Energy'),
+    10000,
+    'the aura own 10 s, not the 2 s the frame carried'
+  );
 });
 
 test('a stk value that is not a number leaves the reference val rule in place', () => {
   const cache = store();
   cache.observe(fromServer(CHI));
-  cache.observe(fromServer(auraFrame('p:' + SELF,
-    auraOf('Chi', 1, 10, { stk: 'n/a', isNew: false }))));
+  cache.observe(fromServer(auraFrame('p:' + SELF, auraOf('Chi', 1, 10, { stk: 'n/a', isNew: false }))));
   assert.strictEqual(selfValue(cache, 'Chi'), 3, 'the val-one increment still applies');
 });
 
@@ -171,12 +177,15 @@ test('a stack increment re-arms from the aura own duration, not from the frame b
   // carried a shorter one must not shorten an aura that is still running.
   const clock = { at: 0 };
   const cache = store(clock);
-  cache.observe(fromServer(CHI));                        // Chi, 10 s
+  cache.observe(fromServer(CHI)); // Chi, 10 s
   clock.at = 3000;
   cache.observe(fromServer(auraFrame('p:' + SELF, auraOf('Chi', 1, 2, { isNew: false }))));
   assert.strictEqual(selfValue(cache, 'Chi'), 3, 'the stack went up');
-  assert.strictEqual(selfRemaining(cache, 'Chi'), 10000,
-    'the aura own 10 s, re-armed from now - not the 2 s the frame carried');
+  assert.strictEqual(
+    selfRemaining(cache, 'Chi'),
+    10000,
+    'the aura own 10 s, re-armed from now - not the 2 s the frame carried'
+  );
 });
 
 test('a fractional stack at or under one reads as one, the reference own clamp', () => {
@@ -201,10 +210,14 @@ test('aura- names the aura it removes, in the singular shape the reference reads
   // Flash.cs: cmd == "aura-" and action["aura"]["nam"] removes by name.
   const cache = store();
   cache.observe(fromServer(CHI));
-  cache.observe(fromServer(rawFrame({
-    cmd: 'aura-',
-    a: [{ cmd: 'aura-', tInf: 'p:' + SELF, aura: { nam: 'Chi' } }]
-  })));
+  cache.observe(
+    fromServer(
+      rawFrame({
+        cmd: 'aura-',
+        a: [{ cmd: 'aura-', tInf: 'p:' + SELF, aura: { nam: 'Chi' } }]
+      })
+    )
+  );
   assert.strictEqual(selfValue(cache, 'Chi'), 0);
 });
 
@@ -213,10 +226,14 @@ test('a removal that lists its auras is read too, as the game own handler reads 
   // [resObj.aura] : []) - the two shapes carry the same field, so the same name comes out.
   const cache = store();
   cache.observe(fromServer(CHI));
-  cache.observe(fromServer(rawFrame({
-    cmd: 'aura-',
-    a: [{ cmd: 'aura-', tInf: 'p:' + SELF, auras: [{ nam: 'Chi' }] }]
-  })));
+  cache.observe(
+    fromServer(
+      rawFrame({
+        cmd: 'aura-',
+        a: [{ cmd: 'aura-', tInf: 'p:' + SELF, auras: [{ nam: 'Chi' }] }]
+      })
+    )
+  );
   assert.strictEqual(selfValue(cache, 'Chi'), 0);
 });
 
@@ -240,9 +257,15 @@ test('an aura frame whose action is the payload itself is read as well', () => {
   // The game's own handler reaches handleAuraEvent with the payload itself when b.o.cmd is the
   // aura command (World.as), and it carries the same fields - the same derivation one level up.
   const cache = store();
-  cache.observe(fromServer(rawFrame({
-    cmd: 'aura+', tInf: 'p:' + SELF, auras: [auraOf('Chi', 2, 10)]
-  })));
+  cache.observe(
+    fromServer(
+      rawFrame({
+        cmd: 'aura+',
+        tInf: 'p:' + SELF,
+        auras: [auraOf('Chi', 2, 10)]
+      })
+    )
+  );
   assert.strictEqual(selfValue(cache, 'Chi'), 2);
 });
 
@@ -299,8 +322,11 @@ test('a clear is the self cache own: a monster keeps its auras through both of t
 
   cache.observe(fromClient('%xt%zm%firstJoin%1%'));
   assert.strictEqual(selfValue(cache, 'Chi'), 0);
-  assert.strictEqual(cache.value('m:2', 'Focus'), 1,
-    'a forced clear is still SelfAura.ClearAllAura(true), not a clear of every keyed cache');
+  assert.strictEqual(
+    cache.value('m:2', 'Focus'),
+    1,
+    'a forced clear is still SelfAura.ClearAllAura(true), not a clear of every keyed cache'
+  );
 });
 
 test('another player is a key the cache does not keep once the character is known', () => {
@@ -324,8 +350,7 @@ test('a first join clears every aura, which is what the reference does on it', (
   cache.observe(fromServer(auraFrame('p:' + SELF, auraOf('Fate of the Void', 1, 60))));
   assert.strictEqual(selfValue(cache, 'Fate of the Void'), 1);
   cache.observe(fromClient('  %xt%zm%firstJoin%1%  '));
-  assert.strictEqual(selfValue(cache, 'Fate of the Void'), 0,
-    'the force-clean clear is not the keep-list one');
+  assert.strictEqual(selfValue(cache, 'Fate of the Void'), 0, 'the force-clean clear is not the keep-list one');
 });
 
 test('a respawn clears them too, which is the effect the reference reaches for on one', () => {
@@ -337,8 +362,7 @@ test('a respawn clears them too, which is the effect the reference reaches for o
   cache.observe(fromServer(auraFrame('p:' + SELF, auraOf('Fate of the Void', 1, 60))));
   assert.strictEqual(selfValue(cache, 'Fate of the Void'), 1);
   cache.observe(fromClient('%xt%zm%resPlayerTimed%1%'));
-  assert.strictEqual(selfValue(cache, 'Fate of the Void'), 0,
-    'a respawn clear is not the keep-list one either');
+  assert.strictEqual(selfValue(cache, 'Fate of the Void'), 0, 'a respawn clear is not the keep-list one either');
 });
 
 test('an animation message is kept lowercased, the way the anims handler keeps it', () => {
@@ -394,8 +418,12 @@ function engineWith(answers) {
   });
   const made = engineModel.createEngine({
     session: session,
-    sleep: function () { return Promise.resolve(); },
-    log: function (line) { records.push(line); }
+    sleep: function () {
+      return Promise.resolve();
+    },
+    log: function (line) {
+      records.push(line);
+    }
   });
   made.asked = asked;
   made.records = records;
@@ -415,45 +443,64 @@ function botOf(commands) {
 
 // The read one statement made, ignoring the engine's own per-tick reads (signedIn, alive, ready).
 function readBy(made, name) {
-  const found = made.asked.filter(function (a) { return a.name === name; });
+  const found = made.asked.filter(function (a) {
+    return a.name === name;
+  });
   return found.length ? found[found.length - 1] : null;
 }
 
 // A session that answers every read these statements make, with per-test overrides.
 function auraAnswers(overrides) {
-  return Object.assign({
-    signedIn: true,
-    alive: true,
-    ready: true,
-    username: 'Tester',
-    selfAura: 0,
-    targetAura: 0,
-    monsterAuraDuration: 0,
-    hasTarget: true,
-    targetHealth: 100,
-    state: 1,
-    lastAnimationMessage: '',
-    consumeAnimation: undefined
-  }, overrides || {});
+  return Object.assign(
+    {
+      signedIn: true,
+      alive: true,
+      ready: true,
+      username: 'Tester',
+      selfAura: 0,
+      targetAura: 0,
+      monsterAuraDuration: 0,
+      hasTarget: true,
+      targetHealth: 100,
+      state: 1,
+      lastAnimationMessage: '',
+      consumeAnimation: undefined
+    },
+    overrides || {}
+  );
 }
 
 test('the classes this ticket owns are exactly the handlers it registers', () => {
   const owned = [
-    'CmdPlayerAuraEquals', 'CmdPlayerAuraGreaterThan', 'CmdPlayerAuraLessThan',
-    'CmdTargetAuraEquals', 'CmdTargetAuraGreaterThan', 'CmdTargetAuraLessThan',
+    'CmdPlayerAuraEquals',
+    'CmdPlayerAuraGreaterThan',
+    'CmdPlayerAuraLessThan',
+    'CmdTargetAuraEquals',
+    'CmdTargetAuraGreaterThan',
+    'CmdTargetAuraLessThan',
     'CmdTargetAuraDuration',
-    'CmdHasTarget', 'CmdNotHasTarget',
-    'CmdTargetHealthGreaterThan', 'CmdTargetHealthLessThan', 'CmdTargetHealthBetween',
-    'CmdInCombat', 'CmdNotInCombat',
-    'CmdSpecialAnims', 'CmdNameEquals', 'CmdDelayedAnims'
+    'CmdHasTarget',
+    'CmdNotHasTarget',
+    'CmdTargetHealthGreaterThan',
+    'CmdTargetHealthLessThan',
+    'CmdTargetHealthBetween',
+    'CmdInCombat',
+    'CmdNotInCombat',
+    'CmdSpecialAnims',
+    'CmdNameEquals',
+    'CmdDelayedAnims'
   ];
   assert.deepStrictEqual(Object.keys(statements.handlers).sort(), owned.slice().sort());
-  const rows = catalog.STATEMENTS.map(function (row) { return row.className; });
-  Object.keys(statements.handlers).filter(function (className) {
-    return className !== 'CmdDelayedAnims';
-  }).forEach(function (className) {
-    assert.ok(rows.indexOf(className) !== -1, className + ' is not a statement the reference ships');
+  const rows = catalog.STATEMENTS.map(function (row) {
+    return row.className;
   });
+  Object.keys(statements.handlers)
+    .filter(function (className) {
+      return className !== 'CmdDelayedAnims';
+    })
+    .forEach(function (className) {
+      assert.ok(rows.indexOf(className) !== -1, className + ' is not a statement the reference ships');
+    });
 });
 
 test('a player aura equality holds or skips exactly where the reference does', async () => {
@@ -549,14 +596,20 @@ test('a monster aura duration compares in milliseconds and skips when there is n
 
 test('both operands of an aura statement may come from variables', async () => {
   // CmdPlayerAuraEquals: IsVar(Value1) ? Tempvariable[GetVar(Value1)] : Value1, for each value.
-  const made = engineWith(auraAnswers({
-    selfAura: function (name) { return name === 'Aura of Doom' ? 5 : 0; }
-  }));
-  await made.start(botOf([
-    catalog.makeStatement('CmdSetVar', 'aura', 'Aura of Doom'),
-    statement('CmdPlayerAuraEquals', '[aura]', '[stacks]'),
-    { $type: 'x' }
-  ]));
+  const made = engineWith(
+    auraAnswers({
+      selfAura: function (name) {
+        return name === 'Aura of Doom' ? 5 : 0;
+      }
+    })
+  );
+  await made.start(
+    botOf([
+      catalog.makeStatement('CmdSetVar', 'aura', 'Aura of Doom'),
+      statement('CmdPlayerAuraEquals', '[aura]', '[stacks]'),
+      { $type: 'x' }
+    ])
+  );
   await made.tick();
   made.vars().stacks = '5';
   await made.tick();
@@ -654,8 +707,12 @@ test('with nothing targeted the statement own Default decides, rather than guess
   await holds.start(botOf([statement('CmdTargetHealthGreaterThan', '500', 'true'), { $type: 'x' }]));
   await holds.tick();
   assert.strictEqual(holds.index(), 1, 'Default true holds with nothing targeted');
-  assert.ok(!holds.asked.some(function (a) { return a.name === 'targetHealth'; }),
-    'no health is read from a target that is not there');
+  assert.ok(
+    !holds.asked.some(function (a) {
+      return a.name === 'targetHealth';
+    }),
+    'no health is read from a target that is not there'
+  );
 
   const skips = engineWith(auraAnswers({ hasTarget: false }));
   await skips.start(botOf([statement('CmdTargetHealthGreaterThan', '500', 'false'), { $type: 'x' }]));
@@ -712,15 +769,23 @@ test('Special Anims holds on any of its comma-separated terms, and consumes the 
   await made.start(botOf([statement('CmdSpecialAnims', 'resist, earth shakes', ''), { $type: 'x' }]));
   await made.tick();
   assert.strictEqual(made.index(), 1, 'the second term matches');
-  assert.ok(made.asked.some(function (a) { return a.name === 'consumeAnimation'; }),
-    'a match consumes the message so it cannot match forever');
+  assert.ok(
+    made.asked.some(function (a) {
+      return a.name === 'consumeAnimation';
+    }),
+    'a match consumes the message so it cannot match forever'
+  );
 
   const noMatch = engineWith(auraAnswers({ lastAnimationMessage: 'something else' }));
   await noMatch.start(botOf([statement('CmdSpecialAnims', 'resist', ''), { $type: 'x' }]));
   await noMatch.tick();
   assert.strictEqual(noMatch.index(), 2);
-  assert.ok(!noMatch.asked.some(function (a) { return a.name === 'consumeAnimation'; }),
-    'nothing was consumed, so a later frame can still match');
+  assert.ok(
+    !noMatch.asked.some(function (a) {
+      return a.name === 'consumeAnimation';
+    }),
+    'nothing was consumed, so a later frame can still match'
+  );
 
   const blank = engineWith(auraAnswers({ lastAnimationMessage: 'the earth shakes' }));
   await blank.start(botOf([statement('CmdSpecialAnims', '  ', ''), { $type: 'x' }]));
@@ -737,33 +802,61 @@ test('Special Anims with a skill index casts through ForceUseSkill and never ski
   // forced - which is what tells the reference's own retry apart from its success path.
   let ready = 500;
   let casts = 0;
-  const made = engineWith(auraAnswers({
-    lastAnimationMessage: 'resist',
-    skillAvailable: function () { return ready; },
-    forceUseSkill: function () { casts++; ready = 4000; return true; }
-  }));
+  const made = engineWith(
+    auraAnswers({
+      lastAnimationMessage: 'resist',
+      skillAvailable: function () {
+        return ready;
+      },
+      forceUseSkill: function () {
+        casts++;
+        ready = 4000;
+        return true;
+      }
+    })
+  );
   await made.start(botOf([statement('CmdSpecialAnims', 'resist', '3'), { $type: 'x' }]));
   await made.tick();
   assert.strictEqual(made.index(), 1, 'skill mode never skips');
-  assert.deepStrictEqual(made.asked.filter(function (one) { return one.name === 'forceUseSkill'; })
-    .map(function (one) { return one.args; }), [['3']],
-    'a cast that lands leaves the skill cooling down, which is what stops the retry');
+  assert.deepStrictEqual(
+    made.asked
+      .filter(function (one) {
+        return one.name === 'forceUseSkill';
+      })
+      .map(function (one) {
+        return one.args;
+      }),
+    [['3']],
+    'a cast that lands leaves the skill cooling down, which is what stops the retry'
+  );
   assert.strictEqual(casts, 1, 'so it is forced exactly once');
-  assert.ok(made.asked.some(function (one) { return one.name === 'skillAvailable'; }),
-    'and its readiness is what gates the cast');
+  assert.ok(
+    made.asked.some(function (one) {
+      return one.name === 'skillAvailable';
+    }),
+    'and its readiness is what gates the cast'
+  );
 });
 
 test('a read that cannot be established is reported, and never answers for the game', async () => {
   // The engine's contract is hold-or-skip; a statement that cannot be evaluated must take neither
   // branch silently, so it reports the reason and does not hold.
-  const made = engineWith(auraAnswers({
-    selfAura: function () { return new Error('the game bridge did not attach'); }
-  }));
+  const made = engineWith(
+    auraAnswers({
+      selfAura: function () {
+        return new Error('the game bridge did not attach');
+      }
+    })
+  );
   await made.start(botOf([statement('CmdPlayerAuraEquals', 'Chi', '1'), { $type: 'x' }]));
   await made.tick();
   assert.strictEqual(made.index(), 2, 'it does not hold');
-  assert.ok(made.records.some(function (line) { return /did not attach/.test(line); }),
-    'and it says why: ' + made.records.join(' | '));
+  assert.ok(
+    made.records.some(function (line) {
+      return /did not attach/.test(line);
+    }),
+    'and it says why: ' + made.records.join(' | ')
+  );
 });
 
 test('the engine registers these handlers under the classes the reference declares', () => {
@@ -780,8 +873,12 @@ test('the engine registers these handlers under the classes the reference declar
 function fakeBridge(answers) {
   const asked = [];
   return {
-    asked: function () { return asked; },
-    attach: function () { return Promise.resolve({ ok: true }); },
+    asked: function () {
+      return asked;
+    },
+    attach: function () {
+      return Promise.resolve({ ok: true });
+    },
     call: function (name, args) {
       asked.push({ name: name, args: args });
       const path = (args || [])[0];
@@ -794,8 +891,9 @@ function fakeBridge(answers) {
       asked.push({ name: name, args: (args || []).slice() });
       if (Object.prototype.hasOwnProperty.call(answers, name)) return Promise.resolve(answers[name]);
       const row = surface.SURFACE[name];
-      return Promise.reject(new Error('no helper named "' + name + '" is implemented: ' +
-        ((row && row.why) || 'no row')));
+      return Promise.reject(
+        new Error('no helper named "' + name + '" is implemented: ' + ((row && row.why) || 'no row'))
+      );
     }
   };
 }
@@ -808,27 +906,45 @@ function fakeTap() {
     on: function (event, listener) {
       assert.strictEqual(event, 'frame');
       listeners.push(listener);
-      return function () { released++; listeners.splice(listeners.indexOf(listener), 1); };
+      return function () {
+        released++;
+        listeners.splice(listeners.indexOf(listener), 1);
+      };
     },
-    emit: function (frame) { listeners.slice().forEach(function (l) { l(frame); }); },
-    listening: function () { return listeners.length; },
-    released: function () { return released; }
+    emit: function (frame) {
+      listeners.slice().forEach(function (l) {
+        l(frame);
+      });
+    },
+    listening: function () {
+      return listeners.length;
+    },
+    released: function () {
+      return released;
+    }
   };
 }
 
 function sessionOver(answers, options) {
   const bridge = fakeBridge(answers);
   const tap = fakeTap();
-  const session = sessionModel.createSession(Object.assign({
-    bridge: bridge,
-    packets: tap,
-    log: function () {}
-  }, options || {}));
+  const session = sessionModel.createSession(
+    Object.assign(
+      {
+        bridge: bridge,
+        packets: tap,
+        log: function () {}
+      },
+      options || {}
+    )
+  );
   return { session: session, bridge: bridge, tap: tap };
 }
 
 function settle() {
-  return new Promise(function (resolve) { setImmediate(resolve); });
+  return new Promise(function (resolve) {
+    setImmediate(resolve);
+  });
 }
 
 test('the target, state and identity reads are the loader names the surface implements', async () => {
@@ -837,7 +953,9 @@ test('the target, state and identity reads are the loader names the surface impl
   assert.strictEqual(await made.session.targetHealth(), 777);
   assert.strictEqual(await made.session.state(), 2);
   assert.strictEqual(await made.session.selfId(), SELF);
-  const names = made.bridge.asked().map(function (a) { return a.name; });
+  const names = made.bridge.asked().map(function (a) {
+    return a.name;
+  });
   ['HasTarget', 'GetTargetHealth', 'State', 'UserID'].forEach(function (name) {
     assert.ok(names.indexOf(name) !== -1, name + ' is a name the session asks for');
     assert.ok(surface.implemented().indexOf(name) !== -1, name + ' must be implemented by #48');
@@ -889,8 +1007,10 @@ test('a monster aura duration is read from the tapped cache by monster id', asyn
   // (the store's own clock is injected by the tests above), so the few milliseconds between the
   // frame and this read are already spent - the unit is what is asserted here, not an instant.
   const left = await made.session.monsterAuraDuration(2, 'Focus');
-  assert.ok(left <= 4000 && left > 3900,
-    'the wire own seconds became milliseconds, minus the time since the frame: ' + left);
+  assert.ok(
+    left <= 4000 && left > 3900,
+    'the wire own seconds became milliseconds, minus the time since the frame: ' + left
+  );
   assert.strictEqual(await made.session.monsterAuraDuration(2, 'Nothing'), 0);
 });
 
@@ -913,21 +1033,28 @@ test('a window that goes away gives its tap subscription back', async () => {
 
 test('a session with no tap refuses the aura reads, naming what is missing', async () => {
   const session = sessionModel.createSession({ bridge: fakeBridge({}), log: function () {} });
-  await assert.rejects(function () { return session.selfAura('Chi'); }, /packet tap/i);
-  await assert.rejects(function () { return session.monsterAuraDuration(2, 'Focus'); }, /packet tap/i);
+  await assert.rejects(function () {
+    return session.selfAura('Chi');
+  }, /packet tap/i);
+  await assert.rejects(function () {
+    return session.monsterAuraDuration(2, 'Focus');
+  }, /packet tap/i);
 });
 
 test('a tap that refuses to subscribe is a refusal here too, in the tap own words', async () => {
   const refusing = {
-    on: function () { throw new Error('the packet tap is not available in this app session'); }
+    on: function () {
+      throw new Error('the packet tap is not available in this app session');
+    }
   };
   const session = sessionModel.createSession({
     bridge: fakeBridge({}),
     packets: refusing,
     log: function () {}
   });
-  await assert.rejects(function () { return session.selfAura('Chi'); },
-    /not available in this app session/);
+  await assert.rejects(function () {
+    return session.selfAura('Chi');
+  }, /not available in this app session/);
 });
 
 test('a loader read that answers something which is not a number is a refusal, not a value', async () => {
@@ -936,19 +1063,25 @@ test('a loader read that answers something which is not a number is a refusal, n
     packets: fakeTap(),
     log: function () {}
   });
-  await assert.rejects(function () { return session.state(); }, /not a number/);
+  await assert.rejects(function () {
+    return session.state();
+  }, /not a number/);
 
   const nothing = sessionModel.createSession({
     bridge: fakeBridge({ GetTargetHealth: null }),
     packets: fakeTap(),
     log: function () {}
   });
-  await assert.rejects(function () { return nothing.targetHealth(); }, /answered nothing/);
+  await assert.rejects(function () {
+    return nothing.targetHealth();
+  }, /answered nothing/);
 });
 
 test('a target id the game did not answer as a number is reported rather than read as zero', async () => {
   const made = sessionOver({ HasTarget: true, 'world.myAvatar.target.objData.MonMapID': 'soon' });
-  await assert.rejects(function () { return made.session.targetId(); }, /not a number/);
+  await assert.rejects(function () {
+    return made.session.targetId();
+  }, /not a number/);
 });
 
 test('every loader name and body this ticket relies on is recorded with its source', () => {
@@ -970,10 +1103,11 @@ test('the surface points its two aura lookups at the tap rather than at a path',
   // refused, with a reason that says where the answer comes from instead.
   ['GetAurasValue', 'AuraDuration'].forEach(function (name) {
     assert.ok(surface.SURFACE[name].why, name + ' is refused');
-    assert.strictEqual(surface.implemented().indexOf(name), -1,
-      name + ' must not claim to be implemented');
-    assert.ok(/tap/.test(surface.SURFACE[name].why),
-      name + ' names the tap as its replacement: ' + surface.SURFACE[name].why);
+    assert.strictEqual(surface.implemented().indexOf(name), -1, name + ' must not claim to be implemented');
+    assert.ok(
+      /tap/.test(surface.SURFACE[name].why),
+      name + ' names the tap as its replacement: ' + surface.SURFACE[name].why
+    );
   });
 });
 
@@ -981,24 +1115,29 @@ test('the plugin builds its bot sessions with the packet tap wired in', () => {
   // The aura statements are only as good as the wiring: a session created without the tap refuses
   // every aura read (and says so), which is a whole half of this ticket going missing while the
   // tests above still pass against their own fakes. So the plugin's own factory is read here.
-  const source = require('fs').readFileSync(
-    require('path').join(__dirname, '../../src/client/main.js'), 'utf8');
+  const source = require('fs').readFileSync(require('path').join(__dirname, '../../src/client/main.js'), 'utf8');
   const call = source.slice(source.indexOf('createSession: function'));
   const body = call.slice(0, call.indexOf('log: function (line)'));
-  assert.ok(/packets:\s*host\.packets/.test(body),
-    'the session factory must hand host.packets to createSession: ' + body);
+  assert.ok(
+    /packets:\s*host\.packets/.test(body),
+    'the session factory must hand host.packets to createSession: ' + body
+  );
   assert.ok(/createSession\(\{/.test(body), 'and it must be the session factory: ' + body);
 });
 
 test('repeated combat aura messages retain one entry per distinct match until consumed', () => {
   const cache = store();
   cache.setSelf(SELF_KEY);
-  const frames = ['Chi applied', 'Focus applied'].map(message =>
-    fromServer(auraFrame(SELF_KEY, auraOf('Chi', 2, 10, { msgOn: message }))));
+  const frames = ['Chi applied', 'Focus applied'].map((message) =>
+    fromServer(auraFrame(SELF_KEY, auraOf('Chi', 2, 10, { msgOn: message })))
+  );
   for (let block = 0; block < 3; block++) {
     for (let i = 0; i < 10000; i++) cache.observe(frames[i % frames.length]);
-    assert.equal(cache.lastAuraMessages().length, 2,
-      'repeated messages must not accumulate or increase each statement read');
+    assert.equal(
+      cache.lastAuraMessages().length,
+      2,
+      'repeated messages must not accumulate or increase each statement read'
+    );
     assert.deepStrictEqual(cache.lastAuraMessages(), ['Chi applied', 'Focus applied']);
   }
   const snapshot = cache.lastAuraMessages();
@@ -1012,7 +1151,11 @@ test('repeated combat aura messages retain one entry per distinct match until co
 
 test('the snapshot the page loop receives carries stacks and expiry, not a second cache', () => {
   let clock = 1000;
-  const cache = auras.createAuraStore({ now: function () { return clock; } });
+  const cache = auras.createAuraStore({
+    now: function () {
+      return clock;
+    }
+  });
   cache.observe(fromServer(CHI));
   const live = cache.snapshot();
   assert.strictEqual(live[SELF_KEY].chi.v, 2, 'the clamped stack');
@@ -1024,7 +1167,11 @@ test('the snapshot the page loop receives carries stacks and expiry, not a secon
 test('a tap change wakes the aura watcher and the snapshot is what it reads', () => {
   let tap = null;
   const session = sessionModel.createSession({
-    bridge: { loaderCall: async function () { return null; } },
+    bridge: {
+      loaderCall: async function () {
+        return null;
+      }
+    },
     packets: {
       on: function (event, listener) {
         assert.strictEqual(event, 'frame');
@@ -1034,7 +1181,9 @@ test('a tap change wakes the aura watcher and the snapshot is what it reads', ()
     }
   });
   let woken = 0;
-  const release = session.onAura(function () { woken++; });
+  const release = session.onAura(function () {
+    woken++;
+  });
   tap(fromServer(CHI));
   assert.strictEqual(woken, 1);
   const map = session.auraSnapshot().map;
@@ -1047,7 +1196,11 @@ test('a tap change wakes the aura watcher and the snapshot is what it reads', ()
 test('an aura watcher released during dispatch is skipped, like a drop watcher', () => {
   let tap = null;
   const session = sessionModel.createSession({
-    bridge: { loaderCall: async function () { return null; } },
+    bridge: {
+      loaderCall: async function () {
+        return null;
+      }
+    },
     packets: {
       on: function (event, listener) {
         tap = listener;
@@ -1057,8 +1210,12 @@ test('an aura watcher released during dispatch is skipped, like a drop watcher',
   });
   let bCalls = 0;
   let releaseB = function () {};
-  session.onAura(function () { releaseB(); });
-  releaseB = session.onAura(function () { bCalls++; });
+  session.onAura(function () {
+    releaseB();
+  });
+  releaseB = session.onAura(function () {
+    bCalls++;
+  });
   tap(fromServer(CHI));
   assert.strictEqual(bCalls, 0, 'the released watcher does not run in the same dispatch');
 });
@@ -1073,13 +1230,13 @@ test('the session batches skill readiness into one bridge hop', async () => {
         return {
           ok: true,
           value: [
-            { ok: true, value: JSON.stringify(500) },   // skill 1 cd
-            { ok: true, value: JSON.stringify(now) },   // skill 1 ts
-            { ok: true, value: JSON.stringify(0) },     // skill 2 cd
-            { ok: true, value: JSON.stringify(now) },   // skill 2 ts
-            { ok: true, value: JSON.stringify(0) },     // GCD
-            { ok: true, value: JSON.stringify(now) },   // GCDTS
-            { ok: true, value: JSON.stringify(0) }      // haste
+            { ok: true, value: JSON.stringify(500) }, // skill 1 cd
+            { ok: true, value: JSON.stringify(now) }, // skill 1 ts
+            { ok: true, value: JSON.stringify(0) }, // skill 2 cd
+            { ok: true, value: JSON.stringify(now) }, // skill 2 ts
+            { ok: true, value: JSON.stringify(0) }, // GCD
+            { ok: true, value: JSON.stringify(now) }, // GCDTS
+            { ok: true, value: JSON.stringify(0) } // haste
           ]
         };
       }
@@ -1112,14 +1269,18 @@ test('a readiness batch with a refused cell is unreadable, not a ready skill', a
       }
     }
   });
-  assert.strictEqual(await session.skillsAvailable(['1', '2']), null,
-    'one failed cell makes the whole readiness batch unreadable');
+  assert.strictEqual(
+    await session.skillsAvailable(['1', '2']),
+    null,
+    'one failed cell makes the whole readiness batch unreadable'
+  );
 });
 
 test('the packet reader decodes the live SmartFox compressed-drop format and refuses invalid data', () => {
   const reader = require('../../src/client/bot/auras.js').frameText;
-  const wire = require('fs').readFileSync(require('path').join(__dirname,
-    '../fixtures/grimlite-drops/dropItem-compressed.txt'), 'utf8').trim();
+  const wire = require('fs')
+    .readFileSync(require('path').join(__dirname, '../fixtures/grimlite-drops/dropItem-compressed.txt'), 'utf8')
+    .trim();
   const payload = JSON.parse(reader(Buffer.from(wire))).b.o;
   assert.strictEqual(payload.cmd, 'dropItem');
   assert.strictEqual(payload.items[4713].sName, 'Unidentified 4');

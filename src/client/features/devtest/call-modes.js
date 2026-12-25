@@ -7,9 +7,9 @@
 //   Get/Set Object -> Flash.SetGameObject(fn, value) then Flash.GetGameObject(fn)
 
 const MODES = [
-    { id: 'grimoire', label: 'Grimoire' },
-    { id: 'callFunction', label: 'Call Func' },
-    { id: 'getSetObject', label: 'Get/Set Object' }
+  { id: 'grimoire', label: 'Grimoire' },
+  { id: 'callFunction', label: 'Call Func' },
+  { id: 'getSetObject', label: 'Get/Set Object' }
 ];
 
 // DevTest.cs's own wait between Flash.SetGameObject and the read-back: `await Task.Delay(1000)`.
@@ -26,17 +26,17 @@ const CANNOT_PROCESS = "Function called, but can't process its return.";
  * @param {boolean} [enabled] the reference's own Args checkbox
  */
 function parseArgs(text, enabled) {
-    if (enabled === false) return [];
-    const raw = text == null ? '' : String(text);
-    if (raw.length === 0) return [];
-    return raw.indexOf(',') !== -1 ? raw.split(',') : [raw];
+  if (enabled === false) return [];
+  const raw = text == null ? '' : String(text);
+  if (raw.length === 0) return [];
+  return raw.indexOf(',') !== -1 ? raw.split(',') : [raw];
 }
 
 /** The reference converts exactly these two spellings to booleans before writing a value. */
 function coerce(value) {
-    if (value === 'true' || value === 'True') return true;
-    if (value === 'false' || value === 'False') return false;
-    return value;
+  if (value === 'true' || value === 'True') return true;
+  if (value === 'false' || value === 'False') return false;
+  return value;
 }
 
 /**
@@ -50,61 +50,67 @@ function coerce(value) {
  * @returns {Promise<{ ok: boolean, value?: any, error?: string }>}
  */
 function run(mode, path, args, bridge, options) {
-    const parts = Array.isArray(args) ? args : [];
-    const wait = (options && typeof options.wait === 'function') ? options.wait : function () { return Promise.resolve(); };
-    if (mode === 'callFunction') {
-        // The reference keeps a separate zero-argument entry point; so does the loader.
-        return parts.length
-            ? bridge.call('callGameFunction', [path].concat(parts))
-            : bridge.call('callGameFunction0', [path]);
-    }
-    if (mode === 'getSetObject') {
-        if (!parts.length) return readBack(bridge.call('getGameObject', [path]));
-        // The reference writes, waits a moment, then reads the path back.
-        return bridge.call('setGameObject', [path, coerce(parts[0])])
-            .then(function () {
-                return wait(SETTLE_MS);
-            })
-            .then(function () {
-                return readBack(bridge.call('getGameObject', [path]));
-            });
-    }
-    return bridge.call('getGameObject', [path]);
+  const parts = Array.isArray(args) ? args : [];
+  const wait =
+    options && typeof options.wait === 'function'
+      ? options.wait
+      : function () {
+          return Promise.resolve();
+        };
+  if (mode === 'callFunction') {
+    // The reference keeps a separate zero-argument entry point; so does the loader.
+    return parts.length
+      ? bridge.call('callGameFunction', [path].concat(parts))
+      : bridge.call('callGameFunction0', [path]);
+  }
+  if (mode === 'getSetObject') {
+    if (!parts.length) return readBack(bridge.call('getGameObject', [path]));
+    // The reference writes, waits a moment, then reads the path back.
+    return bridge
+      .call('setGameObject', [path, coerce(parts[0])])
+      .then(function () {
+        return wait(SETTLE_MS);
+      })
+      .then(function () {
+        return readBack(bridge.call('getGameObject', [path]));
+      });
+  }
+  return bridge.call('getGameObject', [path]);
 }
 
 /** DevTest.cs's radGetGame branch: null is "Can't call"; an empty string is the other literal. */
 function readBack(answer) {
-    return Promise.resolve(answer).then(function (result) {
-        if (!result || result.ok !== true) return result;
-        if (result.value === null || result.value === undefined) {
-            return { ok: false, error: CANNOT_CALL };
-        }
-        if (typeof result.value === 'string' && result.value.length < 1) {
-            return { ok: false, error: CANNOT_PROCESS };
-        }
-        return result;
-    });
+  return Promise.resolve(answer).then(function (result) {
+    if (!result || result.ok !== true) return result;
+    if (result.value === null || result.value === undefined) {
+      return { ok: false, error: CANNOT_CALL };
+    }
+    if (typeof result.value === 'string' && result.value.length < 1) {
+      return { ok: false, error: CANNOT_PROCESS };
+    }
+    return result;
+  });
 }
 
 /** Pretty-print JSON; anything else is shown as it came. The reference's Format JSON button. */
 function format(text) {
-    const raw = text == null ? '' : String(text);
-    try {
-        const parsed = JSON.parse(raw);
-        if (parsed === null || typeof parsed !== 'object') return raw;
-        return JSON.stringify(parsed, null, 2);
-    } catch (e) {
-        return raw;
-    }
+  const raw = text == null ? '' : String(text);
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed === null || typeof parsed !== 'object') return raw;
+    return JSON.stringify(parsed, null, 2);
+  } catch (e) {
+    return raw;
+  }
 }
 
 module.exports = {
-    MODES: MODES,
-    SETTLE_MS: SETTLE_MS,
-    CANNOT_CALL: CANNOT_CALL,
-    CANNOT_PROCESS: CANNOT_PROCESS,
-    parseArgs: parseArgs,
-    coerce: coerce,
-    run: run,
-    format: format
+  MODES: MODES,
+  SETTLE_MS: SETTLE_MS,
+  CANNOT_CALL: CANNOT_CALL,
+  CANNOT_PROCESS: CANNOT_PROCESS,
+  parseArgs: parseArgs,
+  coerce: coerce,
+  run: run,
+  format: format
 };

@@ -4,25 +4,35 @@ const path = require('path');
 const vm = require('vm');
 
 function clock() {
-  let now = 0, nextId = 0;
-  const native = new Map(), timers = new Map();
+  let now = 0,
+    nextId = 0;
+  const native = new Map(),
+    timers = new Map();
   const window = {
-    requestAnimationFrame: callback => { const id = ++nextId; native.set(id, callback); return id; },
-    cancelAnimationFrame: id => native.delete(id)
+    requestAnimationFrame: (callback) => {
+      const id = ++nextId;
+      native.set(id, callback);
+      return id;
+    },
+    cancelAnimationFrame: (id) => native.delete(id)
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../res/game-timing.js'), 'utf8'), {
-    window, Map, performance: { now: () => now },
+    window,
+    Map,
+    performance: { now: () => now },
     setTimeout: (callback, delay) => {
       const id = ++nextId;
       timers.set(id, { callback, at: now + delay });
       return id;
     },
-    clearTimeout: id => timers.delete(id)
+    clearTimeout: (id) => timers.delete(id)
   });
   return {
-    window, native, timers,
+    window,
+    native,
+    timers,
     advance(target) {
-      while ([...timers.values()].some(timer => timer.at <= target)) {
+      while ([...timers.values()].some((timer) => timer.at <= target)) {
         const [id, timer] = [...timers].sort((a, b) => a[1].at - b[1].at)[0];
         now = timer.at;
         timers.delete(id);
@@ -43,26 +53,34 @@ function clock() {
 
 for (const hz of [30, 50, 60, 144]) {
   test('game animation follows a healthy ' + hz + ' Hz compositor without extra timer frames', () => {
-    const c = clock(), times = [];
+    const c = clock(),
+      times = [];
     let id;
-    function frame(time) { times.push(time); id = c.window.requestAnimationFrame(frame); }
+    function frame(time) {
+      times.push(time);
+      id = c.window.requestAnimationFrame(frame);
+    }
     id = c.window.requestAnimationFrame(frame);
     for (let index = 1; index <= hz; index++) {
-      const time = index * 1000 / hz;
+      const time = (index * 1000) / hz;
       c.advance(time);
       c.frame(time);
     }
     c.window.cancelAnimationFrame(id);
     assert.strictEqual(times.length, hz, 'healthy compositor must not compete with synthetic frames');
-    assert.ok(times.every((time, index) => time === (index + 1) * 1000 / hz));
+    assert.ok(times.every((time, index) => time === ((index + 1) * 1000) / hz));
     assert.strictEqual(c.native.size + c.timers.size, 0);
   });
 }
 
 test('stalled game animation keeps 60 Hz fallback and one outstanding compositor request', () => {
-  const c = clock(), times = [];
+  const c = clock(),
+    times = [];
   let id;
-  function frame(time) { times.push(time); id = c.window.requestAnimationFrame(frame); }
+  function frame(time) {
+    times.push(time);
+    id = c.window.requestAnimationFrame(frame);
+  }
   id = c.window.requestAnimationFrame(frame);
   c.advance(99);
   assert.deepStrictEqual(times, [], 'short compositor delays must not trigger synthetic frames');
@@ -76,9 +94,13 @@ test('stalled game animation keeps 60 Hz fallback and one outstanding compositor
 });
 
 test('resuming the compositor restores native cadence without backwards timestamps', () => {
-  const c = clock(), times = [];
+  const c = clock(),
+    times = [];
   let id;
-  function frame(time) { times.push(time); id = c.window.requestAnimationFrame(frame); }
+  function frame(time) {
+    times.push(time);
+    id = c.window.requestAnimationFrame(frame);
+  }
   id = c.window.requestAnimationFrame(frame);
   c.advance(150);
   const count = times.length;
@@ -95,8 +117,9 @@ test('resuming the compositor restores native cadence without backwards timestam
 
 test('cancellation and the losing frame path cannot deliver a callback twice', () => {
   for (const winner of ['native', 'timer', 'cancel']) {
-    const c = clock(), times = [];
-    const id = c.window.requestAnimationFrame(time => times.push(time));
+    const c = clock(),
+      times = [];
+    const id = c.window.requestAnimationFrame((time) => times.push(time));
     const native = [...c.native.values()][0];
     const timer = [...c.timers.values()][0].callback;
     if (winner === 'native') c.frame(20);
@@ -110,28 +133,44 @@ test('cancellation and the losing frame path cannot deliver a callback twice', (
 });
 
 test('frame batches preserve cancellation, callback order, and next-frame scheduling', () => {
-  const c = clock(), calls = [];
-  c.window.requestAnimationFrame(time => {
+  const c = clock(),
+    calls = [];
+  c.window.requestAnimationFrame((time) => {
     calls.push(['first', time]);
     c.window.cancelAnimationFrame(cancelled);
-    c.window.requestAnimationFrame(next => calls.push(['next', next]));
+    c.window.requestAnimationFrame((next) => calls.push(['next', next]));
   });
   const cancelled = c.window.requestAnimationFrame(() => assert.fail('cancelled sibling ran'));
-  c.window.requestAnimationFrame(time => calls.push(['last', time]));
+  c.window.requestAnimationFrame((time) => calls.push(['last', time]));
   assert.strictEqual(c.native.size, 1);
   c.frame(20);
-  assert.deepStrictEqual(calls, [['first', 20], ['last', 20]]);
+  assert.deepStrictEqual(calls, [
+    ['first', 20],
+    ['last', 20]
+  ]);
   c.frame(40);
-  assert.deepStrictEqual(calls, [['first', 20], ['last', 20], ['next', 40]]);
+  assert.deepStrictEqual(calls, [
+    ['first', 20],
+    ['last', 20],
+    ['next', 40]
+  ]);
   assert.strictEqual(c.native.size + c.timers.size, 0);
 });
 
 test('a throwing animation callback does not prevent the other callbacks from running', () => {
-  const c = clock(), error = new Error('frame failed');
+  const c = clock(),
+    error = new Error('frame failed');
   let ran = false;
-  c.window.requestAnimationFrame(() => { throw error; });
-  c.window.requestAnimationFrame(() => { ran = true; });
+  c.window.requestAnimationFrame(() => {
+    throw error;
+  });
+  c.window.requestAnimationFrame(() => {
+    ran = true;
+  });
   c.frame(20);
   assert.strictEqual(ran, true);
-  assert.throws(() => c.advance(20), value => value === error);
+  assert.throws(
+    () => c.advance(20),
+    (value) => value === error
+  );
 });

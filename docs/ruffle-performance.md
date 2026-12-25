@@ -1,5 +1,10 @@
 # AquGrim runtime performance comparison
 
+> **Historical benchmark (2026-11-03).** These figures were measured on an older Electron 11.5.0 /
+> Chromium 87 build with the old PPAPI engine, before AquGrim moved to Electron 45.2.1 and the
+> bundled Mugetsu Web (Ruffle) engine. Current builds have no PPAPI plugin; the numbers below are
+> historical context only and do not describe the current WASM runtime.
+
 Measured 2026-11-03 on Intel Core i5-1135G7 (8 logical CPUs), Electron 11.5.0 / Chromium 87.0.4280.141, 960×530 content window. Bundled Ruffle 0.7.1 versus bundled PPAPI Flash. User logged in and explicitly started each measurement after entering shadowbattleon, cell Enter. One sequential 15-second sample per runtime, Ruffle first, Flash second. Both started and ended connected in that map/cell.
 
 ## Results
@@ -27,4 +32,4 @@ Raw, sanitized measurements: [ruffle-performance-results.json](ruffle-performanc
 
 AquGrim now opens supported game SWFs through Ruffle only. Existing installations migrate to Ruffle and low game quality once; later quality choices persist. The shared toolbar, AS3 bridge, same-origin assets and socket relay are retained. Packet steering also rewrites the server list used to prepare Ruffle’s socket mappings.
 
-Validation: 1,480 regression tests and plugin smoke checks pass. An isolated Electron launch reached the game login screen with a ready bridge, 11 toolbar controls and no Flash object/embed elements. A fresh authenticated session was not repeated after integration.
+Validation: the regression suite and `npm run smoke:client` pass. An isolated Electron launch reached the game login screen with a ready bridge, 11 toolbar controls and no Flash object/embed elements. A fresh authenticated session was not repeated after integration; see `docs/FLASH_CHECKLIST.md` for the current manual checklist.

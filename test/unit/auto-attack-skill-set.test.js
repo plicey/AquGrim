@@ -566,7 +566,7 @@ test('Insert uses the editor input flow and Default failures leave its text inta
   });
   assert.ok(/class="block-builder"/.test(page));
   assert.ok(/class="wait-builder"/.test(page));
-  assert.ok(/<details><summary>Syntax and behavior<\/summary>/.test(page));
+  assert.ok(/<details>\s*<summary>Syntax and behavior<\/summary>/.test(page));
 });
 
 test('disk-backed editor state survives store recreation per class without changing named presets', () => {

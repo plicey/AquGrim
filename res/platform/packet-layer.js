@@ -9,8 +9,8 @@ const sessionRules = require('./session-rules.js');
 //   1. a steering declaration becomes a session rule whose response body is replaced;
 //   2. the replaced rows point at the relay, which answers Flash's policy request and forwards
 //      NUL-framed traffic upstream, exposing both directions;
-//   3. the response body is served by a loopback body service, because Electron 11 cannot filter
-//      a response body in flight (see body-service.js).
+//   3. the response body is served by a loopback body service which rewrites it on the way back
+//      (see body-service.js).
 //
 // The platform names no game: every game-specific fact (the URL, the row field names, the hosts
 // the relay may reach, the policy domain) arrives in the declaration. That is also what keeps the

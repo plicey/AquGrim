@@ -35,13 +35,17 @@ test('the AquGrim client declares exactly the hosts its server list uses', () =>
   assert.strictEqual(ruffle.socket.policyPort, 843);
 });
 
-test('relay origin allowlist: only the app\'s own wrapper may open a tunnel', () => {
+test("relay origin allowlist: only the app's own wrapper may open a tunnel", () => {
   // Browsers cannot forge Origin, so this is what stops a local web page from tunnelling
   // through the relay to the game's servers while a Ruffle session is running.
-  assert.strictEqual(socketProxy.isAllowedOrigin('file://'), true, 'the app\'s wrapper is a file:// page');
+  assert.strictEqual(socketProxy.isAllowedOrigin('file://'), true, "the app's wrapper is a file:// page");
   assert.strictEqual(socketProxy.isAllowedOrigin('FILE://'), true, 'case-insensitive');
   assert.strictEqual(socketProxy.isAllowedOrigin('https://evil.example'), false);
-  assert.strictEqual(socketProxy.isAllowedOrigin('http://localhost:3000'), false, 'local web pages are still web pages');
+  assert.strictEqual(
+    socketProxy.isAllowedOrigin('http://localhost:3000'),
+    false,
+    'local web pages are still web pages'
+  );
   assert.strictEqual(socketProxy.isAllowedOrigin('null'), false, 'sandboxed iframes and data: URLs report null');
   assert.strictEqual(socketProxy.isAllowedOrigin(''), false, 'deny by default');
   assert.strictEqual(socketProxy.isAllowedOrigin(undefined), false, 'a client sending no Origin is refused');
@@ -141,23 +145,42 @@ test('Ruffle wrapper loads the bridge with low quality and server socket mapping
   const vm = require('vm');
   const html = fs.readFileSync(path.join(__dirname, '../../res/ruffle_wrapper.html'), 'utf8');
   let script, loaded;
-  const player = { ruffle: (version) => {
-    assert.strictEqual(version, 1);
-    return { load: (options) => { loaded = options; return Promise.resolve(); } };
-  } };
+  const player = {
+    ruffle: (version) => {
+      assert.strictEqual(version, 1);
+      return {
+        load: (options) => {
+          loaded = options;
+          return Promise.resolve();
+        }
+      };
+    }
+  };
   const query = new URLSearchParams({
     swf: 'http://127.0.0.1:1234/game/bridge.swf',
     proxy: 'ws://127.0.0.1:8191',
     cfg: JSON.stringify({ socket: { serversApi: '/servers', policyPort: 843 } })
   });
   vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], {
-    URL, URLSearchParams, console,
+    URL,
+    URLSearchParams,
+    console,
     window: { location: { search: '?' + query }, RufflePlayer: { newest: () => ({ createPlayer: () => player }) } },
     document: {
-      createElement: () => ({}), head: { appendChild: (s) => { script = s; } },
+      createElement: () => ({}),
+      head: {
+        appendChild: (s) => {
+          script = s;
+        }
+      },
       getElementById: () => ({ appendChild: (p) => assert.strictEqual(p, player) })
     },
-    fetch: async () => ({ json: async () => [{ sIP: '127.0.0.1', iPort: '4321' }, { sIP: 'bad', iPort: -1 }] })
+    fetch: async () => ({
+      json: async () => [
+        { sIP: '127.0.0.1', iPort: '4321' },
+        { sIP: 'bad', iPort: -1 }
+      ]
+    })
   });
   await script.onload();
   assert.strictEqual(loaded.quality, 'low');
@@ -171,23 +194,33 @@ test('Ruffle wrapper loads the bridge with low quality and server socket mapping
 
 test('concurrent client processes own separate socket relays', async () => {
   const { spawn } = require('child_process');
-  const child = spawn(process.execPath, ['-e', `
+  const child = spawn(
+    process.execPath,
+    [
+      '-e',
+      `
     const relay = require(${JSON.stringify(require.resolve('../../res/socketProxy.js'))});
     relay.start().then(() => process.send(relay.proxyUrl));
     process.on('message', () => { relay.stop(); process.disconnect(); });
-  `], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
+  `
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe', 'ipc'] }
+  );
   const url = new Promise((resolve, reject) => {
     child.once('message', resolve);
     child.once('error', reject);
-    child.once('exit', code => reject(new Error('child relay exited: ' + code)));
+    child.once('exit', (code) => reject(new Error('child relay exited: ' + code)));
   });
   try {
     await socketProxy.start();
-    assert.notStrictEqual(await url, socketProxy.proxyUrl,
-      'the child must never reuse a relay with another process origin allowlist');
+    assert.notStrictEqual(
+      await url,
+      socketProxy.proxyUrl,
+      'the child must never reuse a relay with another process origin allowlist'
+    );
   } finally {
     socketProxy.stop();
     if (child.connected) child.send('stop');
-    if (child.exitCode === null) await new Promise(resolve => child.once('exit', resolve));
+    if (child.exitCode === null) await new Promise((resolve) => child.once('exit', resolve));
   }
 });

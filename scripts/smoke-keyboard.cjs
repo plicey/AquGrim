@@ -86,14 +86,14 @@ app.whenReady().then(async () => {
         assert.strictEqual(await js('window.drafts.at(-1)'), '4;3', 'dismissal must preserve the draft');
         console.log('Ruffle click dismissed editor and preserved draft');
         await js('window.timerTicks = 0; setInterval(() => window.timerTicks++, 50); true');
-        async function checkProgress(label) {
+        const checkProgress = async function (label) {
             const before = await js('[p.probeState().frames, window.timerTicks]');
             await delay(1500);
             const after = await js('[p.probeState().frames, window.timerTicks]');
             assert.ok(after[0] - before[0] >= 15, label + ': game frames must keep advancing');
             assert.ok(after[1] - before[1] >= 15, label + ': page timers must keep advancing');
             console.log(label, {backgroundThrottling, frames: after[0] - before[0], timers: after[1] - before[1]});
-        }
+        };
         const cover = new BrowserWindow({...win.getBounds(), alwaysOnTop:true});
         await cover.loadURL('data:text/html,<body style="background:black">Cover</body>');
         cover.focus();

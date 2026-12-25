@@ -354,7 +354,7 @@
       return button;
     }
 
-    /** The platform's render percentage, on the same strip as the plugin's controls. */
+    /** The platform's render percentage, on the same strip as the client's controls. */
     function renderScaleControl() {
       var label = el('label', 'render-scale');
       label.appendChild(el('span', null, 'Scale'));

@@ -4,15 +4,15 @@
 // Notepad.cs skips a property whose name contains "desc" or "auras" (.NET Contains is
 // case-sensitive, so "sDesc" is kept) and prints every other one as "<name>:<value>, ".
 function skipProperty(name) {
-    return name.indexOf('desc') !== -1 || name.indexOf('auras') !== -1;
+  return name.indexOf('desc') !== -1 || name.indexOf('auras') !== -1;
 }
 
 function propertyValue(value) {
-    // Newtonsoft's JValue.ToString() prints a primitive as it reads; objects and arrays are
-    // printed as their JSON, which is what makes the dump useful for the aura lists.
-    if (value === null || typeof value === 'undefined') return 'null';
-    if (typeof value === 'object') return JSON.stringify(value);
-    return String(value);
+  // Newtonsoft's JValue.ToString() prints a primitive as it reads; objects and arrays are
+  // printed as their JSON, which is what makes the dump useful for the aura lists.
+  if (value === null || typeof value === 'undefined') return 'null';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
 }
 
 /**
@@ -21,19 +21,19 @@ function propertyValue(value) {
  * @param {Array<Object>} actions `world.actions.active` as an array of objects
  */
 function skillDump(className, actions) {
-    let text = String(className || '').toLowerCase();
-    const list = Array.isArray(actions) ? actions : [];
-    for (let i = 0; i < list.length; i++) {
-        text += '\r\nSkill-' + i + '\r\n';
-        const action = list[i] || {};
-        Object.keys(action)
-            .sort()
-            .forEach(function (name) {
-                if (skipProperty(name)) return;
-                text += name + ':' + propertyValue(action[name]) + ', ';
-            });
-    }
-    return text;
+  let text = String(className || '').toLowerCase();
+  const list = Array.isArray(actions) ? actions : [];
+  for (let i = 0; i < list.length; i++) {
+    text += '\r\nSkill-' + i + '\r\n';
+    const action = list[i] || {};
+    Object.keys(action)
+      .sort()
+      .forEach(function (name) {
+        if (skipProperty(name)) return;
+        text += name + ':' + propertyValue(action[name]) + ', ';
+      });
+  }
+  return text;
 }
 
 /**
@@ -41,15 +41,15 @@ function skillDump(className, actions) {
  * @param {Array<Array>} entries `[id, name]` pairs, a missing name printed as null
  */
 function mapItemDump(entries) {
-    const lines = (Array.isArray(entries) ? entries : []).map(function (entry) {
-        const pair = Array.isArray(entry) ? entry : [entry, null];
-        const value = pair[1] === null || typeof pair[1] === 'undefined' ? 'null' : pair[1];
-        return '[' + pair[0] + '] = ' + value;
-    });
-    return 'Player map items :\n' + lines.join('\n');
+  const lines = (Array.isArray(entries) ? entries : []).map(function (entry) {
+    const pair = Array.isArray(entry) ? entry : [entry, null];
+    const value = pair[1] === null || typeof pair[1] === 'undefined' ? 'null' : pair[1];
+    return '[' + pair[0] + '] = ' + value;
+  });
+  return 'Player map items :\n' + lines.join('\n');
 }
 
 module.exports = {
-    skillDump: skillDump,
-    mapItemDump: mapItemDump
+  skillDump: skillDump,
+  mapItemDump: mapItemDump
 };
