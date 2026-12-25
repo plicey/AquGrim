@@ -29,11 +29,11 @@ async function register(context) {
     if (!context || typeof client.register !== 'function') {
         throw new Error('the app client is unavailable');
     }
+    runtime.setClientId(context.clientId);
+    runtime.setIgnoredSettingKeys(client.IGNORED_SETTING_KEYS || []);
     await client.register(context);
     const state = context.getState();
     runtime.setState(state);
-    runtime.setClientId(context.clientId);
-    runtime.setIgnoredSettingKeys(client.IGNORED_SETTING_KEYS || []);
     return { context: context, runtime: runtime, state: state };
 }
 

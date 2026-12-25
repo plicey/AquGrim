@@ -78,7 +78,7 @@ function newBrowserWindow(new_path, isMainWin=false){
         new_path = constant.wrapRuffleUrl(new_path, ruffleOpts,
             keybinds.keybinds && keybinds.keybinds.gameQuality,
             !!keybinds.keybinds && keybinds.keybinds.adaptiveResolution === true);
-        wrappedForChrome = !gameEntry.standalone;
+        wrappedForChrome = true;
     }
 
     // The shared toolbar sits above the Ruffle surface; keep the game area at its own size.
@@ -104,9 +104,8 @@ function newBrowserWindow(new_path, isMainWin=false){
         newWin.webContents.openDevTools();
     }
 
-    // Non-standalone games are numbered and titled by the client; standalone entries keep
-    // their own title.
-    if (gameEntry && !gameEntry.standalone) {
+    // Games are numbered and titled by the client.
+    if (gameEntry) {
 
         // Alt / primary game windows — number them and set a client-aware title.
         var windowNumber = 1;
@@ -130,12 +129,8 @@ function newBrowserWindow(new_path, isMainWin=false){
         });
     }
     else {
-        // Standalone launches use their own title; other pages get the normal menu bar.
-        if (gameEntry && typeof gameEntry.title === 'function') {
-            newWin.setTitle(_titleForGameEntry(gameEntry, keybinds.keybinds));
-        } else {
-            newWin.setMenuBarVisibility(true);
-        }
+        // Other pages get the normal menu bar.
+        newWin.setMenuBarVisibility(true);
     }
 
     applyWindowMenu(newWin, originalPath);
@@ -156,7 +151,7 @@ function applyWindowMenu(win, originalPath) {
     var entry = _findGameEntry(originalPath);
     var primary = _getPrimaryGame();
     var showGameMenu = (!keybinds.keybinds || keybinds.keybinds.showGameMenu !== false) &&
-        !!entry && !entry.standalone && (entry === primary || _looksLikeSwfUrl(originalPath));
+        !!entry && (entry === primary || _looksLikeSwfUrl(originalPath));
     var menuTemplate = showGameMenu
         ? windowsMenu.getGameMenu(keybinds.keybinds || {})
         : windowsMenu.getMenu(keybinds.keybinds || {}, false);
@@ -193,19 +188,19 @@ function _windowAddContext(newWin){
     
 }
 
-function _resolveTargetWindow(onlyHtml = false, considerDF = false) {
+function _resolveTargetWindow(onlyHtml = false) {
     // PPAPI Flash steals renderer keyboard focus; fall back to last focused window.
     var target = BrowserWindow.getFocusedWindow() || lastFocusedWindow;
     if (target === null) return null;
 
-    var isGame = _isGameWindow(target, considerDF);
+    var isGame = _isGameWindow(target);
     if (onlyHtml == !isGame) return target;
     return null;
 }
 
 /// GAME WINDOW ONLY
-function executeOnFocused(funcForWindow, onlyHtml = false, considerDF = false){
-    var target = _resolveTargetWindow(onlyHtml, considerDF);
+function executeOnFocused(funcForWindow, onlyHtml = false){
+    var target = _resolveTargetWindow(onlyHtml);
     if (target !== null) funcForWindow(target);
 }
 
@@ -246,9 +241,7 @@ function _titleForGameEntry(entry, settings) {
     return displayName || 'AquGrim';
 }
 
-// considerDF: also count standalone launches (separate games with their own wrapper and
-// menu rules) as game windows. Direct-wmode and game-menu callers pass false.
-function _isGameWindow(target, considerDF = true){
+function _isGameWindow(target){
     var url;
     // If passed a BrowserWindow, use the stored original SWF URL
     if (target && typeof target === 'object' && target.webContents) {
@@ -257,10 +250,7 @@ function _isGameWindow(target, considerDF = true){
         url = target;
     }
     if (typeof url !== 'string' || !url) return false;
-    var entry = _findGameEntry(url);
-    if (!entry) return false;
-    if (!considerDF && entry.standalone) return false;
-    return true;
+    return !!_findGameEntry(url);
 }
 
 const featureWindows = createFeatureWindowController(windowConfig.featureWindows, BrowserWindow);

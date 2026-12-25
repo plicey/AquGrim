@@ -204,7 +204,7 @@ function getPrimaryUrl() {
 
 /**
  * The game entry that owns a URL, or null. The platform uses it to decide how to open the
- * window (wrap config, standalone) without knowing any game.
+ * window (wrap config) without knowing any game.
  */
 function findGameEntry(url) {
     if (typeof url !== 'string' || !url) return null;
@@ -224,17 +224,6 @@ function findGameEntry(url) {
 
 function isGameUrl(url) {
     return findGameEntry(url) !== null;
-}
-
-/** Wrap config ({ wmode, scale, preferDirectWmode, ruffleEligible }) of the entry owning url. */
-function getWrapForUrl(url) {
-    const entry = findGameEntry(url);
-    return (entry && entry.wrap) ? entry.wrap : null;
-}
-
-function isStandaloneUrl(url) {
-    const entry = findGameEntry(url);
-    return !!(entry && entry.standalone === true);
 }
 
 function getKeybindDefaults() {
@@ -417,8 +406,6 @@ module.exports = {
     toLocalOrigin: toLocalOrigin,
     isGameUrl: isGameUrl,
     findGameEntry: findGameEntry,
-    getWrapForUrl: getWrapForUrl,
-    isStandaloneUrl: isStandaloneUrl,
     getKeybindDefaults: getKeybindDefaults,
     getKeybindAction: getKeybindAction,
     listKeybindBindings: listKeybindBindings,

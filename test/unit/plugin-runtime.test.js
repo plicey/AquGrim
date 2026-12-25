@@ -328,14 +328,6 @@ test('runtime keys, menus, chrome, page and feature windows come from state', ()
     },
     wrap: { preferDirectWmode: true }
   };
-  const side = {
-    id: 'side',
-    standalone: true,
-    getUrl: function () {
-      return 'https://client.example/side.swf?ver=1';
-    },
-    wrap: { wmode: 'opaque', scale: 'showall' }
-  };
   const feature = { id: 'sample-tool', title: 'Sample tool', url: 'file:///sample.html', config: { width: 1 } };
   const chrome = {
     height: 27,
@@ -377,15 +369,9 @@ test('runtime keys, menus, chrome, page and feature windows come from state', ()
   assert.strictEqual(runtime.getGamePage(), page);
   assert.deepStrictEqual(runtime.listMenus(), [contributor]);
   assert.strictEqual(runtime.findGameEntry('https://client.example/game.swf'), primary);
-  assert.strictEqual(
-    runtime.findGameEntry('https://client.example/side.swf?ver=777'),
-    null,
-    'launch entries are gone; only the primary game entry exists'
-  );
-  assert.strictEqual(runtime.isStandaloneUrl('https://client.example/side.swf?ver=1'), false);
-  assert.deepStrictEqual(runtime.getWrapForUrl('https://client.example/game.swf'), { preferDirectWmode: true });
-  assert.strictEqual(runtime.getWrapForUrl('https://other.example/x.swf'), null);
-  assert.strictEqual(runtime.getWrapForUrl(side.getUrl()), null);
+  assert.strictEqual(runtime.findGameEntry('https://other.example/x.swf'), null);
+  assert.strictEqual(runtime.getWrapForUrl, undefined);
+  assert.strictEqual(runtime.isStandaloneUrl, undefined);
 });
 
 test('runtime getGameWindow picks the latest window whose URL is the game', () => {

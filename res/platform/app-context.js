@@ -357,7 +357,10 @@ function createAppContext(options) {
             try {
                 const keyb = require('../keybindings.js');
                 if (keyb.keybinds && typeof keyb.keybinds === 'object') {
-                    return Object.assign({}, options.platformSettings || {}, keyb.keybinds);
+                    return Object.assign({}, keyb.keybinds);
+                }
+                if (typeof keyb.resolveKeybindSettings === 'function') {
+                    return keyb.resolveKeybindSettings(state.keybindDefaults || {});
                 }
             } catch (e) { /* ignore */ }
             return options.platformSettings || {};

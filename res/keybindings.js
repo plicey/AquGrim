@@ -34,9 +34,8 @@ const CACHE_STORAGES = [
     'cookies', 'filesystem', 'indexdb', 'websql', 'serviceworkers'
 ];
 
-function customKeybinds() {
+function loadKeybindSettings(clientDefaults) {
     var list = constant.listValidKeybindLocations;
-    const clientDefaults = platform.runtime.getKeybindDefaults();
     const platformDefaults = Object.assign(
         {},
         constant.originalKeybinds,
@@ -73,15 +72,26 @@ function customKeybinds() {
         });
     }
 
-    finalKeybinds = platform.settingsMerge.mergeLoadedSettings({
+    const merged = platform.settingsMerge.mergeLoadedSettings({
         legacyClientId: platform.runtime.getClientId(),
         platformDefaults: platformDefaults,
-        clientDefaults: clientDefaults,
+        clientDefaults: clientDefaults || {},
         topLevel: topLevel,
         plugins: pluginsBlock,
         ignoredKeys: platform.runtime.getIgnoredSettingKeys()
     });
-    _migrateRuffleDefaults(topLevel);
+    return { topLevel: topLevel, merged: merged };
+}
+
+/** The same merged view without applying migrations or registering shortcuts. */
+function resolveKeybindSettings(clientDefaults) {
+    return loadKeybindSettings(clientDefaults).merged;
+}
+
+function customKeybinds() {
+    const loaded = loadKeybindSettings(platform.runtime.getKeybindDefaults());
+    finalKeybinds = loaded.merged;
+    _migrateRuffleDefaults(loaded.topLevel);
     return finalKeybinds;
 }
 
@@ -185,7 +195,7 @@ const processKeybings = function (){
     addKeybind(k.settings, function () { activeDispatcher.run('settings'); });
     addKeybind(k.fullscreen, function (focusedWin) { activeDispatcher.run('fullscreen', focusedWin); });
     addKeybind(k.reload, function (focusedWin) { activeDispatcher.run('reload', focusedWin); });
-    addGlobalKeybind(k.reloadCache, function (focusedWin) { activeDispatcher.run('reloadCache', focusedWin); }, false, true);
+    addGlobalKeybind(k.reloadCache, function (focusedWin) { activeDispatcher.run('reloadCache', focusedWin); }, false);
 
     if (process.platform == 'darwin') {
         addKeybind(k.backward, function (fw) { activeDispatcher.run('backward', fw); }, true);
@@ -201,9 +211,9 @@ const processKeybings = function (){
             const id = binding.id;
             const onlyHtml = !!binding.onlyHtml;
             if (binding.global) {
-                addGlobalKeybind(accel, function (fw) { activeDispatcher.run(id, fw); }, onlyHtml, !!binding.considerDF);
+                addGlobalKeybind(accel, function (fw) { activeDispatcher.run(id, fw); }, onlyHtml);
             } else {
-                addKeybind(accel, function (fw) { activeDispatcher.run(id, fw); }, onlyHtml, !!binding.considerDF);
+                addKeybind(accel, function (fw) { activeDispatcher.run(id, fw); }, onlyHtml);
             }
         });
     }
@@ -213,27 +223,27 @@ const processKeybings = function (){
 }
 
 // Now, accepting Arrays as well...
-const addKeybind = function(keybind, func, onlyHTML = false, considerDF = false){
+const addKeybind = function(keybind, func, onlyHTML = false){
     if(Array.isArray(keybind)){
         keybind.forEach((value) => {
-            addKeybind(value, func, onlyHTML, considerDF);
+            addKeybind(value, func, onlyHTML);
         })
     }
     else {    
         electronLocalshortcut.register(keybind, () => {
-            inst.executeOnFocused(func, onlyHTML, considerDF);
+            inst.executeOnFocused(func, onlyHTML);
         })
     }
 }
 
-const addGlobalKeybind = function(keybind, func, onlyHTML = false, considerDF = false){
-    const handler = () => inst.executeOnFocused(func, onlyHTML, considerDF);
+const addGlobalKeybind = function(keybind, func, onlyHTML = false){
+    const handler = () => inst.executeOnFocused(func, onlyHTML);
     if (Array.isArray(keybind)) {
-        keybind.forEach((value) => addGlobalKeybind(value, func, onlyHTML, considerDF));
+        keybind.forEach((value) => addGlobalKeybind(value, func, onlyHTML));
         return;
     }
     if (useLocalGlobalShortcuts) {
-        addKeybind(keybind, func, onlyHTML, considerDF);
+        addKeybind(keybind, func, onlyHTML);
         return;
     }
     if (!globalShortcut.register(keybind, handler)) {
@@ -243,6 +253,7 @@ const addGlobalKeybind = function(keybind, func, onlyHTML = false, considerDF = 
 
 exports.unregisterGlobalShortcuts = () => globalShortcut.unregisterAll();
 exports.addKeybinding = processKeybings;
+exports.resolveKeybindSettings = resolveKeybindSettings;
 exports.setVisibleKeybindIds = setVisibleKeybindIds;
 
 // Menu entries call this dispatcher instead of duplicating shortcut behavior.

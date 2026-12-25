@@ -71,3 +71,61 @@ test('composition root boots the client into the internal context and runtime', 
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('getPlatformSettings resolves merged settings during client registration', async () => {
+  const runtime = require('../../res/platform/runtime.js');
+  const keybPath = require.resolve('../../res/keybindings.js');
+  const previous = require.cache[keybPath];
+  const defaultsSeen = [];
+  const bootIdentity = [];
+  const fakeKeybindings = {
+    keybinds: null,
+    resolveKeybindSettings: function (defaults) {
+      defaultsSeen.push(Object.assign({}, defaults));
+      bootIdentity.push({
+        clientId: runtime.getClientId(),
+        ignored: runtime.getIgnoredSettingKeys().slice()
+      });
+      return Object.assign({ legacyFallback: 'Alt+Shift+Z' }, defaults);
+    }
+  };
+  require.cache[keybPath] = {
+    id: keybPath,
+    filename: keybPath,
+    loaded: true,
+    exports: fakeKeybindings
+  };
+  const directory = tmp('aquagrim-settings-');
+  try {
+    const booted = await bootClient({
+      appDataDirectory: directory,
+      platformSettings: { rawOnly: true, charpage: 'Alt+C' }
+    });
+    assert.ok(defaultsSeen.length > 0, 'registration must read merged settings');
+    assert.ok(
+      defaultsSeen.some(function (defaults) {
+        return defaults.grimliteMaidStopAttack === 'Alt+Shift+X';
+      }),
+      'registered client defaults are part of the merged view'
+    );
+    assert.ok(
+      bootIdentity.every(function (entry) {
+        return (
+          entry.clientId === 'grimlite-parity' &&
+          entry.ignored.indexOf('charpage') !== -1 &&
+          entry.ignored.indexOf('localOrigin') !== -1
+        );
+      }),
+      'runtime identity and ignored keys are published before registration'
+    );
+    assert.strictEqual(booted.context.getPlatformSettings().legacyFallback, 'Alt+Shift+Z');
+    fakeKeybindings.keybinds = { final: true };
+    assert.deepStrictEqual(booted.context.getPlatformSettings(), { final: true });
+  } finally {
+    if (previous === undefined) delete require.cache[keybPath];
+    else require.cache[keybPath] = previous;
+    await runtime.stopGameOrigin();
+    runtime.clear();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

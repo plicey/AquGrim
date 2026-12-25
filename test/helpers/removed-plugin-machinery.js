@@ -1,9 +1,5 @@
 // One authoritative inventory of the plugin machinery removed in ticket #95, shared by the
 // isolation, settings-UI and companion-removal tests.
-const path = require('path');
-
-const repoRoot = path.join(__dirname, '../..');
-
 const REMOVED_FILES = [
   'res/platform/plugin-loader.js',
   'res/platform/plugin-host.js',
@@ -54,7 +50,6 @@ const REMOVED_MODULE_RE = new RegExp(REMOVED_MODULE_SOURCE);
 const REMOVED_REQUIRE_RE = new RegExp('require\\(\\s*[\'"][^\'"]*(?:' + REMOVED_MODULE_SOURCE + ')[^\'"]*[\'"]\\s*\\)');
 
 module.exports = {
-  repoRoot,
   REMOVED_FILES,
   REMOVED_PLATFORM_EXPORTS,
   REMOVED_MODULE_RE,
