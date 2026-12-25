@@ -7,7 +7,6 @@ module.exports = {
     applySessionRules: require('./session-rules.js').applySessionRules,
     createPlatformSessionRules: require('./platform-rules.js').createPlatformSessionRules,
     createPacketTap: require('./packet-tap.js').createPacketTap,
-    createClientStore: require('./storage/namespaced-store.js').createClientStore,
     keybindDispatcher: require('./keybind-dispatcher.js'),
     settingsMerge: require('./settings-merge.js')
 };

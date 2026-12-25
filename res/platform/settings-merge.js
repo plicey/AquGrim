@@ -29,16 +29,10 @@ const PLATFORM_OPTION_KEYS = {
     swfLog: true
 };
 
-// Removed plugin flags and companion-era option keys: ignored on read, never written on save.
-// Existing values already in a file are left untouched for rollback safety. Client-specific
-// legacy keybind ids are supplied by the client through ignoredKeys.
-const REMOVED_SETTING_KEYS = Object.assign({}, LEGACY_PLUGIN_FLAG_KEYS, {
-    localOrigin: true,
-    playerCharacter: true,
-    featurePlayerName: true,
-    autoSync: true,
-    liveLoaderUrl: true
-});
+// Removed plugin flags: ignored on read, never written on save. Existing values already in a
+// file are left untouched for rollback safety. Client-specific retired keys are supplied by
+// the client through ignoredKeys.
+const REMOVED_SETTING_KEYS = Object.assign({}, LEGACY_PLUGIN_FLAG_KEYS);
 
 function isPlatformKey(key) {
     if (PLATFORM_RESERVED_KEYBIND_IDS[key]) return true;

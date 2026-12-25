@@ -50,9 +50,6 @@ async function createClientContext(input, configure) {
 }
 
 module.exports = {
-  app: app,
-  repoRoot: repoRoot,
-  options: options,
   bootClient: bootClient,
   createClientContext: createClientContext
 };
