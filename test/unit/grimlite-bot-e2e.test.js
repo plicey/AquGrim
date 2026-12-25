@@ -8,9 +8,9 @@
 // real module, so what runs here is the chain the plugin runs.
 const assert = require('assert');
 
-const runtimeModel = require('../../plugins/grimlite-parity/bot/runtime.js');
-const sessionModel = require('../../plugins/grimlite-parity/bot/session.js');
-const catalog = require('../../plugins/grimlite-parity/bot/command-catalog.js');
+const runtimeModel = require('../../src/client/bot/runtime.js');
+const sessionModel = require('../../src/client/bot/session.js');
+const catalog = require('../../src/client/bot/command-catalog.js');
 
 // The game as the bridge would see it, by the loader helper names the surface asks for.
 function fakeGame(options) {
@@ -74,7 +74,7 @@ function command(className, properties) {
   return catalog.makeCommand(className, properties);
 }
 
-// The platform's packet tap, in the shape plugins/grimlite-parity/main.js passes on: subscribe,
+// The platform's packet tap, in the shape src/client/main.js passes on: subscribe,
 // fan out, release.
 const tap = {
   on: function () { return function () {}; },

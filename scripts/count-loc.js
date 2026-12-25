@@ -19,9 +19,7 @@ const ignoredDirectories = new Set([
   'squashfs-root', 'Icon', 'Icon-Originals', 'ruffle', 'po'
 ]);
 const ignoredFiles = new Set([
-  'package-lock.json',
-  'res/ruffle/jquery.min.js',
-  'plugins/adventure-quest-worlds/features/wikiview/jquery.min.js'
+  'package-lock.json'
 ]);
 
 function filesIn(directory) {

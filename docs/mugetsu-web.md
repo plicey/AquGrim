@@ -38,7 +38,7 @@ Original Ruffle license files are preserved. The public source commits above, Mu
 ## Smoke test
 
 ```sh
-env -u ELECTRON_RUN_AS_NODE node_modules/electron/dist/electron --no-sandbox plugins/grimlite-parity/scripts/smoke-engine.cjs
+env -u ELECTRON_RUN_AS_NODE node_modules/electron/dist/electron --no-sandbox src/client/scripts/smoke-engine.cjs
 ```
 
 This uses a temporary profile and a hidden window. It checks GPU boot, all declared bridge

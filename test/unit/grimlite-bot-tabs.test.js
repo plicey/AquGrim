@@ -4,11 +4,11 @@
 // from those two files, not from the sheet under test.
 const assert = require('assert');
 
-const catalog = require('../../plugins/grimlite-parity/bot/command-catalog.js');
-const sheet = require('../../plugins/grimlite-parity/bot/tabs.js');
+const catalog = require('../../src/client/bot/command-catalog.js');
+const sheet = require('../../src/client/bot/tabs.js');
 const tabs = sheet.TABS;
 const column = sheet.COLUMN;
-const actions = require('../../plugins/grimlite-parity/bot/tab-actions.js');
+const actions = require('../../src/client/bot/tab-actions.js');
 
 const EXPECTED_TITLES = ['Combat', 'Map', 'Item', 'Quest', 'Misc', 'Misc 2', 'Options', 'Client',
   'Hunt', 'Bots', 'Info'];

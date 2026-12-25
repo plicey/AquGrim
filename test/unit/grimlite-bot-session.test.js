@@ -8,8 +8,8 @@
 // with the answers, and what it does when there is no answer at all.
 const assert = require('assert');
 
-const sessionModel = require('../../plugins/grimlite-parity/bot/session.js');
-const surface = require('../../plugins/grimlite-parity/loader-surface.js');
+const sessionModel = require('../../src/client/bot/session.js');
+const surface = require('../../src/client/loader-surface.js');
 
 // The loader surface as the bridge exposes it: answers per the reference's own helper name, and a
 // name the surface does not implement refuses the way the real one does - naming the ticket that

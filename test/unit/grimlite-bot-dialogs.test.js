@@ -7,9 +7,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { createNamespacedStore } = require('../../res/platform/storage/namespaced-store.js');
-const bots = require('../../plugins/grimlite-parity/bot/bots.js');
-const { createBotDialogs } = require('../../plugins/grimlite-parity/bot/bot-dialogs.js');
+const { createClientStore } = require('../../res/platform/storage/namespaced-store.js');
+const bots = require('../../src/client/bot/bots.js');
+const { createBotDialogs } = require('../../src/client/bot/bot-dialogs.js');
 
 const FIXTURES = path.join(__dirname, '../fixtures/grimlite-bots');
 
@@ -18,17 +18,20 @@ function tempDir() {
 }
 
 function storeIn(appData) {
-  return createNamespacedStore({ appDataDirectory: appData, pluginId: 'grimlite-parity' }).getStore('bots');
+  return createClientStore({ appDataDirectory: appData, clientId: 'grimlite-parity' }).getStore('bots');
 }
 
 // One temp appData per case: the store and the default directory always belong together.
 function makeDialogs(overrides, appData) {
   const dir = appData || tempDir();
-  const deps = Object.assign({
-    store: storeIn(dir),
-    defaultDirectory: path.join(dir, 'Bots'),
-    messages: { openTitle: 'Load bot', saveTitle: 'Save bot', filterName: 'Grimlite bots' }
-  }, overrides || {});
+  const deps = Object.assign(
+    {
+      store: storeIn(dir),
+      defaultDirectory: path.join(dir, 'Bots'),
+      messages: { openTitle: 'Load bot', saveTitle: 'Save bot', filterName: 'Grimlite bots' }
+    },
+    overrides || {}
+  );
   return { dialogs: createBotDialogs(deps), appData: dir };
 }
 
@@ -48,12 +51,14 @@ test('opening a bot returns the parsed document and remembers the directory it c
   assert.strictEqual(result.bot.Commands.length, 3);
 
   // the reference's own open dialog: title, filter and default extension
-  assert.deepStrictEqual(asked, [{
-    title: 'Load bot',
-    defaultPath: path.join(made.appData, 'Bots'),
-    filters: [{ name: 'Grimlite bots', extensions: ['gbot'] }],
-    properties: ['openFile']
-  }]);
+  assert.deepStrictEqual(asked, [
+    {
+      title: 'Load bot',
+      defaultPath: path.join(made.appData, 'Bots'),
+      filters: [{ name: 'Grimlite bots', extensions: ['gbot'] }],
+      properties: ['openFile']
+    }
+  ]);
   assert.strictEqual(made.dialogs.lastDirectory(), FIXTURES);
 
   // a second dialog opens where the first one left the user, in this process and the next
@@ -80,15 +85,27 @@ test('a corrupt remembered directory is ignored rather than opened', () => {
 
 test('cancelling changes nothing: no bot, no error, no write, no remembered directory', async () => {
   const appData = tempDir();
-  const made = makeDialogs({
-    showOpenDialog: function () { return Promise.resolve({ canceled: true, filePaths: [] }); },
-    showSaveDialog: function () { return Promise.resolve({ canceled: true }); }
-  }, appData);
+  const made = makeDialogs(
+    {
+      showOpenDialog: function () {
+        return Promise.resolve({ canceled: true, filePaths: [] });
+      },
+      showSaveDialog: function () {
+        return Promise.resolve({ canceled: true });
+      }
+    },
+    appData
+  );
 
   assert.deepStrictEqual(await made.dialogs.open(null), { canceled: true });
   assert.deepStrictEqual(await made.dialogs.save(null, { $type: bots.CONFIGURATION_TYPE }), { canceled: true });
   assert.strictEqual(made.dialogs.lastDirectory(), path.join(appData, 'Bots'));
-  assert.deepStrictEqual(fs.readdirSync(appData).filter(function (f) { return /\.gbot$/.test(f); }), []);
+  assert.deepStrictEqual(
+    fs.readdirSync(appData).filter(function (f) {
+      return /\.gbot$/.test(f);
+    }),
+    []
+  );
 });
 
 test('an unreadable file comes back as the error to show, with the path it came from', async () => {
@@ -97,9 +114,14 @@ test('an unreadable file comes back as the error to show, with the path it came 
   fs.mkdirSync(dir);
   const broken = path.join(dir, 'broken.gbot');
   fs.writeFileSync(broken, '{ "Commands": ');
-  const made = makeDialogs({ showOpenDialog: function () {
-    return Promise.resolve({ canceled: false, filePaths: [broken] });
-  } }, appData);
+  const made = makeDialogs(
+    {
+      showOpenDialog: function () {
+        return Promise.resolve({ canceled: false, filePaths: [broken] });
+      }
+    },
+    appData
+  );
 
   const result = await made.dialogs.open(null);
   assert.strictEqual(result.canceled, false);
@@ -111,9 +133,14 @@ test('an unreadable file comes back as the error to show, with the path it came 
   // valid JSON that is not a bot is the same error, not a silent empty bot
   const notABot = path.join(dir, 'notes.json');
   fs.writeFileSync(notABot, '[1, 2, 3]');
-  const other = makeDialogs({ showOpenDialog: function () {
-    return Promise.resolve({ canceled: false, filePaths: [notABot] });
-  } }, tempDir());
+  const other = makeDialogs(
+    {
+      showOpenDialog: function () {
+        return Promise.resolve({ canceled: false, filePaths: [notABot] });
+      }
+    },
+    tempDir()
+  );
   const wrong = await other.dialogs.open(null);
   assert.strictEqual(wrong.error, bots.ERRORS.parse);
   assert.strictEqual(wrong.bot, null);
@@ -121,11 +148,14 @@ test('an unreadable file comes back as the error to show, with the path it came 
 
 test('a file that cannot be read at all is reported, not thrown at the caller', async () => {
   const missing = path.join(tempDir(), 'missing.gbot');
-  const made = makeDialogs({
-    showOpenDialog: function () {
-      return Promise.resolve({ canceled: false, filePaths: [missing] });
-    }
-  }, tempDir());
+  const made = makeDialogs(
+    {
+      showOpenDialog: function () {
+        return Promise.resolve({ canceled: false, filePaths: [missing] });
+      }
+    },
+    tempDir()
+  );
   const result = await made.dialogs.open(null);
   assert.strictEqual(result.canceled, false);
   assert.ok(result.error && /ENOENT|no such file/i.test(result.error), result.error);
@@ -137,12 +167,15 @@ test('saving writes through the reference-format writer and remembers where', as
   const dir = path.join(appData, 'My Bots');
   const target = path.join(dir, 'my bot.gbot');
   const asked = [];
-  const made = makeDialogs({
-    showSaveDialog: function (win, options) {
-      asked.push(options);
-      return Promise.resolve({ canceled: false, filePath: target });
-    }
-  }, appData);
+  const made = makeDialogs(
+    {
+      showSaveDialog: function (win, options) {
+        asked.push(options);
+        return Promise.resolve({ canceled: false, filePath: target });
+      }
+    },
+    appData
+  );
 
   const text = fs.readFileSync(path.join(FIXTURES, 'plain.gbot'), 'utf8');
   const result = await made.dialogs.save(null, bots.parseBot(text).bot);
@@ -160,11 +193,14 @@ test('saving writes through the reference-format writer and remembers where', as
 
 test('saving a file that did not exist gives it the extension the reference uses', async () => {
   const dir = tempDir();
-  const made = makeDialogs({
-    showSaveDialog: function () {
-      return Promise.resolve({ canceled: false, filePath: path.join(dir, 'no-extension') });
-    }
-  }, dir);
+  const made = makeDialogs(
+    {
+      showSaveDialog: function () {
+        return Promise.resolve({ canceled: false, filePath: path.join(dir, 'no-extension') });
+      }
+    },
+    dir
+  );
   const bot = bots.parseBot(fs.readFileSync(path.join(FIXTURES, 'plain.gbot'), 'utf8')).bot;
   const result = await made.dialogs.save(null, bot);
 
@@ -181,9 +217,14 @@ test('an edit to a bot that came from a CRLF file is saved back as CRLF', async 
   const crlf = fs.readFileSync(path.join(FIXTURES, 'plain.gbot'), 'utf8').split('\n').join('\r\n');
   fs.writeFileSync(target, crlf);
 
-  const made = makeDialogs({ showSaveDialog: function () {
-    return Promise.resolve({ canceled: false, filePath: target });
-  } }, appData);
+  const made = makeDialogs(
+    {
+      showSaveDialog: function () {
+        return Promise.resolve({ canceled: false, filePath: target });
+      }
+    },
+    appData
+  );
   const bot = bots.parseBot(crlf).bot;
   bot.WalkSpeed = 25;
   await made.dialogs.save(null, bot, { path: target });
@@ -201,10 +242,17 @@ test('an edited bot keeps the path it was opened from when the user saves over i
   const target = path.join(dir, 'edit-me.gbot');
   fs.copyFileSync(path.join(FIXTURES, 'legacy-keys.gbot'), target);
 
-  const made = makeDialogs({
-    showOpenDialog: function () { return Promise.resolve({ canceled: false, filePaths: [target] }); },
-    showSaveDialog: function () { return Promise.resolve({ canceled: false, filePath: target }); }
-  }, appData);
+  const made = makeDialogs(
+    {
+      showOpenDialog: function () {
+        return Promise.resolve({ canceled: false, filePaths: [target] });
+      },
+      showSaveDialog: function () {
+        return Promise.resolve({ canceled: false, filePath: target });
+      }
+    },
+    appData
+  );
   const opened = await made.dialogs.open(null);
   opened.bot.WalkSpeed = 30;
   const saved = await made.dialogs.save(null, opened.bot, { path: opened.path });
@@ -217,10 +265,17 @@ test('an edited bot keeps the path it was opened from when the user saves over i
 });
 
 test('a save that fails to write is reported, not swallowed', async () => {
-  const made = makeDialogs({
-    showSaveDialog: function () { return Promise.resolve({ canceled: false, filePath: '/nope/x.gbot' }); },
-    writeText: function () { throw new Error('EACCES: permission denied'); }
-  }, tempDir());
+  const made = makeDialogs(
+    {
+      showSaveDialog: function () {
+        return Promise.resolve({ canceled: false, filePath: '/nope/x.gbot' });
+      },
+      writeText: function () {
+        throw new Error('EACCES: permission denied');
+      }
+    },
+    tempDir()
+  );
   const result = await made.dialogs.save(null, { $type: bots.CONFIGURATION_TYPE });
   assert.strictEqual(result.canceled, false);
   assert.strictEqual(result.path, '/nope/x.gbot');
@@ -231,9 +286,14 @@ test('opening a directory instead of a file is refused without touching the stor
   const appData = tempDir();
   const dir = path.join(appData, 'My Bots');
   fs.mkdirSync(dir);
-  const made = makeDialogs({ showOpenDialog: function () {
-    return Promise.resolve({ canceled: false, filePaths: [dir] });
-  } }, appData);
+  const made = makeDialogs(
+    {
+      showOpenDialog: function () {
+        return Promise.resolve({ canceled: false, filePaths: [dir] });
+      }
+    },
+    appData
+  );
   const result = await made.dialogs.open(null);
   assert.strictEqual(result.bot, null);
   assert.ok(result.error, 'a directory must not read as an empty bot');

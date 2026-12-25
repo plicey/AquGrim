@@ -20,7 +20,7 @@
 
 const assert = require('assert');
 const path = require('path');
-const surface = require('../../plugins/grimlite-parity/loader-surface.js');
+const surface = require('../../src/client/loader-surface.js');
 
 const FIXTURE = path.join(__dirname, '..', 'fixtures', 'grimlite-loader-surface', 'registered.json');
 
@@ -327,7 +327,7 @@ test('the surface and the options adapter agree on the names they both route', (
     // Two tables describe the same loader bodies for the nine names the Options window uses.
     // They are allowed to exist, but they must not disagree: a name one routes and the other
     // refuses would give the app two answers for the same click.
-    const calls = require('../../plugins/grimlite-parity/game-calls.js');
+    const calls = require('../../src/client/game-calls.js');
     const routed = Object.keys(calls.LOADER_ROUTE);
     const done = surface.implemented();
     const disagree = routed.filter((name) => done.indexOf(name) === -1);

@@ -12,32 +12,17 @@ test('game menu is optional by default and keeps platform AquaStar chrome', () =
   assert.ok(menu.indexOf('exports.getGameMenu') !== -1);
   assert.ok(menu.indexOf('platformAquaStarMenu') !== -1);
   assert.ok(menu.indexOf('platformToolsMenu') === -1);
-  assert.ok(menu.indexOf('pluginContributorMenus') !== -1);
-  // Must not hardcode AQW feature entries anymore.
-  assert.ok(menu.indexOf('command(menuMessages.menuReminders') === -1);
-  assert.ok(menu.indexOf('command(menuMessages.menuNewAqw') === -1);
+  assert.ok(menu.indexOf('clientContributorMenus') !== -1);
 });
 
-test('game menu useful pages stay new-window while app-menu pages stay in-place', () => {
-  const aqwMenus = require('../../plugins/adventure-quest-worlds/menus.js');
-  const appLinks = aqwMenus.flattenLinkItems(aqwMenus.describeAppUsefulPages({}));
-  const gameLinks = aqwMenus.describeGameMenuPages({});
-  assert.ok(appLinks.every((l) => l.openMode === 'in-place'));
-  assert.ok(gameLinks.every((l) => l.openMode === 'new-window'));
-});
-
-test('originalKeybinds are platform-only; AQW ids live on the plugin', () => {
+test('originalKeybinds are platform-only; client ids live on the client', () => {
   const constants = fs.readFileSync(path.join(__dirname, '../../res/const.js'), 'utf8');
-  // No AQW shortcut defaults anywhere in the platform constants.
-  assert.strictEqual(constants.indexOf('legacyAqwKeybinds'), -1);
-  assert.strictEqual(constants.indexOf('wiki:        "Alt+W"'), -1);
   const platformBlock = constants.slice(
     constants.indexOf('const originalKeybinds'),
     constants.indexOf('exports.originalKeybinds')
   );
   assert.ok(platformBlock.indexOf('settings:') !== -1);
-  assert.ok(platformBlock.indexOf('newAqw:') === -1);
-  assert.ok(platformBlock.indexOf('wiki:') === -1);
-  const src = fs.readFileSync(path.join(__dirname, '../../plugins/adventure-quest-worlds/keybinds.js'), 'utf8');
-  assert.ok(src.indexOf("newAqw: 'Alt+N'") !== -1);
+  assert.ok(platformBlock.indexOf('grimliteMaidUnfollow:') === -1);
+  const src = fs.readFileSync(path.join(__dirname, '../../src/client/keybinds.js'), 'utf8');
+  assert.ok(src.indexOf("grimliteMaidUnfollow: 'Alt+Shift+U'") !== -1);
 });

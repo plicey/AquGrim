@@ -22,12 +22,12 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
-const gameReads = require('../../plugins/grimlite-parity/bot/game-reads.js');
-const actions = require('../../plugins/grimlite-parity/bot/tab-actions.js');
-const tabs = require('../../plugins/grimlite-parity/bot/tabs.js');
-const manager = require('../../plugins/grimlite-parity/features/bot-manager/bot-manager.js');
+const gameReads = require('../../src/client/bot/game-reads.js');
+const actions = require('../../src/client/bot/tab-actions.js');
+const tabs = require('../../src/client/bot/tabs.js');
+const manager = require('../../src/client/features/bot-manager/bot-manager.js');
 
-const FEATURE = path.join(__dirname, '../../plugins/grimlite-parity/features/bot-manager');
+const FEATURE = path.join(__dirname, '../../src/client/features/bot-manager');
 const RENDERER = fs.readFileSync(path.join(FEATURE, 'bot-manager-renderer.js'), 'utf8');
 
 // A store that keeps nothing; this slice never needs a file.

@@ -22,10 +22,10 @@
 //    never an invitation to cast the row on a cache answer that is not the reference's.
 const assert = require('assert');
 
-const engineModel = require('../../plugins/grimlite-parity/bot/engine.js');
-const sessionModel = require('../../plugins/grimlite-parity/bot/session.js');
-const catalog = require('../../plugins/grimlite-parity/bot/command-catalog.js');
-const surface = require('../../plugins/grimlite-parity/loader-surface.js');
+const engineModel = require('../../src/client/bot/engine.js');
+const sessionModel = require('../../src/client/bot/session.js');
+const catalog = require('../../src/client/bot/command-catalog.js');
+const surface = require('../../src/client/loader-surface.js');
 
 function command(className, properties) {
     return catalog.makeCommand(className, properties);

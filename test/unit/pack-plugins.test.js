@@ -4,13 +4,7 @@ const path = require('path');
 
 const repoRoot = path.join(__dirname, '../..');
 const distRoot = path.join(repoRoot, 'dist');
-
-const REQUIRED_REL = [
-  'plugins/adventure-quest-worlds/plugin.json',
-  'plugins/adventure-quest-worlds/main.js',
-  'plugins/adventure-quest-worlds/features/reminders/reminders.js',
-  'plugins/adventure-quest-worlds/processes/charpage-studio-process.js'
-];
+const { REQUIRED_FILES: REQUIRED_REL } = require('../../scripts/verify-staging.js');
 
 function assertFilesUnder(root, label) {
   REQUIRED_REL.forEach((rel) => {
@@ -56,30 +50,32 @@ function listCandidateAppRoots() {
   return roots.filter((root, i, all) => all.indexOf(root) === i);
 }
 
-test('source tree includes bundled AQW plugin files', () => {
+test('source tree includes the internal app runtime and AquGrim client files, without plugins/', () => {
   assertFilesUnder(repoRoot, 'source tree');
+  assert.strictEqual(fs.existsSync(path.join(repoRoot, 'plugins')), false);
 });
 
-test('pack output includes bundled AQW plugin files when dist exists', () => {
+test('pack output includes the internal app runtime and client files when dist exists', () => {
   const requirePack = process.env.AQUASTAR_ASSERT_PACK === '1';
   const appRoots = listCandidateAppRoots();
-  const packedRoots = appRoots.filter((root) =>
-    fs.existsSync(path.join(root, 'plugins/adventure-quest-worlds/plugin.json'))
-  );
+  const packedRoots = appRoots.filter((root) => fs.existsSync(path.join(root, 'src/app/index.js')));
 
   if (packedRoots.length === 0) {
     if (requirePack) {
-      assert.fail(
-        'AQUASTAR_ASSERT_PACK=1 but plugins/adventure-quest-worlds/plugin.json not found under dist/**/resources/app'
-      );
+      assert.fail('AQUASTAR_ASSERT_PACK=1 but src/app/index.js not found under dist/**/resources/app');
     }
     console.log(
-      '  (skip pack assert: no packed AQW plugin under dist/; pack is expensive — CI asserts after npm run pack)'
+      '  (skip pack assert: no packed runtime files under dist/; pack is expensive — CI asserts after npm run pack)'
     );
     return;
   }
 
   packedRoots.forEach((root) => {
     assertFilesUnder(root, 'pack ' + path.relative(distRoot, root));
+    assert.strictEqual(
+      fs.existsSync(path.join(root, 'plugins')),
+      false,
+      'pack output must not contain a plugins directory'
+    );
   });
 });

@@ -267,7 +267,7 @@ function createRelay(options) {
 
         /**
          * Write one frame on the connection carrying the session, for a caller that was never
-         * told a connection id (res/platform/plugin-host.js gates this behind packet-send). The
+         * told a connection id (the internal context gates this behind packet-send). The
          * frame is reported to onFrame like any other traffic, so a tap watching the session sees
          * what was injected, on the side it was injected into.
          */

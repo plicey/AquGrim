@@ -9,9 +9,9 @@
 // loader-surface.js does - so a handler reaching for a name this build cannot answer fails here.
 const assert = require('assert');
 
-const items = require('../../plugins/grimlite-parity/bot/items.js');
-const catalog = require('../../plugins/grimlite-parity/bot/command-catalog.js');
-const surface = require('../../plugins/grimlite-parity/loader-surface.js');
+const items = require('../../src/client/bot/items.js');
+const catalog = require('../../src/client/bot/command-catalog.js');
+const surface = require('../../src/client/loader-surface.js');
 
 function command(className, properties) {
   return catalog.makeCommand(className, properties);
@@ -1005,7 +1005,7 @@ test('the quest list commands keep whatever shape the document held for Quests',
 test('a saved bot carrying item and quest commands runs end to end on the engine', async () => {
   // The engine dispatches the vocabulary this module registers (engine.js's extraHandlers), so a
   // file the reference saved - CmdBuy, CmdAcceptQuest, CmdDelay, CmdStop - runs in the loop.
-  const engineModel = require('../../plugins/grimlite-parity/bot/engine.js');
+  const engineModel = require('../../src/client/bot/engine.js');
   const game = shopGame({});
   const access = items.createAccess({
     loaderCall: game.loaderCall,

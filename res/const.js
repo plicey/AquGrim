@@ -45,8 +45,8 @@ if (fs.existsSync(restoreBundledRuffleMarker)) {
     } catch (e) { console.log('[AquGrim] Could not activate downloaded Ruffle: ' + e.message); }
 }
 
-/// Pictures save location.
-const sshotPath   = path.join(app.getPath("pictures"),"AquGrim Screenshots");
+/// SWF log save location (historic Pictures folder path).
+const swflogPath  = path.join(app.getPath("pictures"),"AquGrim Screenshots","SWFLogging");
 const iconPath    = path.join(appRoot, 'Icon', (isDebugBuild)? 'Icondeb_1024.png' : 'Icon_1024.png');
 
 const githubPage   = "https://github.com/plicey/AquGrim/releases";
@@ -62,7 +62,6 @@ exports.appRootPath      = appRoot;
 exports.appDirectoryPath = appCurrentDirectory;
 exports.appDataDirectory = appDataDirectory;
 exports.persistentAppDataDirectory = persistentAppDataDirectory;
-exports.sshotPath        = sshotPath;
 
 /// Icon Stuff
 exports.iconPath = iconPath;
@@ -81,7 +80,7 @@ exports.toFileUrl = _getFileUrl;
 
 /// Saving SWF pathes...
 
-exports.swflogPath = path.join(sshotPath,"SWFLogging");
+exports.swflogPath = swflogPath;
 var isSwfLogEnabled = false;
 exports.isSwfLogEnabled = isSwfLogEnabled;
 exports.enableSWFLogging = () => {
@@ -106,7 +105,7 @@ exports.setUseDirectWmode = (val) => {
 
 const swfWrapperUrl = _getFileUrl(path.join(appRoot, 'res', 'swf_wrapper.html'));
 // Where the wrapper page is served from. Normally the app's own file:// page; with the
-// loopback origin up (plugin-runtime startGameOrigin) it is the origin, so the page that
+// loopback origin up (internal runtime startGameOrigin) it is the origin, so the page that
 // embeds the game and the game SWF share one origin.
 exports.swfWrapperPath = path.join(appRoot, 'res', 'swf_wrapper.html');
 let swfWrapperBase = '';
@@ -114,7 +113,7 @@ exports.setSwfWrapperBase = function (base) {
     swfWrapperBase = typeof base === 'string' ? base : '';
 };
 // opts: optional { wmode, scale, quality } forwarded to swf_wrapper.html query string.
-// Plugins pick the options per game through their wrap config; the default is wmode=direct.
+// The game entry's wrap config picks options per game; the default is wmode=direct.
 // The wrapper's base= param keeps relative loads resolving against the game's own origin.
 exports.wrapSwfUrl = function(swfUrl, opts) {
     if (!swfUrl) return swfUrl;
@@ -125,7 +124,7 @@ exports.wrapSwfUrl = function(swfUrl, opts) {
     return (swfWrapperBase || swfWrapperUrl) + q;
 }
 
-// Ruffle runs supported SWFs through the active plugin’s bridge and socket configuration.
+// Ruffle runs supported SWFs through the game entry's bridge and socket configuration.
 const ruffleWrapperUrl = _getFileUrl(path.join(appRoot, 'res', 'ruffle_wrapper.html'));
 let ruffleWrapperBase = '';
 exports.setRuffleWrapperBase = function (base) { ruffleWrapperBase = base || ''; };
@@ -133,14 +132,14 @@ exports.isRuffleEligible = function(swfUrl) {
     if (!swfUrl) return false;
     // HTML/stage pages are never Ruffle SWF targets.
     if (!/\.swf(\?|#|$)/i.test(swfUrl)) return false;
-    // Eligibility is the active plugin's call: any game it owns (primary or launch), unless
-    // its wrap config opts out with ruffleEligible: false.
+    // Eligibility is the game entry's call: any game it owns, unless its wrap config opts out
+    // with ruffleEligible: false.
     try {
-        const entry = require('./platform').pluginRuntime.findGameEntry(swfUrl);
+        const entry = require('./platform').runtime.findGameEntry(swfUrl);
         return !!entry && !(entry.wrap && entry.wrap.ruffleEligible === false);
     } catch (e) { return false; }
 }
-// ruffleOpts: the owning plugin's wrap.ruffle ({ socket: { serversApi, fallbackHosts, policyPort } }).
+// ruffleOpts: the owning game entry's wrap.ruffle ({ socket: { serversApi, fallbackHosts, policyPort } }).
 exports.wrapRuffleUrl = function(swfUrl, ruffleOpts, quality, adaptiveResolution) {
     if (!swfUrl) return swfUrl;
     const cfg = ruffleOpts && ruffleOpts.socket ? { socket: ruffleOpts.socket } : {};
@@ -157,8 +156,7 @@ exports.wrapRuffleUrl = function(swfUrl, ruffleOpts, quality, adaptiveResolution
 /// Section 2 - Original KeyBindings and Custom swf stuff
 /// -------------------------------
 
-// Platform-only defaults. Game/plugin keybinds are registered by the active plugin via
-// host.registerKeybindDefaults.
+// Platform-only defaults. Client keybinds are registered through the internal context.
 const originalKeybinds = {
     about:       "F9",
     fullscreen:  "F11",
@@ -219,13 +217,9 @@ const originalOptions = {
     // UI language: "system" follows OS; otherwise an explicit catalog id (en-US, pt-BR).
     appLanguage:       "system",
 
-    // Optional URL override for the active plugin's primary game. Ignored when a
-    // local SWF override is active — see plugin-runtime getPrimaryUrl().
+    // Optional URL override for the client's primary game. Ignored when a
+    // local SWF override is active — see runtime getPrimaryUrl().
     customUrl:         "",
-    // Serve the active plugin's game from a loopback origin (the plugin declares it) so the
-    // page embedding the game and the SWF share one origin. Off by default: on, every game
-    // request goes through the app, which is a different default path for existing users.
-    localOrigin:       false,
     renderMode:        exports.defaultRenderMode,
     gameQuality:       exports.defaultGameQuality,
     adaptiveResolution: false,
@@ -282,19 +276,18 @@ fs.readdirSync(path.dirname(rufflePlayerPath)).filter(name => /\.(js|wasm)$/.tes
 });
 exports.ruffleDirectory = appDataDirectory;
 
-// Local SWF override (Settings → Custom SWF File). The lookup lives in customSwf.js; the
-// active plugin's manifest may add older file names via setCustomSwfAliases().
+// Local SWF override (Settings → Custom SWF File). The lookup lives in customSwf.js; the legacy
+// aqlite_old.swf name is always accepted.
 const customSwf = require('./customSwf.js').createCustomSwf({
     appDataDirectory: appDataDirectory,
     appCurrentDirectory: appCurrentDirectory,
     toFileUrl: _getFileUrl
 });
-exports.setCustomSwfAliases = function (aliases) { customSwf.setAliases(aliases); };
 // Where Settings writes a newly chosen SWF.
 exports.customSwfPath = customSwf.managedPath;
 exports.removeCustomSwfFiles = function () { customSwf.removeAll(); };
-// The platform applies the override on top of the active plugin's primary game (see
-// res/platform/plugin-runtime.js getPrimaryUrl()). Live getters: aliases can arrive after load.
+// The platform applies the override on top of the client's primary game (see
+// res/platform/runtime.js getPrimaryUrl()).
 Object.defineProperty(exports, 'activeCustomSwfPath', { enumerable: true, get: function () { return customSwf.activePath(); } });
 Object.defineProperty(exports, 'customSwfUrl', { enumerable: true, get: function () { return customSwf.url(); } });
 Object.defineProperty(exports, 'hasCustomSwf', { enumerable: true, get: function () { return customSwf.activePath() !== null; } });
@@ -305,9 +298,4 @@ Object.defineProperty(exports, 'hasCustomSwf', { enumerable: true, get: function
 
 exports.setLocale = (loc, keyb) => {
     locale.detectLang(loc, keyb);
-    // Title messages are the only locale strings still consumed from const.js -
-    // instances.js reads them for window-notification text. Menu/dialog/settings
-    // messages are read straight from locale.strings by the modules that actually
-    // build that UI (res/windows/menu.js, the Settings window).
-    exports.titleMessages = locale.strings.titleMessages;
 }

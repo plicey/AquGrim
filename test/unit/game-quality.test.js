@@ -8,7 +8,7 @@ test('game quality defaults to low and stays selectable', () => {
   const constant = fs.readFileSync(path.join(ROOT, 'res/const.js'), 'utf8');
   const settings = fs.readFileSync(path.join(ROOT, 'res/features/settings/settings.html'), 'utf8');
   assert.ok(/exports\.defaultGameQuality\s*=\s*'low'/.test(constant));
-  assert.ok(constant.indexOf("gameQuality:       exports.defaultGameQuality") !== -1);
+  assert.ok(constant.indexOf('gameQuality:       exports.defaultGameQuality') !== -1);
   assert.ok(constant.indexOf("'low': { label: 'Low (Fastest, Default)' }") !== -1);
   assert.ok(settings.indexOf("gameQuality:       'select'") !== -1);
   assert.ok(settings.indexOf('gameQuality:     kb.gameQualityChoices') !== -1);
@@ -18,7 +18,7 @@ test('Ruffle receives quality and has no Flash routing fallback', () => {
   const wrapper = fs.readFileSync(path.join(ROOT, 'res/ruffle_wrapper.html'), 'utf8');
   const instances = fs.readFileSync(path.join(ROOT, 'res/instances.js'), 'utf8');
   assert.ok(wrapper.includes("params.get('quality') || 'low'"));
-  assert.ok(wrapper.includes("quality: quality"));
+  assert.ok(wrapper.includes('quality: quality'));
   assert.ok(instances.includes('constant.wrapRuffleUrl('));
   assert.ok(!instances.includes('constant.wrapSwfUrl('));
 });
@@ -35,5 +35,5 @@ test('game quality does not enable background throttling', () => {
 test('Wayland shortcuts avoid the global shortcut approval portal', () => {
   const source = fs.readFileSync(path.join(ROOT, 'res/keybindings.js'), 'utf8');
   assert.ok(source.includes("process.env.XDG_SESSION_TYPE === 'wayland'"));
-  assert.ok(source.includes('addKeybind(keybind, func, onlyHTML, considerDF);'));
+  assert.ok(source.includes('addKeybind(keybind, func, onlyHTML);'));
 });

@@ -14,11 +14,9 @@
     "dist-wl": "electron-builder -wl --publish never",
     "dist-m": "electron-builder -m --publish never",
     "loc": "node scripts/count-loc.js",
-    "web:build": "node scripts/build-web.js",
-    "web:preview": "npm run web:build && node scripts/serve-web.js",
-    "lint": "eslint main.js res scripts test \"plugins/*/web/**/*.js\" --ext .js",
-    "format": "prettier --write package.json .github .eslintrc.cjs .prettierrc.json \"plugins/*/web/**/*\" scripts/build-web.js scripts/serve-web.js test",
-    "format:check": "prettier --check package.json .github .eslintrc.cjs .prettierrc.json \"plugins/*/web/**/*\" scripts/build-web.js scripts/serve-web.js test",
+    "lint": "eslint main.js res scripts test --ext .js",
+    "format": "prettier --write package.json .github .eslintrc.cjs .prettierrc.json test",
+    "format:check": "prettier --check package.json .github .eslintrc.cjs .prettierrc.json test",
     "test": "node scripts/run-tests-safe.js",
     "smoke:plugins": "node scripts/smoke-plugins.js",
     "test:ci": "npm run test && npm run smoke:plugins && npm run pack"
@@ -101,8 +99,6 @@
   },
   "dependencies": {
     "electron-localshortcut": "3.2.1",
-    "gifenc": "^1.0.3",
-    "nw-flash-trust": "^0.3.0",
     "ws": "^8.21.1",
     "yauzl": "^2.10.0"
   }

@@ -3,7 +3,7 @@ const socketProxy = require('../socketProxy.js');
 const { createBodyService } = require('./body-service.js');
 const sessionRules = require('./session-rules.js');
 
-// The packet layer: a plugin declares what to steer and how to recognise it, and the platform
+// The packet layer: the client declares what to steer and how to recognise it, and the platform
 // composes the three pieces that make game traffic observable -
 //
 //   1. a steering declaration becomes a session rule whose response body is replaced;
@@ -190,9 +190,9 @@ function createPacketLayer(options) {
                 close: close
             };
 
-            // The write path a plugin reaches through host.packets.send (packet-send). A plugin
-            // that never reads the tap is never told a connection id, so this writes on the
-            // connection carrying the session, and the frame lands on the tap like any other.
+            // The write path the client reaches through context.packets.send. A caller that never
+            // reads the tap is never told a connection id, so this writes on the connection
+            // carrying the session, and the frame lands on the tap like any other.
             // Returning false is the answer when there is nothing to write on, never a throw:
             // a window asks again the moment a client connects.
             state.send = function (direction, frame) {

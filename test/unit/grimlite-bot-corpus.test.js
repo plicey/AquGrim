@@ -6,7 +6,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
-const bots = require('../../plugins/grimlite-parity/bot/bots.js');
+const bots = require('../../src/client/bot/bots.js');
 
 // Overridable so a maintainer can point it at another checkout.
 const CORPUS_ROOTS = [

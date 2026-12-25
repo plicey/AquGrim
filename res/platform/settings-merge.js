@@ -1,21 +1,9 @@
-// Hybrid aquastar.json merge: platform top-level + plugins[activeId] overlay.
-const { PLATFORM_RESERVED_KEYBIND_IDS } = require('./plugin-host.js');
+// aquagrim.json read/save compatibility. Top-level values are canonical; the old nested
+// plugins[<legacyClientId>] block is read only as a fallback for client keys absent at top
+// level. Platform keys always come from top level/defaults, and saves write flat top-level
+// keys only while preserving the existing plugins block untouched.
 
-const PLATFORM_OPTION_KEYS = {
-    appLanguage: true,
-    customUrl: true,
-    localOrigin: true,
-    renderMode: true,
-    gameQuality: true,
-    ruffleUpdateChannel: true,
-    ruffleAutoUpdate: true,
-    ruffleAutoUpdateMigrated: true,
-    ruffleDefaultMigrated: true,
-    showGameMenu: true,
-    enableDevTools: true,
-    useDirectWmode: true,
-    swfLog: true,
-    // Plugin system flags
+const LEGACY_PLUGIN_FLAG_KEYS = {
     activePluginId: true,
     pluginSystem: true,
     enableLocalPlugins: true,
@@ -23,77 +11,94 @@ const PLATFORM_OPTION_KEYS = {
     trustedLocalPlugins: true
 };
 
-function isPlatformKey(key) {
-    if (PLATFORM_RESERVED_KEYBIND_IDS[key]) return true;
-    if (PLATFORM_OPTION_KEYS[key]) return true;
-    return false;
+// Platform keybinds and options are derived from the platformDefaults passed to
+// mergeLoadedSettings (res/const.js originalKeybinds + originalOptions). Only hidden legacy
+// platform keys without default entries stay explicit here.
+const LEGACY_PLATFORM_SETTING_KEYS = {
+    ruffleAutoUpdateMigrated: true,
+    ruffleDefaultMigrated: true,
+    useDirectWmode: true,
+    swfLog: true
+};
+
+// Removed plugin flags: ignored on read, never written on save. Existing values already in a
+// file are left untouched for rollback safety. Client-specific retired keys are supplied by
+// the client through ignoredKeys.
+const REMOVED_SETTING_KEYS = Object.assign({}, LEGACY_PLUGIN_FLAG_KEYS);
+
+function isPlatformKey(key, platformDefaults) {
+    return Object.prototype.hasOwnProperty.call(platformDefaults, key) ||
+        !!LEGACY_PLATFORM_SETTING_KEYS[key];
+}
+
+function isRemovedSettingKey(key) {
+    return !!REMOVED_SETTING_KEYS[key];
+}
+
+function ignoredMap(ignoredKeys) {
+    const map = {};
+    (Array.isArray(ignoredKeys) ? ignoredKeys : []).forEach(function (key) {
+        if (typeof key === 'string') map[key] = true;
+    });
+    return map;
+}
+
+function isPlainObject(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
 /**
- * Merge settings for the active plugin.
- * Order: platformDefaults → pluginDefaults → top-level file → plugins[id] overlay.
- * Platform keys in top-level always win over plugins[id] for those keys.
- * Plugin keys: plugins[id] wins; fall back to the top-level value.
+ * Merge defaults, top-level settings and the legacy nested client plugin slice fallback.
+ * Order: platformDefaults -> clientDefaults -> top-level file -> legacy nested slice only for
+ * client keys absent at top level. Platform keys in the nested slice are always ignored.
  */
 function mergeLoadedSettings(opts) {
     opts = opts || {};
-    const activeId = opts.activePluginId || '';
-    const platformDefaults = opts.platformDefaults || {};
-    const pluginDefaults = opts.pluginDefaults || {};
-    const topLevel = opts.topLevel || {};
-    const pluginSlice = (opts.plugins && opts.plugins[activeId]) || {};
+    const platformDefaults = isPlainObject(opts.platformDefaults) ? opts.platformDefaults : {};
+    const clientDefaults = isPlainObject(opts.clientDefaults) ? opts.clientDefaults : {};
+    const topLevel = isPlainObject(opts.topLevel) ? opts.topLevel : {};
+    const plugins = isPlainObject(opts.plugins) ? opts.plugins : {};
+    const legacyId = typeof opts.legacyClientId === 'string' ? opts.legacyClientId : null;
+    const legacySlice = legacyId && isPlainObject(plugins[legacyId]) ? plugins[legacyId] : {};
+    const ignored = ignoredMap(opts.ignoredKeys);
 
     const merged = {};
     Object.assign(merged, platformDefaults);
-    Object.assign(merged, pluginDefaults);
+    Object.assign(merged, clientDefaults);
 
     Object.keys(topLevel).forEach(function (key) {
-        if (key === 'plugins') return;
+        if (key === 'plugins' || isRemovedSettingKey(key) || ignored[key]) return;
         merged[key] = topLevel[key];
     });
 
-    Object.keys(pluginSlice).forEach(function (key) {
-        if (isPlatformKey(key)) return; // platform top-level already applied; ignore nested platform
-        merged[key] = pluginSlice[key];
-    });
-
-    // Re-apply platform keys from top-level so they win.
-    Object.keys(topLevel).forEach(function (key) {
-        if (key === 'plugins') return;
-        if (isPlatformKey(key)) merged[key] = topLevel[key];
+    Object.keys(legacySlice).forEach(function (key) {
+        if (key === 'plugins' || isRemovedSettingKey(key) || ignored[key] ||
+            isPlatformKey(key, platformDefaults)) return;
+        if (Object.prototype.hasOwnProperty.call(topLevel, key)) return;
+        merged[key] = legacySlice[key];
     });
 
     return merged;
 }
 
 /**
- * Split a flat changed map into top-level vs plugins[activeId] for save.
+ * Apply a flat changed map to an existing settings file for save. Top-level keys are written
+ * in place; unknown keys and the existing plugins block stay untouched; removed keys are never
+ * written even if present in the submitted map.
  */
-function splitSavePatch(changed, activePluginId, existingFile) {
-    existingFile = existingFile && typeof existingFile === 'object' ? existingFile : {};
-    const topLevel = Object.assign({}, existingFile);
-    if (!topLevel.plugins || typeof topLevel.plugins !== 'object') topLevel.plugins = {};
-    const id = activePluginId || '';
-    const pluginSlice = Object.assign({}, topLevel.plugins[id] || {});
-
-    Object.keys(changed || {}).forEach(function (key) {
-        if (key === 'plugins') return;
-        if (isPlatformKey(key)) {
-            topLevel[key] = changed[key];
-        } else {
-            pluginSlice[key] = changed[key];
-            // Keep legacy top-level copy for one release (dual-write) so older builds still read.
-            topLevel[key] = changed[key];
-        }
+function splitSavePatch(changed, existingFile, ignoredKeys) {
+    existingFile = isPlainObject(existingFile) ? existingFile : {};
+    const ignored = ignoredMap(ignoredKeys);
+    const next = Object.assign({}, existingFile);
+    Object.keys(isPlainObject(changed) ? changed : {}).forEach(function (key) {
+        if (key === 'plugins' || isRemovedSettingKey(key) || ignored[key]) return;
+        next[key] = changed[key];
     });
-
-    if (id) topLevel.plugins[id] = pluginSlice;
-    return topLevel;
+    return next;
 }
 
 module.exports = {
-    PLATFORM_OPTION_KEYS: PLATFORM_OPTION_KEYS,
-    isPlatformKey: isPlatformKey,
+    LEGACY_PLATFORM_SETTING_KEYS: LEGACY_PLATFORM_SETTING_KEYS,
     mergeLoadedSettings: mergeLoadedSettings,
     splitSavePatch: splitSavePatch
 };

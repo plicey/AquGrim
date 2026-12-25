@@ -9,8 +9,8 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
-const config = require('../../plugins/grimlite-parity/features/maid/config.js');
-const presets = require('../../plugins/grimlite-parity/features/maid/presets.js');
+const config = require('../../src/client/features/maid/config.js');
+const presets = require('../../src/client/features/maid/presets.js');
 
 // The reference clone is not in this repo, so a test that reads its own files skips when it is not
 // on the machine - the way test/unit/grimlite-bot-corpus.test.js does.

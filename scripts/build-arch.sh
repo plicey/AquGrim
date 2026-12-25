@@ -59,7 +59,7 @@ cp -r \
     "${ROOT}/Icon" \
     "${ROOT}/LICENSE.md" \
     "${ROOT}/res" \
-    "${ROOT}/plugins" \
+    "${ROOT}/src" \
     "${ROOT}/scripts" \
     "${ROOT}/main.js" \
     "${ROOT}/package.json" \
@@ -69,8 +69,8 @@ cp -r \
 cp "${ROOT}/FlashPlayer/${FLASH}" "$WORKDIR/FlashPlayer/"
 
 # The staging list above is kept by hand, so check the result with the staged copy of the
-# platform itself: every runtime entry exists and a bundled default plugin can be discovered.
-# Without plugins/ the app starts with no game to open and exits (a release shipped like that).
+# platform itself: every runtime entry and required app/client file exists. Without the
+# internal app runtime or client entry the app cannot start (a release shipped like that once).
 node "$WORKDIR/scripts/verify-staging.js" "$WORKDIR"
 
 # STAGE_ONLY=1 stops here so the staged folder can be inspected or run without packaging.

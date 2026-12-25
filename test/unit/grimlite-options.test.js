@@ -16,12 +16,12 @@
 const assert = require('assert');
 const path = require('path');
 
-const pluginRoot = path.join(__dirname, '../../plugins/grimlite-parity');
-const toggles = require(path.join(pluginRoot, 'features/options/toggles.js'));
-const { createOptionsFeature } = require(path.join(pluginRoot, 'features/options/options.js'));
-const gameCallsModule = require(path.join(pluginRoot, 'game-calls.js'));
-const { createEngine } = require(path.join(pluginRoot, 'bot/engine.js'));
-const { makeCommand } = require(path.join(pluginRoot, 'bot/command-catalog.js'));
+const clientRoot = path.join(__dirname, '../../src/client');
+const toggles = require(path.join(clientRoot, 'features/options/toggles.js'));
+const { createOptionsFeature } = require(path.join(clientRoot, 'features/options/options.js'));
+const gameCallsModule = require(path.join(clientRoot, 'game-calls.js'));
+const { createEngine } = require(path.join(clientRoot, 'bot/engine.js'));
+const { makeCommand } = require(path.join(clientRoot, 'bot/command-catalog.js'));
 
 // A recorder shaped like the plugin's game-call surface (game-calls.js).
 function recorder(result) {
@@ -38,9 +38,17 @@ function recorder(result) {
 function memoryStore(initial) {
   let value = initial;
   return {
-    read: function () { return value; },
-    write: function (next) { value = next; return value; },
-    readOrCreate: function (make) { if (value === undefined) value = make(); return value; }
+    read: function () {
+      return value;
+    },
+    write: function (next) {
+      value = next;
+      return value;
+    },
+    readOrCreate: function (make) {
+      if (value === undefined) value = make();
+      return value;
+    }
   };
 }
 
@@ -52,18 +60,24 @@ function fakeTimers() {
       intervals.push({ fn: fn, ms: ms, cleared: false });
       return intervals.length;
     },
-    clearInterval: function (id) { intervals[id - 1].cleared = true; },
+    clearInterval: function (id) {
+      intervals[id - 1].cleared = true;
+    },
     // One pass of every interval still running; the options loop is a chain of passes, so this
     // is what "the loop came round again" means here. The callback hands back its own promise,
     // so the pass is finished by the time this returns.
     pass: function () {
       return intervals.reduce(function (chain, entry) {
         if (entry.cleared) return chain;
-        return chain.then(function () { return entry.fn(); });
+        return chain.then(function () {
+          return entry.fn();
+        });
       }, Promise.resolve());
     },
     running: function () {
-      return intervals.filter(function (entry) { return !entry.cleared; });
+      return intervals.filter(function (entry) {
+        return !entry.cleared;
+      });
     }
   };
 }
@@ -73,38 +87,59 @@ function createOptions(deps) {
   const calls = deps.calls || recorder(deps.result);
   const store = deps.store || memoryStore(undefined);
   const timers = deps.timers || fakeTimers();
-  const feature = createOptionsFeature({ log: function () {} }, {
-    gameCalls: calls,
-    isReady: deps.productionReadiness ? undefined : deps.isReady || function () { return Promise.resolve(true); },
-    store: store,
-    timers: timers,
-    onApplyingChanged: deps.onApplyingChanged,
-    log: function () {}
-  });
+  const feature = createOptionsFeature(
+    { log: function () {} },
+    {
+      gameCalls: calls,
+      isReady: deps.productionReadiness
+        ? undefined
+        : deps.isReady ||
+          function () {
+            return Promise.resolve(true);
+          },
+      store: store,
+      timers: timers,
+      onApplyingChanged: deps.onApplyingChanged,
+      log: function () {}
+    }
+  );
   feature.attach();
   return { feature: feature, calls: calls, store: store, timers: timers };
 }
 
-test('the seven shipped toggles are the reference\'s, in its order, and every one ships off', () => {
+test("the seven shipped toggles are the reference's, in its order, and every one ships off", () => {
   assert.deepStrictEqual(
-    toggles.TOGGLES.map(function (t) { return t.label; }),
-    ['Infinite Range', 'Provoke', 'Enemy Magnet', 'Lag Killer', 'Hide Players', 'Skip Cutscenes',
-      'Walkspeed']
+    toggles.TOGGLES.map(function (t) {
+      return t.label;
+    }),
+    ['Infinite Range', 'Provoke', 'Enemy Magnet', 'Lag Killer', 'Hide Players', 'Skip Cutscenes', 'Walkspeed']
   );
   // Which toggles the reference's own loop re-applies, and where. OptionsManager.ApplySettings
   // calls provoke on every pass and the rest only on the pass whose 2000 ms mark is reached;
   // Infinite Range and Walkspeed are called once, from their own handlers.
   assert.deepStrictEqual(
-    toggles.TOGGLES.filter(function (t) { return t.loop === 'each'; }).map(function (t) { return t.id; }),
+    toggles.TOGGLES.filter(function (t) {
+      return t.loop === 'each';
+    }).map(function (t) {
+      return t.id;
+    }),
     ['provoke']
   );
   assert.deepStrictEqual(
-    toggles.TOGGLES.filter(function (t) { return t.loop === 'second'; }).map(function (t) { return t.id; }),
+    toggles.TOGGLES.filter(function (t) {
+      return t.loop === 'second';
+    }).map(function (t) {
+      return t.id;
+    }),
     ['enemyMagnet', 'lagKiller', 'hidePlayers', 'skipCutscenes']
   );
   assert.deepStrictEqual(toggles.SECOND_PASS_ORDER, ['enemyMagnet', 'skipCutscenes', 'hidePlayers', 'lagKiller']);
   assert.deepStrictEqual(
-    toggles.TOGGLES.filter(function (t) { return !t.loop; }).map(function (t) { return t.id; }),
+    toggles.TOGGLES.filter(function (t) {
+      return !t.loop;
+    }).map(function (t) {
+      return t.id;
+    }),
     ['infiniteRange', 'walkSpeed']
   );
 
@@ -115,7 +150,9 @@ test('the seven shipped toggles are the reference\'s, in its order, and every on
 
   // The two items the reference built and hid (Disable Animations, Enable Options) are not
   // shipped, and neither is anything the reference declares with no call site.
-  const ids = toggles.TOGGLES.map(function (t) { return t.id; });
+  const ids = toggles.TOGGLES.map(function (t) {
+    return t.id;
+  });
   ['disableAnimations', 'enableOptions', 'infMana', 'buff', 'afk', 'packet'].forEach(function (dead) {
     assert.strictEqual(ids.indexOf(dead), -1, dead + ' was not shipped as a user-facing toggle');
   });
@@ -141,7 +178,7 @@ test('the one-shot toggles send when changed; provoke and enemy magnet wait for 
   await run.feature.stop();
 });
 
-test('walkspeed carries its own value, defaulting to the reference\'s, and restores the reference\'s 8', async () => {
+test("walkspeed carries its own value, defaulting to the reference's, and restores the reference's 8", async () => {
   // Root.cs:1104 ships the box as "20"; BotManager.cs:1702 restores "8" when the tick is removed.
   assert.strictEqual(toggles.WALK_SPEED.default, 20);
   assert.strictEqual(toggles.WALK_SPEED.restore, 8);
@@ -159,7 +196,7 @@ test('walkspeed carries its own value, defaulting to the reference\'s, and resto
   await run.feature.stop();
 });
 
-test('the walkspeed value is clamped to the reference\'s field, and only applies while the tick is on', async () => {
+test("the walkspeed value is clamped to the reference's field, and only applies while the tick is on", async () => {
   const run = createOptions();
   // Off: the reference's own number field is the only thing that moves (BotManager.cs:1686-1688
   // sets OptionsManager.WalkSpeed and nothing else), so nothing reaches the game.
@@ -183,7 +220,7 @@ test('the walkspeed value is clamped to the reference\'s field, and only applies
   await run.feature.stop();
 });
 
-test('OptionsManager starts stopped, and Start follows Grimlite\'s immediate/one-second/two-second cadence', async () => {
+test("OptionsManager starts stopped, and Start follows Grimlite's immediate/one-second/two-second cadence", async () => {
   const run = createOptions();
   assert.strictEqual(run.feature.state().applying, false);
   assert.deepStrictEqual(run.timers.running(), [], 'OptionsManager starts stopped');
@@ -274,16 +311,21 @@ test('the walkspeed loop keeps pushing the value while the tick is on, and lets 
   const fast = run.timers.running().filter(function (entry) {
     return entry.ms === toggles.WALK_SPEED.intervalMs;
   });
-  assert.strictEqual(fast.length, 1, 'the walkspeed loop runs at the reference\'s 250 ms');
+  assert.strictEqual(fast.length, 1, "the walkspeed loop runs at the reference's 250 ms");
 
   run.calls.calls.length = 0;
   await run.timers.pass();
-  assert.deepStrictEqual(run.calls.calls, [
-    ['SetWalkSpeedEnabled', [true, 20]]
-  ], 'the independent fast clock maintains the selected speed');
+  assert.deepStrictEqual(
+    run.calls.calls,
+    [['SetWalkSpeedEnabled', [true, 20]]],
+    'the independent fast clock maintains the selected speed'
+  );
 
   await run.feature.setToggle('walkSpeed', false);
-  assert.deepStrictEqual(run.timers.running().filter(entry => entry.ms === toggles.WALK_SPEED.intervalMs), []);
+  assert.deepStrictEqual(
+    run.timers.running().filter((entry) => entry.ms === toggles.WALK_SPEED.intervalMs),
+    []
+  );
   await run.feature.stop();
 });
 
@@ -293,7 +335,7 @@ test('a call the game refuses is reported as an answer, not as success', async (
   // sent by the running OptionsManager loop.
   await run.feature.setToggle('infiniteRange', true);
   const state = run.feature.state();
-  assert.strictEqual(state.infiniteRange, true, 'the user\'s own choice is kept either way');
+  assert.strictEqual(state.infiniteRange, true, "the user's own choice is kept either way");
   assert.strictEqual(state.results.infiniteRange.ok, false);
   assert.strictEqual(state.results.infiniteRange.error, 'no member SetEnemyMagnet at SetEnemyMagnet');
   await run.feature.stop();
@@ -306,17 +348,24 @@ test('a call the game refuses is reported as an answer, not as success', async (
 // "it failed" for a call that cannot work until the bridge grows the loader's surface.
 test('a loader-only option call is refused with the shared reason, not a bare failure', async () => {
   toggles.TOGGLES.forEach(function (toggle) {
-    assert.strictEqual(gameCallsModule.LOADER_ONLY[toggle.call], true,
-      toggle.call + ' must be listed as a loader-only name so a refusal explains itself');
+    assert.strictEqual(
+      gameCallsModule.LOADER_ONLY[toggle.call],
+      true,
+      toggle.call + ' must be listed as a loader-only name so a refusal explains itself'
+    );
   });
 
   // The reason is the plugin's shared one, so both paths cannot disagree about why it failed.
-  const bridge = require(path.join(pluginRoot, 'bridge.js'));
-  assert.strictEqual(gameCallsModule.explain('SetWalkSpeed', new Error('no member SetWalkSpeed at SetWalkSpeed')).error,
-    'no member SetWalkSpeed at SetWalkSpeed - ' + bridge.ERRORS.loaderSurface('SetWalkSpeed'));
+  const bridge = require(path.join(clientRoot, 'bridge.js'));
+  assert.strictEqual(
+    gameCallsModule.explain('SetWalkSpeed', new Error('no member SetWalkSpeed at SetWalkSpeed')).error,
+    'no member SetWalkSpeed at SetWalkSpeed - ' + bridge.ERRORS.loaderSurface('SetWalkSpeed')
+  );
   // A name that is NOT loader-only keeps the game's own words and adds nothing.
-  assert.deepStrictEqual(gameCallsModule.explain('somethingElse', new Error('no member somethingElse at world')),
-    { ok: false, error: 'no member somethingElse at world' });
+  assert.deepStrictEqual(gameCallsModule.explain('somethingElse', new Error('no member somethingElse at world')), {
+    ok: false,
+    error: 'no member somethingElse at world'
+  });
 });
 
 // The same, driven through the real module rather than a stand-in: a bridge that answers the game's
@@ -330,7 +379,9 @@ test('the real game-call module explains a loader-only refusal the port cannot r
   const gameCalls = gameCallsModule.createGameCalls({
     log: function () {},
     bridge: {
-      attach: function () { return Promise.resolve({ ok: true }); },
+      attach: function () {
+        return Promise.resolve({ ok: true });
+      },
       call: function (name, args) {
         asked.push([name, args.slice()]);
         return Promise.resolve({
@@ -345,8 +396,7 @@ test('the real game-call module explains a loader-only refusal the port cannot r
   await run.feature.setToggle('hidePlayers', true);
   const result = run.feature.state().results.hidePlayers;
   assert.strictEqual(result.ok, false, 'a refused call is never reported as success');
-  assert.deepStrictEqual(asked, [['callGameFunction0', ['DestroyPlayers']]],
-    'nothing may be sent in place of a guess');
+  assert.deepStrictEqual(asked, [['callGameFunction0', ['DestroyPlayers']]], 'nothing may be sent in place of a guess');
   assert.ok(/^no member DestroyPlayers at DestroyPlayers/.test(result.error), result.error);
   assert.ok(/own loader/.test(result.error), 'the refusal must say why: ' + result.error);
   assert.ok(/world\.avatars/.test(result.error), 'and why there is no route: ' + result.error);
@@ -359,7 +409,9 @@ test('the real game-call module explains a loader-only refusal the port cannot r
 test('the real game-call module routes a loader-only name onto the game path it names', async () => {
   const asked = [];
   const bridge = {
-    attach: function () { return Promise.resolve({ ok: true }); },
+    attach: function () {
+      return Promise.resolve({ ok: true });
+    },
     call: function (name, args) {
       asked.push([name, args.slice()]);
       if ((args || [])[0] === 'SetLagKiller') {
@@ -376,10 +428,14 @@ test('the real game-call module routes a loader-only name onto the game path it 
   await run.feature.setToggle('lagKiller', true);
   const result = run.feature.state().results.lagKiller;
   assert.strictEqual(result.ok, true, 'the loader has a body for this name, so it can be done');
-  assert.deepStrictEqual(asked, [
-    ['callGameFunction', ['SetLagKiller', 'True']],
-    ['setGameObject', ['world.visible', false]]
-  ], 'the reference name first, then the body it stands for');
+  assert.deepStrictEqual(
+    asked,
+    [
+      ['callGameFunction', ['SetLagKiller', 'True']],
+      ['setGameObject', ['world.visible', false]]
+    ],
+    'the reference name first, then the body it stands for'
+  );
   await run.feature.stop();
 });
 
@@ -403,7 +459,9 @@ test('a persisted walkspeed tick resumes its loop on launch', async () => {
   assert.strictEqual(run.feature.state().walkSpeedOn, true);
   assert.strictEqual(run.timers.running().length, 2);
   await run.timers.pass();
-  assert.ok(run.calls.calls.some(call => call[0] === 'SetWalkSpeedEnabled' && call[1][0] === true && call[1][1] === 33));
+  assert.ok(
+    run.calls.calls.some((call) => call[0] === 'SetWalkSpeedEnabled' && call[1][0] === true && call[1][1] === 33)
+  );
   await run.feature.setApplying(false);
   assert.strictEqual(run.timers.running().length, 2, 'checked values retain their clocks');
   await run.feature.stop();
@@ -422,7 +480,7 @@ test('a stored tick that no longer exists is ignored rather than fatal', async (
 test('selected values survive legacy applying changes and restart', async () => {
   const store = memoryStore({ toggles: { provoke: true }, walkSpeed: 35, applying: false });
   const changes = [];
-  const run = createOptions({ store, onApplyingChanged: running => changes.push(running) });
+  const run = createOptions({ store, onApplyingChanged: (running) => changes.push(running) });
   assert.strictEqual(run.feature.state().applying, true, 'saved runtime flags are ignored');
   assert.deepStrictEqual(changes, [true]);
   await run.feature.setApplying(false);
@@ -441,23 +499,35 @@ test('selected values survive legacy applying changes and restart', async () => 
 });
 
 test('remembered selected options activate automatically and skip later cutscenes', async () => {
-  const run = createOptions({ store: memoryStore({ toggles: {
-    infiniteRange: true, skipCutscenes: true, walkSpeed: true
-  }, walkSpeed: 33 }) });
+  const run = createOptions({
+    store: memoryStore({
+      toggles: {
+        infiniteRange: true,
+        skipCutscenes: true,
+        walkSpeed: true
+      },
+      walkSpeed: 33
+    })
+  });
   assert.strictEqual(run.feature.state().applying, true);
   await run.timers.pass();
   await run.timers.pass();
-  assert.ok(run.calls.calls.some(call => call[1][0] === 'SetInfiniteRange'));
-  assert.ok(run.calls.calls.some(call => call[0] === 'SetWalkSpeedEnabled' && call[1][0] === true && call[1][1] === 33));
+  assert.ok(run.calls.calls.some((call) => call[1][0] === 'SetInfiniteRange'));
+  assert.ok(
+    run.calls.calls.some((call) => call[0] === 'SetWalkSpeedEnabled' && call[1][0] === true && call[1][1] === 33)
+  );
   run.calls.calls.length = 0;
   await run.timers.pass();
   await run.timers.pass();
-  assert.ok(run.calls.calls.some(call => call[1][0] === 'SetSkipCutscenes'), 'later cutscenes are skipped without a new tick');
+  assert.ok(
+    run.calls.calls.some((call) => call[1][0] === 'SetSkipCutscenes'),
+    'later cutscenes are skipped without a new tick'
+  );
   await run.feature.setToggle('skipCutscenes', false);
   run.calls.calls.length = 0;
   await run.timers.pass();
   await run.timers.pass();
-  assert.ok(!run.calls.calls.some(call => call[1][0] === 'SetSkipCutscenes'));
+  assert.ok(!run.calls.calls.some((call) => call[1][0] === 'SetSkipCutscenes'));
   await run.feature.stop();
   assert.deepStrictEqual(run.timers.running(), []);
 });
@@ -470,14 +540,16 @@ test('startup waits for a connected player, retries failed setters and recovers 
   const run = createOptions({
     productionReadiness: true,
     store: memoryStore({ toggles: { infiniteRange: true, walkSpeed: true }, walkSpeed: 37 }),
-    calls: { call: async function (name, args) {
-      calls.push([name, args]);
-      if (name === 'getGameObject') return { ok: true, value: args[0] === 'sfc.isConnected' ? connected : uid };
-      if (args[0] === 'SetInfiniteRange' && failRange) return { ok: false, error: 'skills not ready' };
-      return { ok: true };
-    } }
+    calls: {
+      call: async function (name, args) {
+        calls.push([name, args]);
+        if (name === 'getGameObject') return { ok: true, value: args[0] === 'sfc.isConnected' ? connected : uid };
+        if (args[0] === 'SetInfiniteRange' && failRange) return { ok: false, error: 'skills not ready' };
+        return { ok: true };
+      }
+    }
   });
-  const writes = () => calls.filter(call => call[0] !== 'getGameObject' && call[0] !== 'SetWalkSpeedEnabled');
+  const writes = () => calls.filter((call) => call[0] !== 'getGameObject' && call[0] !== 'SetWalkSpeedEnabled');
   await run.timers.pass();
   assert.deepStrictEqual(writes(), []);
   connected = true;
@@ -499,8 +571,8 @@ test('startup waits for a connected player, retries failed setters and recovers 
   uid = 456;
   await run.timers.pass();
   await run.timers.pass();
-  assert.ok(writes().some(call => call[1][0] === 'SetInfiniteRange'));
-  assert.ok(calls.some(call => call[0] === 'SetWalkSpeedEnabled' && call[1][0] === true && call[1][1] === 37));
+  assert.ok(writes().some((call) => call[1][0] === 'SetInfiniteRange'));
+  assert.ok(calls.some((call) => call[0] === 'SetWalkSpeedEnabled' && call[1][0] === true && call[1][1] === 37));
   await run.feature.stop();
 });
 
@@ -511,10 +583,13 @@ test('restored Skip arms before readiness, ignores pause, and only untick/stop d
   });
   await new Promise(setImmediate);
   assert.deepStrictEqual(run.calls.calls, [['callGameFunction', ['SetSkipCutscenes', true]]]);
-  const lastSkip = () => run.calls.calls.filter(call => call[1][0] === 'SetSkipCutscenes').at(-1);
+  const lastSkip = () => run.calls.calls.filter((call) => call[1][0] === 'SetSkipCutscenes').at(-1);
   await run.feature.setApplying(false);
-  assert.deepStrictEqual(lastSkip(), ['callGameFunction', ['SetSkipCutscenes', true]],
-    'pausing the re-apply loop leaves the passive watcher armed');
+  assert.deepStrictEqual(
+    lastSkip(),
+    ['callGameFunction', ['SetSkipCutscenes', true]],
+    'pausing the re-apply loop leaves the passive watcher armed'
+  );
   await run.feature.setApplying(true);
   assert.deepStrictEqual(lastSkip(), ['callGameFunction', ['SetSkipCutscenes', true]]);
   await run.feature.setToggle('skipCutscenes', false);
@@ -528,26 +603,40 @@ test('slow busy ticks drop while walkspeed continues and stop cancels remaining 
   let release;
   const entered = [];
   let reachedRange;
-  const rangeEntered = new Promise(resolve => { reachedRange = resolve; });
+  const rangeEntered = new Promise((resolve) => {
+    reachedRange = resolve;
+  });
   const run = createOptions({
     store: memoryStore({ toggles: { infiniteRange: true, skipCutscenes: true, walkSpeed: true } }),
-    calls: { call: function (name, args) {
-      if (!args.length) return Promise.resolve({ ok: true, value: null });
-      entered.push(name === 'SetWalkSpeedEnabled' ? name : args[0]);
-      if (args[0] === 'SetInfiniteRange' && args[1] !== false) return new Promise(resolve => { release = resolve; reachedRange(); });
-      return Promise.resolve({ ok: true });
-    } }
+    calls: {
+      call: function (name, args) {
+        if (!args.length) return Promise.resolve({ ok: true, value: null });
+        entered.push(name === 'SetWalkSpeedEnabled' ? name : args[0]);
+        if (args[0] === 'SetInfiniteRange' && args[1] !== false)
+          return new Promise((resolve) => {
+            release = resolve;
+            reachedRange();
+          });
+        return Promise.resolve({ ok: true });
+      }
+    }
   });
-  const slow = run.timers.running().find(entry => entry.ms === toggles.LOOP_MS);
-  const fast = run.timers.running().find(entry => entry.ms === toggles.WALK_SPEED.intervalMs);
+  const slow = run.timers.running().find((entry) => entry.ms === toggles.LOOP_MS);
+  const fast = run.timers.running().find((entry) => entry.ms === toggles.WALK_SPEED.intervalMs);
   await slow.fn();
   entered.length = 0;
   const pending = slow.fn();
   await rangeEntered;
   assert.strictEqual(typeof release, 'function', 'the slow pass reaches its deferred write');
-  for (let i = 0; i < 20; i++) { await slow.fn(); await fast.fn(); }
-  assert.deepStrictEqual(entered, ['SetSkipCutscenes', 'SetInfiniteRange'].concat(Array(20).fill('SetWalkSpeedEnabled')),
-    'slow ticks drop while the independent fast timer continues');
+  for (let i = 0; i < 20; i++) {
+    await slow.fn();
+    await fast.fn();
+  }
+  assert.deepStrictEqual(
+    entered,
+    ['SetSkipCutscenes', 'SetInfiniteRange'].concat(Array(20).fill('SetWalkSpeedEnabled')),
+    'slow ticks drop while the independent fast timer continues'
+  );
   await run.feature.setToggle('skipCutscenes', false);
   const stopping = run.feature.stop();
   release({ ok: true });
@@ -566,7 +655,12 @@ test('applying=false during readiness preserves checked maintenance', async () =
   let defer = true;
   const run = createOptions({
     store: memoryStore({ toggles: { walkSpeed: true, skipCutscenes: true, provoke: true } }),
-    isReady: () => defer ? new Promise(resolve => { release = resolve; }) : Promise.resolve(true)
+    isReady: () =>
+      defer
+        ? new Promise((resolve) => {
+            release = resolve;
+          })
+        : Promise.resolve(true)
   });
   const clocks = run.timers.running().slice();
   const pending = clocks[0].fn();
@@ -575,11 +669,11 @@ test('applying=false during readiness preserves checked maintenance', async () =
   defer = false;
   release(true);
   await pending;
-  assert.ok(run.calls.calls.some(call => call[1][0] === 'SetProvokeMonsters'));
+  assert.ok(run.calls.calls.some((call) => call[1][0] === 'SetProvokeMonsters'));
   run.calls.calls.length = 0;
   await clocks[0].fn();
   await clocks[1].fn();
-  assert.ok(run.calls.calls.some(call => call[0] === 'SetWalkSpeedEnabled'));
+  assert.ok(run.calls.calls.some((call) => call[0] === 'SetWalkSpeedEnabled'));
   assert.strictEqual(run.feature.state().applying, true);
   assert.strictEqual(run.timers.running().length, 2);
   await run.feature.stop();
@@ -593,7 +687,8 @@ test('no selected ticks means no bridge polling and native timers do not keep No
   assert.deepStrictEqual(run.calls.calls, []);
   await run.feature.stop();
   const native = createOptionsFeature(null, {
-    store: memoryStore({ toggles: { walkSpeed: true } }), gameCalls: recorder()
+    store: memoryStore({ toggles: { walkSpeed: true } }),
+    gameCalls: recorder()
   }).attach();
   assert.strictEqual(native._loops().loop.hasRef(), false);
   assert.strictEqual(native._loops().fastLoop.hasRef(), false);
@@ -604,10 +699,13 @@ test('fast walkspeed ticks do not depend on slow readiness probes', async () => 
   let probes = 0;
   const run = createOptions({
     store: memoryStore({ toggles: { walkSpeed: true } }),
-    isReady: async () => { probes++; return true; }
+    isReady: async () => {
+      probes++;
+      return true;
+    }
   });
-  const slow = run.timers.running().find(entry => entry.ms === toggles.LOOP_MS);
-  const fast = run.timers.running().find(entry => entry.ms === toggles.WALK_SPEED.intervalMs);
+  const slow = run.timers.running().find((entry) => entry.ms === toggles.LOOP_MS);
+  const fast = run.timers.running().find((entry) => entry.ms === toggles.WALK_SPEED.intervalMs);
   await fast.fn();
   assert.strictEqual(run.calls.calls.length, 1, 'speed writes before the first slow probe');
   await slow.fn();
@@ -622,7 +720,12 @@ test('untick during readiness cancels Skip and a fresh tick starts automatic ski
   let defer = true;
   const run = createOptions({
     store: memoryStore({ toggles: { skipCutscenes: true } }),
-    isReady: () => defer ? new Promise(resolve => { release = resolve; }) : Promise.resolve(true)
+    isReady: () =>
+      defer
+        ? new Promise((resolve) => {
+            release = resolve;
+          })
+        : Promise.resolve(true)
   });
   const slow = run.timers.running()[0];
   const pending = slow.fn();
@@ -630,7 +733,11 @@ test('untick during readiness cancels Skip and a fresh tick starts automatic ski
   await run.feature.setToggle('skipCutscenes', false);
   release(true);
   await pending;
-  assert.deepStrictEqual(run.calls.calls.at(-1), ['callGameFunction', ['SetSkipCutscenes', false]], 'unticking disarms the watcher even while readiness is pending');
+  assert.deepStrictEqual(
+    run.calls.calls.at(-1),
+    ['callGameFunction', ['SetSkipCutscenes', false]],
+    'unticking disarms the watcher even while readiness is pending'
+  );
   defer = false;
   await run.feature.stop();
 
@@ -639,7 +746,7 @@ test('untick during readiness cancels Skip and a fresh tick starts automatic ski
   fresh.calls.calls.length = 0;
   await fresh.timers.pass();
   await fresh.timers.pass();
-  assert.ok(fresh.calls.calls.some(call => call[1][0] === 'SetSkipCutscenes'));
+  assert.ok(fresh.calls.calls.some((call) => call[1][0] === 'SetSkipCutscenes'));
   await fresh.feature.stop();
 });
 
@@ -650,27 +757,36 @@ test('room speed resets recover even when readiness occupies every fast tick', a
   let defer = false;
   let probing;
   const writes = [];
-  const calls = gameCallsModule.createGameCalls({ bridge: {
-    attach: async () => ({ ok: true }),
-    call: async function (name, args) {
-      if (name === 'getGameObject') {
-        if (args[0] === 'sfc.isConnected') {
-          if (defer) await new Promise(resolve => { release = resolve; probing(); });
-          return { ok: true, value: JSON.stringify(connected) };
+  const calls = gameCallsModule.createGameCalls({
+    bridge: {
+      attach: async () => ({ ok: true }),
+      call: async function (name, args) {
+        if (name === 'getGameObject') {
+          if (args[0] === 'sfc.isConnected') {
+            if (defer)
+              await new Promise((resolve) => {
+                release = resolve;
+                probing();
+              });
+            return { ok: true, value: JSON.stringify(connected) };
+          }
+          assert.strictEqual(args[0], 'world.myAvatar.uid');
+          return { ok: true, value: JSON.stringify(world.myAvatar.uid) };
         }
-        assert.strictEqual(args[0], 'world.myAvatar.uid');
-        return { ok: true, value: JSON.stringify(world.myAvatar.uid) };
+        assert.strictEqual(name, 'SetWalkSpeedEnabled');
+        world.WALKSPEED = args[0] ? args[1] : 8;
+        writes.push(world.WALKSPEED);
+        return { ok: true, value: JSON.stringify(args[1]) };
       }
-      assert.strictEqual(name, 'SetWalkSpeedEnabled');
-      world.WALKSPEED = args[0] ? args[1] : 8;
-      writes.push(world.WALKSPEED);
-      return { ok: true, value: JSON.stringify(args[1]) };
     }
-  } });
-  const run = createOptions({ calls, productionReadiness: true,
-    store: memoryStore({ toggles: { walkSpeed: true }, walkSpeed: 37 }) });
-  const slow = run.timers.running().find(entry => entry.ms === toggles.LOOP_MS);
-  const fast = run.timers.running().find(entry => entry.ms === toggles.WALK_SPEED.intervalMs);
+  });
+  const run = createOptions({
+    calls,
+    productionReadiness: true,
+    store: memoryStore({ toggles: { walkSpeed: true }, walkSpeed: 37 })
+  });
+  const slow = run.timers.running().find((entry) => entry.ms === toggles.LOOP_MS);
+  const fast = run.timers.running().find((entry) => entry.ms === toggles.WALK_SPEED.intervalMs);
   await slow.fn();
   await fast.fn();
   assert.strictEqual(world.WALKSPEED, 37, 'saved selection applies through the real route');
@@ -682,7 +798,9 @@ test('room speed resets recover even when readiness occupies every fast tick', a
     if (replaceWorld) world = { WALKSPEED: 8, myAvatar: { uid: 456 } };
     else world.WALKSPEED = 8; // World.cellSetup resets the speed without disconnecting.
     const before = writes.length;
-    const probeEntered = new Promise(resolve => { probing = resolve; });
+    const probeEntered = new Promise((resolve) => {
+      probing = resolve;
+    });
     const pending = slow.fn();
     await probeEntered;
     for (let i = 0; i < 4; i++) await fast.fn();
@@ -721,22 +839,31 @@ test('walkspeed retries the real setter despite failed readiness and a pending s
   let release;
   let defer = false;
   let probing;
-  const calls = gameCallsModule.createGameCalls({ bridge: {
-    attach: async () => ({ ok: true }),
-    call: async (name, args) => {
-      if (name === 'getGameObject') {
-        if (defer) await new Promise(resolve => { release = resolve; probing(); });
-        return { ok: true, value: reply };
+  const calls = gameCallsModule.createGameCalls({
+    bridge: {
+      attach: async () => ({ ok: true }),
+      call: async (name, args) => {
+        if (name === 'getGameObject') {
+          if (defer)
+            await new Promise((resolve) => {
+              release = resolve;
+              probing();
+            });
+          return { ok: true, value: reply };
+        }
+        assert.strictEqual(name, 'SetWalkSpeedEnabled');
+        speed = args[0] ? args[1] : 8;
+        return { ok: true, value: 'true' };
       }
-      assert.strictEqual(name, 'SetWalkSpeedEnabled');
-      speed = args[0] ? args[1] : 8;
-      return { ok: true, value: 'true' };
     }
-  } });
-  const run = createOptions({ calls, productionReadiness: true,
-    store: memoryStore({ toggles: { walkSpeed: true }, walkSpeed: 37 }) });
-  const slow = run.timers.running().find(entry => entry.ms === toggles.LOOP_MS);
-  const fast = run.timers.running().find(entry => entry.ms === toggles.WALK_SPEED.intervalMs);
+  });
+  const run = createOptions({
+    calls,
+    productionReadiness: true,
+    store: memoryStore({ toggles: { walkSpeed: true }, walkSpeed: 37 })
+  });
+  const slow = run.timers.running().find((entry) => entry.ms === toggles.LOOP_MS);
+  const fast = run.timers.running().find((entry) => entry.ms === toggles.WALK_SPEED.intervalMs);
   for (const value of ['false', 'null', '{"error":"no member sfc at sfc.isConnected"}', 'true']) {
     reply = value;
     await slow.fn();
@@ -745,7 +872,9 @@ test('walkspeed retries the real setter despite failed readiness and a pending s
     assert.strictEqual(speed, 37, 'room reset recovers with readiness reply ' + value);
   }
   defer = true;
-  const probeEntered = new Promise(resolve => { probing = resolve; });
+  const probeEntered = new Promise((resolve) => {
+    probing = resolve;
+  });
   const pending = slow.fn();
   await probeEntered;
   speed = 8;
@@ -767,13 +896,18 @@ test('fast walkspeed drops busy ticks without queuing and respects untick and st
   let defer = true;
   const run = createOptions({
     store: memoryStore({ toggles: { walkSpeed: true } }),
-    calls: { call: async (name, args) => {
-      writes++;
-      if (defer) return new Promise(resolve => { release = resolve; });
-      return { ok: true };
-    } }
+    calls: {
+      call: async (name, args) => {
+        writes++;
+        if (defer)
+          return new Promise((resolve) => {
+            release = resolve;
+          });
+        return { ok: true };
+      }
+    }
   });
-  const fast = run.timers.running().find(entry => entry.ms === toggles.WALK_SPEED.intervalMs);
+  const fast = run.timers.running().find((entry) => entry.ms === toggles.WALK_SPEED.intervalMs);
   const pending = fast.fn();
   for (let i = 0; i < 20; i++) await fast.fn();
   assert.strictEqual(writes, 1, 'at most one fast write is in flight');
@@ -786,7 +920,7 @@ test('fast walkspeed drops busy ticks without queuing and respects untick and st
   await fast.fn();
   assert.strictEqual(writes, 2, 'untick cancels stale ticks and no dropped ticks are queued');
   await run.feature.setToggle('walkSpeed', true);
-  const resumed = run.timers.running().find(entry => entry.ms === toggles.WALK_SPEED.intervalMs);
+  const resumed = run.timers.running().find((entry) => entry.ms === toggles.WALK_SPEED.intervalMs);
   await resumed.fn();
   assert.strictEqual(writes, 4, 'retick resumes direct and periodic writes');
   await run.feature.stop();
@@ -798,7 +932,10 @@ test('Skip resume arms even while an older readiness probe is still blocked', as
   let release;
   const run = createOptions({
     store: memoryStore({ toggles: { skipCutscenes: true } }),
-    isReady: () => new Promise(resolve => { release = resolve; })
+    isReady: () =>
+      new Promise((resolve) => {
+        release = resolve;
+      })
   });
   const pending = run.timers.running()[0].fn();
   await new Promise(setImmediate);
@@ -815,11 +952,18 @@ test('Skip resume arms even while an older readiness probe is still blocked', as
 test('Skip enable and untick are serialized so a slow enable cannot outlive disable', async () => {
   let release;
   const entered = [];
-  const run = createOptions({ calls: { call: async function (name, args) {
-    entered.push(args[1]);
-    if (args[1] === true) await new Promise(resolve => { release = resolve; });
-    return { ok: true };
-  } } });
+  const run = createOptions({
+    calls: {
+      call: async function (name, args) {
+        entered.push(args[1]);
+        if (args[1] === true)
+          await new Promise((resolve) => {
+            release = resolve;
+          });
+        return { ok: true };
+      }
+    }
+  });
   const enable = run.feature.setToggle('skipCutscenes', true);
   await new Promise(setImmediate);
   const disable = run.feature.setToggle('skipCutscenes', false);
@@ -831,32 +975,36 @@ test('Skip enable and untick are serialized so a slow enable cannot outlive disa
   await run.feature.stop();
 });
 
-
 test('real engine stop preserves all checked options through readiness loss and recreated game recovery', async () => {
   let connected = false;
   let game = {};
   let uid = null;
   const attempts = [];
-  const selected = Object.fromEntries(toggles.TOGGLES.map(t => [t.id, true]));
-  const run = createOptions({ productionReadiness: true,
+  const selected = Object.fromEntries(toggles.TOGGLES.map((t) => [t.id, true]));
+  const run = createOptions({
+    productionReadiness: true,
     store: memoryStore({ toggles: selected, walkSpeed: 37 }),
-    calls: { call: async (name, args) => {
-      if (name === 'getGameObject') return { ok: true,
-        value: args[0] === 'sfc.isConnected' ? connected : uid };
-      if (name === 'GetSkipCutscenesStatus') return { ok: true, value: {} };
-      attempts.push(name === 'SetWalkSpeedEnabled' ? name : args[0]);
-      if (!connected) return { ok: false, error: 'disconnected' };
-      if (args[0] === 'DestroyPlayers') return { ok: false, error: 'NO_ROUTE DestroyPlayers' };
-      game[name === 'SetWalkSpeedEnabled' ? name : args[0]] = args[1] === undefined ? true : args[1];
-      return { ok: true };
-    } }
+    calls: {
+      call: async (name, args) => {
+        if (name === 'getGameObject') return { ok: true, value: args[0] === 'sfc.isConnected' ? connected : uid };
+        if (name === 'GetSkipCutscenesStatus') return { ok: true, value: {} };
+        attempts.push(name === 'SetWalkSpeedEnabled' ? name : args[0]);
+        if (!connected) return { ok: false, error: 'disconnected' };
+        if (args[0] === 'DestroyPlayers') return { ok: false, error: 'NO_ROUTE DestroyPlayers' };
+        game[name === 'SetWalkSpeedEnabled' ? name : args[0]] = args[1] === undefined ? true : args[1];
+        return { ok: true };
+      }
+    }
   });
   const lifecycle = [];
   // main.js exposes these methods, deliberately no stop: exercise engine options().stop fallback.
   const engine = createEngine({
     session: { signedIn: async () => true, username: async () => 'Tester' },
     options: {
-      setApplying: on => { lifecycle.push(on); return run.feature.setApplying(on); },
+      setApplying: (on) => {
+        lifecycle.push(on);
+        return run.feature.setApplying(on);
+      },
       setToggle: (id, on) => run.feature.setToggle(id, on),
       state: () => run.feature.state()
     }
@@ -892,7 +1040,8 @@ test('real engine stop preserves all checked options through readiness loss and 
       assert.ok(attempts.includes(t.id === 'walkSpeed' ? 'SetWalkSpeedEnabled' : t.call), event + ': retry ' + t.id);
       assert.strictEqual(run.feature.state()[t.id === 'walkSpeed' ? 'walkSpeedOn' : t.id], true);
       assert.strictEqual(run.feature.state().results[t.id].ok, t.id !== 'hidePlayers', t.id);
-      if (t.id !== 'hidePlayers') assert.ok(game[t.id === 'walkSpeed' ? 'SetWalkSpeedEnabled' : t.call], event + ': restore ' + t.id);
+      if (t.id !== 'hidePlayers')
+        assert.ok(game[t.id === 'walkSpeed' ? 'SetWalkSpeedEnabled' : t.call], event + ': restore ' + t.id);
     }
     assert.strictEqual(game.SetWalkSpeedEnabled, 37);
     assert.strictEqual(run.feature.state().results.hidePlayers.error, 'NO_ROUTE DestroyPlayers');
@@ -908,19 +1057,34 @@ test('real engine stop preserves all checked options through readiness loss and 
 test('rejected status and per-setting writes report errors without blocking later options', async () => {
   let reject = true;
   const writes = [];
-  const selected = Object.fromEntries(toggles.TOGGLES.map(t => [t.id, true]));
-  const run = createOptions({ store: memoryStore({ toggles: selected }),
-    calls: { call: async (name, args) => {
-      if (name === 'GetSkipCutscenesStatus') throw new Error('status rejected');
-      writes.push(name === 'SetWalkSpeedEnabled' ? name : args[0]);
-      if (reject && ['SetSkipCutscenes', 'SetProvokeMonsters', 'SetInfiniteRange', 'SetEnemyMagnet', 'DestroyPlayers', 'SetWalkSpeedEnabled'].includes(name === 'SetWalkSpeedEnabled' ? name : args[0])) throw new Error(args[0] + ' rejected');
-      return { ok: true };
-    } }
+  const selected = Object.fromEntries(toggles.TOGGLES.map((t) => [t.id, true]));
+  const run = createOptions({
+    store: memoryStore({ toggles: selected }),
+    calls: {
+      call: async (name, args) => {
+        if (name === 'GetSkipCutscenesStatus') throw new Error('status rejected');
+        writes.push(name === 'SetWalkSpeedEnabled' ? name : args[0]);
+        if (
+          reject &&
+          [
+            'SetSkipCutscenes',
+            'SetProvokeMonsters',
+            'SetInfiniteRange',
+            'SetEnemyMagnet',
+            'DestroyPlayers',
+            'SetWalkSpeedEnabled'
+          ].includes(name === 'SetWalkSpeedEnabled' ? name : args[0])
+        )
+          throw new Error(args[0] + ' rejected');
+        return { ok: true };
+      }
+    }
   });
   await new Promise(setImmediate);
   await run.timers.pass();
   await run.timers.pass();
-  for (const t of toggles.TOGGLES) assert.ok(writes.includes(t.id === 'walkSpeed' ? 'SetWalkSpeedEnabled' : t.call), 'attempt ' + t.id);
+  for (const t of toggles.TOGGLES)
+    assert.ok(writes.includes(t.id === 'walkSpeed' ? 'SetWalkSpeedEnabled' : t.call), 'attempt ' + t.id);
   assert.strictEqual(run.feature.state().results.enemyMagnet.error, 'SetEnemyMagnet rejected');
   assert.strictEqual(run.feature.state().results.lagKiller.ok, true);
   reject = false;
@@ -930,22 +1094,27 @@ test('rejected status and per-setting writes report errors without blocking late
   await run.feature.stop();
 });
 
-
 test('real engine stop during pending Skip status preserves checks; feature teardown cancels remaining writes', async () => {
   let release;
   const writes = [];
-  const selected = Object.fromEntries(toggles.TOGGLES.map(t => [t.id, true]));
-  const run = createOptions({ store: memoryStore({ toggles: selected }),
-    calls: { call: async (name, args) => {
-      if (name === 'GetSkipCutscenesStatus') return new Promise(resolve => { release = resolve; });
-      writes.push(args.slice());
-      return { ok: true };
-    } }
+  const selected = Object.fromEntries(toggles.TOGGLES.map((t) => [t.id, true]));
+  const run = createOptions({
+    store: memoryStore({ toggles: selected }),
+    calls: {
+      call: async (name, args) => {
+        if (name === 'GetSkipCutscenesStatus')
+          return new Promise((resolve) => {
+            release = resolve;
+          });
+        writes.push(args.slice());
+        return { ok: true };
+      }
+    }
   });
   const engine = createEngine({
     session: { signedIn: async () => true, username: async () => 'Tester' },
     options: {
-      setApplying: on => run.feature.setApplying(on),
+      setApplying: (on) => run.feature.setApplying(on),
       setToggle: (id, on) => run.feature.setToggle(id, on),
       state: () => run.feature.state()
     }
@@ -958,7 +1127,7 @@ test('real engine stop during pending Skip status preserves checks; feature tear
   assert.strictEqual(run.feature.state().applying, true);
   await run.feature.stop();
   assert.strictEqual(run.feature.state().applying, false);
-  assert.ok(writes.some(args => args[0] === 'SetSkipCutscenes' && args[1] === false));
+  assert.ok(writes.some((args) => args[0] === 'SetSkipCutscenes' && args[1] === false));
   const before = writes.slice();
   release({ ok: true, value: {} });
   await pending;
@@ -967,58 +1136,83 @@ test('real engine stop during pending Skip status preserves checks; feature tear
   assert.deepStrictEqual(run.timers.running(), []);
 });
 
-
 test('main adapters preserve selected options and the Bot Manager walk value across real engine stop', async () => {
   const fs = require('fs');
   const os = require('os');
-  const { createPluginHost } = require('../../res/platform/plugin-host.js');
-  const runtimeModule = require(path.join(pluginRoot, 'bot/runtime.js'));
-  const optionsModule = require(path.join(pluginRoot, 'features/options/options.js'));
-  const managerModule = require(path.join(pluginRoot, 'features/bot-manager/bot-manager.js'));
-  const originals = [runtimeModule.createRuntimeManager, optionsModule.createOptionsFeature, managerModule.createBotManager];
+  const { createClientContext } = require('../helpers/client-context.js');
+  const runtimeModule = require(path.join(clientRoot, 'bot/runtime.js'));
+  const optionsModule = require(path.join(clientRoot, 'features/options/options.js'));
+  const managerModule = require(path.join(clientRoot, 'features/bot-manager/bot-manager.js'));
+  const originals = [
+    runtimeModule.createRuntimeManager,
+    optionsModule.createOptionsFeature,
+    managerModule.createBotManager
+  ];
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'aqugrim-options-lifecycle-'));
   const timers = fakeTimers();
   let runtime, feature, manager;
   let speed = 8;
   const writes = [];
   const method = require('../helpers/as3-method.js');
-  const native = fs.readFileSync(path.join(pluginRoot, 'bridge/AquaBridge.as'), 'utf8');
+  const native = fs.readFileSync(path.join(clientRoot, 'bridge/AquaBridge.as'), 'utf8');
   const listeners = new Set();
-  const movie = { world: {
-    get WALKSPEED() { return speed; },
-    set WALKSPEED(value) { speed = value; writes.push(['world.WALKSPEED', value]); }
-  }, addEventListener: (type, fn) => listeners.add(fn), removeEventListener: (type, fn) => listeners.delete(fn) };
-  const watcher = { game: movie, walkSpeedEnabled: false, walkSpeed: 20, walkRoot: null,
-    toJson: JSON.stringify, jsonError: error => JSON.stringify({ error: error.message }),
-    aqSetWalkSpeedEnabled: method(native, 'aqSetWalkSpeedEnabled', 'enabled,speed'),
-    onWalkSpeedFrame: method(native, 'onWalkSpeedFrame', 'event') };
-  watcher.onWalkSpeedFrame = watcher.onWalkSpeedFrame.bind(watcher);
-  const nativeFrame = () => { for (const listener of listeners) listener({}); };
-  const host = createPluginHost({
-    manifest: JSON.parse(fs.readFileSync(path.join(pluginRoot, 'plugin.json'), 'utf8')),
-    pluginRoot, appVersion: '2.0.0', appDataDirectory: directory,
-    log: () => {}, deps: { startGameOrigin: async () => 'http://127.0.0.1:41234' }
-  });
-  // Only the Flash boundary is simulated; main.js supplies both real option adapters.
-  host.bridge.attach = async () => ({ ok: true });
-  host.bridge.call = async (name, args) => {
-    let value = null;
-    if (name === 'SetWalkSpeedEnabled') return { ok: true, value: watcher.aqSetWalkSpeedEnabled(args[0], args[1]) };
-    if (name === 'getGameObject') value = args[0] === 'sfc.isConnected' ? true
-      : args[0] === 'world.myAvatar.uid' ? 123 : args[0] === 'world.myAvatar.objData.strUsername' ? 'Tester' : null;
-    else if (name === 'callGameFunction' || name === 'callGameFunction0') {
-      value = { error: 'no member ' + args[0] + ' at world' };
-    } else if (name === 'setGameObject') {
-      writes.push(args.slice());
-      if (args[0] === 'world.WALKSPEED') speed = args[1];
-    }
-    return { ok: true, value: JSON.stringify(value) };
+  const movie = {
+    world: {
+      get WALKSPEED() {
+        return speed;
+      },
+      set WALKSPEED(value) {
+        speed = value;
+        writes.push(['world.WALKSPEED', value]);
+      }
+    },
+    addEventListener: (type, fn) => listeners.add(fn),
+    removeEventListener: (type, fn) => listeners.delete(fn)
   };
-  runtimeModule.createRuntimeManager = deps => (runtime = originals[0](deps));
-  optionsModule.createOptionsFeature = (owner, deps) => (feature = originals[1](owner, Object.assign({}, deps, { timers })));
-  managerModule.createBotManager = deps => (manager = originals[2](deps));
+  const watcher = {
+    game: movie,
+    walkSpeedEnabled: false,
+    walkSpeed: 20,
+    walkRoot: null,
+    toJson: JSON.stringify,
+    jsonError: (error) => JSON.stringify({ error: error.message }),
+    aqSetWalkSpeedEnabled: method(native, 'aqSetWalkSpeedEnabled', 'enabled,speed'),
+    onWalkSpeedFrame: method(native, 'onWalkSpeedFrame', 'event')
+  };
+  watcher.onWalkSpeedFrame = watcher.onWalkSpeedFrame.bind(watcher);
+  const nativeFrame = () => {
+    for (const listener of listeners) listener({});
+  };
+  runtimeModule.createRuntimeManager = (deps) => (runtime = originals[0](deps));
+  optionsModule.createOptionsFeature = (owner, deps) =>
+    (feature = originals[1](owner, Object.assign({}, deps, { timers })));
+  managerModule.createBotManager = (deps) => (manager = originals[2](deps));
   try {
-    await require(path.join(pluginRoot, 'main.js')).activate(host);
+    const booted = await createClientContext({ appVersion: '2.0.0', appDataDirectory: directory }, function (context) {
+      // Only the Flash boundary is simulated; main.js supplies both real option adapters.
+      context.bridge.attach = async () => ({ ok: true });
+      context.bridge.call = async (name, args) => {
+        let value = null;
+        if (name === 'SetWalkSpeedEnabled') return { ok: true, value: watcher.aqSetWalkSpeedEnabled(args[0], args[1]) };
+        if (name === 'getGameObject')
+          value =
+            args[0] === 'sfc.isConnected'
+              ? true
+              : args[0] === 'world.myAvatar.uid'
+                ? 123
+                : args[0] === 'world.myAvatar.objData.strUsername'
+                  ? 'Tester'
+                  : null;
+        else if (name === 'callGameFunction' || name === 'callGameFunction0') {
+          value = { error: 'no member ' + args[0] + ' at world' };
+        } else if (name === 'setGameObject') {
+          writes.push(args.slice());
+          if (args[0] === 'world.WALKSPEED') speed = args[1];
+        }
+        return { ok: true, value: JSON.stringify(value) };
+      };
+    });
+    const host = booted.context;
     for (const toggle of toggles.TOGGLES) await feature.setToggle(toggle.id, true);
     await feature.setWalkSpeed(37);
     await timers.pass(); // Arm the native watcher with the selected number before resetting rooms.
@@ -1055,7 +1249,7 @@ test('main adapters preserve selected options and the Bot Manager walk value acr
     nativeFrame();
     assert.strictEqual(speed, 53, 'the value selected in Bot Manager survives bot stop and another room');
     assert.strictEqual(host.getStore('options').read().walkSpeed, 53);
-    assert.ok(writes.some(row => row[0] === 'world.WALKSPEED' && row[1] === 53));
+    assert.ok(writes.some((row) => row[0] === 'world.WALKSPEED' && row[1] === 53));
   } finally {
     runtimeModule.createRuntimeManager = originals[0];
     optionsModule.createOptionsFeature = originals[1];

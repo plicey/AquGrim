@@ -10,7 +10,7 @@ const fixtures = path.join(__dirname, '../fixtures/grimlite-cutscene');
 const stock = fs.readFileSync(path.join(fixtures, 'cutsceneHandler.as'), 'utf8');
 const loaderSource = fs.readFileSync(path.join(fixtures, 'LoaderMC.as'), 'utf8');
 const movieSource = fs.readFileSync(path.join(fixtures, 'native-movie.as'), 'utf8');
-const native = fs.readFileSync(path.join(__dirname, '../../plugins/grimlite-parity/bridge/AquaBridge.as'), 'utf8');
+const native = fs.readFileSync(path.join(__dirname, '../../src/client/bridge/AquaBridge.as'), 'utf8');
 
 function scenario(realReadiness = false) {
   let listeners = [];

@@ -1,5 +1,5 @@
-// Apply platform + plugin SessionRule objects to Electron's defaultSession.
-// Register-once-per-process (v1 plugin switch = restart).
+// Apply platform + client SessionRule objects to Electron's defaultSession.
+// Register once per app process.
 //
 // Electron keeps ONE listener per webRequest event per session: a second call to
 // session.webRequest.onBeforeRequest() silently replaces the first. Rules therefore

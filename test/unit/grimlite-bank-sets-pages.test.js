@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const pluginRoot = path.join(__dirname, '../../plugins/grimlite-parity');
+const pluginRoot = path.join(__dirname, '../../src/client');
 
 function element() {
   const el = {

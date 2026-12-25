@@ -46,33 +46,19 @@ test('feature window controller creates, focuses and releases singleton windows'
   assert.notStrictEqual(controller.open('settings'), first);
 });
 
-test('feature window controller opens ad-hoc defs and resolves relative preload', () => {
-  const pluginRoot = path.join(__dirname, '../fixtures/sample-plugin');
+test('feature window controller opens ad-hoc defs without touching absolute preloads', () => {
+  const preload = path.join(__dirname, '../fixtures/preload.js');
   const controller = createController({}, FakeWindow);
-  const win = controller.open(
-    'tracker',
-    {
-      title: 'Tracker',
-      url: 'file:///tracker.html',
-      config: {
-        width: 800,
-        webPreferences: { preload: 'preload.js', contextIsolation: true }
-      }
-    },
-    pluginRoot
-  );
+  const win = controller.open('tracker', {
+    title: 'Tracker',
+    url: 'file:///tracker.html',
+    config: {
+      width: 800,
+      webPreferences: { preload, contextIsolation: true }
+    }
+  });
 
   assert.strictEqual(win.title, 'Tracker');
   assert.strictEqual(win.url, 'file:///tracker.html');
-  assert.strictEqual(win.config.webPreferences.preload, path.join(pluginRoot, 'preload.js'));
-
-  // Absolute preload paths are left alone.
-  const abs = path.join(pluginRoot, 'abs-preload.js');
-  const resolved = createController.resolveFeatureDefinition(
-    {
-      config: { webPreferences: { preload: abs } }
-    },
-    pluginRoot
-  );
-  assert.strictEqual(resolved.config.webPreferences.preload, abs);
+  assert.strictEqual(win.config.webPreferences.preload, preload);
 });

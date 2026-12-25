@@ -3,7 +3,7 @@ const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
 const source = fs.readFileSync(path.join(__dirname, '../../res/game_chrome.js'), 'utf8');
-const step = vm.runInNewContext('(' + source.match(/function adaptiveStep\(state, fps\) \{[\s\S]*?\n    \}/)[0] + ')');
+const step = vm.runInNewContext('(' + source.match(/function adaptiveStep\(state, fps\) \{[\s\S]*?\n {4}\}/)[0] + ')');
 
 test('adaptive resolution ignores hitches, waits for recovery, and stays bounded', () => {
   const state = { scale: 100, low: 0, high: 0 };

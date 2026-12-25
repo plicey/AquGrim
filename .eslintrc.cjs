@@ -10,15 +10,7 @@ module.exports = {
     ecmaVersion: 2021,
     sourceType: 'script'
   },
-  ignorePatterns: [
-    'node_modules/',
-    'dist/',
-    'work/',
-    'web-dist/',
-    'swf2png-master/',
-    'res/features/wikiview/jquery.min.js',
-    'res/ruffle/'
-  ],
+  ignorePatterns: ['node_modules/', 'dist/', 'work/', 'res/ruffle/'],
   rules: {
     'no-console': 'off',
     'no-unused-vars': ['warn', { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }]
@@ -27,17 +19,6 @@ module.exports = {
     {
       files: ['test/**/*.js'],
       globals: { test: 'readonly' }
-    },
-    {
-      files: ['res/features/wikiview/**/*.js'],
-      globals: {
-        $: 'readonly',
-        hovered: 'readonly',
-        unhovered: 'readonly',
-        hoveredName: 'readonly',
-        unhoveredName: 'readonly'
-      },
-      rules: { 'no-inner-declarations': 'off' }
     }
   ]
 };

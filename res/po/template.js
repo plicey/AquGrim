@@ -3,10 +3,6 @@
 
 function expand (keyb) {if(Array.isArray(keyb)) return keyb.join(', '); else return keyb;};
 
-exports.titleMessages = {
-    doneSavedAs: ""
-};
-
 exports.dialogMessages = {
     helpTitle: "",
     helpMessage: "",
@@ -45,7 +41,6 @@ exports.settingsMessages = {
     heading: "",
     description: "",
     descriptionGeneral: "",
-    descriptionPlugin: "",
     descriptionKeybinds: "",
     saveLocationLabel: "",
     saveButton: "",
@@ -69,15 +64,12 @@ exports.settingsMessages = {
     },
     tabGeneral: "",
     tabKeybinds: "",
-    tabPluginFallback: "",
-    pluginSettingsEmpty: "",
     keybindsAppHeading: "",
     keybindsGameHeading: "",
     optionsHeading: "",
     optionLabels: {
         appLanguage: "",
         customUrl: "",
-        localOrigin: "",
         renderMode: "",
         gameQuality: "",
         adaptiveResolution: "",
@@ -89,7 +81,6 @@ exports.settingsMessages = {
     optionHints: {
         appLanguage: "",
         customUrl: "",
-        localOrigin: "",
         renderMode: "",
         gameQuality: "",
         adaptiveResolution: "",
@@ -139,22 +130,5 @@ exports.settingsMessages = {
     optionWarnings: {
         renderMode: "",
         enableDevTools: ""
-    },
-    pluginsHeading: "",
-    pluginsActiveLabel: "",
-    pluginsActiveHint: "",
-    pluginsRestartHint: "",
-    pluginsRestartPrompt: "",
-    pluginsEmptyLabel: "",
-    pluginsSourceBundled: "",
-    pluginsSourceLocal: "",
-    pluginsEnableLocalLabel: "",
-    pluginsEnableLocalHint: "",
-    pluginsAllowOverrideLabel: "",
-    pluginsAllowOverrideHint: "",
-    pluginsTrustHeading: "",
-    pluginsTrustHint: "",
-    pluginsTrustLabel: "",
-    pluginsLocalDirLabel: "",
-    pluginsCollisionLabel: ""
+    }
 };

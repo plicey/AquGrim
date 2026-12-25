@@ -3,12 +3,12 @@
 // The mechanism (settled by research tickets #2 and #7, and by #8's resolution): a bridge SWF
 // registers ExternalInterface callbacks on its own <object>, so the page can call them as methods
 // on the element. The platform never talks to the movie itself - it injects a small page-side
-// script into the game window and routes plugin calls through it. Nothing here names a game: the
-// call surface arrives from the plugin's manifest.
+// script into the game window and routes client calls through it. Nothing here names a game:
+// the call surface arrives from the client's callback declaration.
 //
 // The bridge SWF must sit in the same origin as the game SWF or Chromium's PPAPI Flash denies
 // every ApplicationDomain access (#2119/#2121); that same-origin arrangement is what the loopback
-// game origin provides, and it is the plugin's business, not the platform's.
+// game origin provides, and it is the client's business, not the platform's.
 
 const CALLBACK_NAME_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
@@ -18,7 +18,7 @@ const DEFAULT_WORLD_KEY = 'aquaBridge';
 /**
  * The page-side half of the bridge, as source: it is injected into the game window with
  * executeJavaScript (the window's own origin, so it runs against the page that owns the <object>).
- * It finds the plugin element, waits for a callback the movie registers, and forwards calls.
+ * It finds the bridge element, waits for a callback the movie registers, and forwards calls.
  *
  * Written as a plain function body and stringified so the exact source is also readable in tests.
  * @param {{ worldKey?: string, probeNames?: string[] }} options
@@ -67,7 +67,7 @@ function buildPageSource(options) {
     '    }',
     '    return out;',
     '  },',
-    // The shell for a plugin-supplied page agent: it runs in this page (and so sees the bridge
+    // The shell for a client-supplied page agent: it runs in this page (and so sees the bridge
     // above) and talks to the main process through the preload channel. The platform owns the
     // channel, never the agent; a page with no preload simply reports the post as unsent.
     '  post: function (message) {',
@@ -104,7 +104,7 @@ function createBridgeChannel(deps) {
   const worldKey = deps.worldKey || DEFAULT_WORLD_KEY;
   let attached = null;   // { window, webContents }
   let attachInFlight = null;
-  // The plugin's page agent (host.gamePage), if it registered one. It is injected into the same
+  // The client's page agent (context.gamePage), if it registered one. It is injected into the same
   // page as the bridge api, after the movie's callbacks are ready, and re-injected whenever the
   // page is replaced. Main never re-runs it on every attach: one page, one agent.
   let agent = null;      // { webContents, source }
@@ -137,8 +137,8 @@ function createBridgeChannel(deps) {
   }
 
   /**
-   * Put the plugin's page agent into this game page, once per page. A plugin that registers the
-   * agent after the first attach still gets it on the next attach (host.gamePage.attach()).
+   * Put the client's page agent into this game page, once per page. A client that registers the
+   * agent after the first attach still gets it on the next attach (context.gamePage.attach()).
    */
   async function injectAgent(win) {
     let source = '';

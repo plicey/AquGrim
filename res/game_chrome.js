@@ -16,7 +16,7 @@
           return;
         }
         player.focus({ preventScroll: true });
-      } catch (e) { /* the plugin owns the surface; nothing else to focus */ }
+      } catch (e) { /* the client owns the surface; nothing else to focus */ }
     }
 
     // A click on a toolbar control or a window switch can leave focus outside Ruffle. Reclaim it
@@ -85,7 +85,7 @@
     }
 
     // The chrome strip (ticket #45). The page knows nothing about a game: the platform answers
-    // what to draw, from whatever the active plugin declared, and reports back what was pressed.
+    // what to draw, from whatever the client declared, and reports back what was pressed.
     // A page whose window has no strip - or a build with no chrome API at all - leaves the
     // surface filling the page, which is the layout this wrapper had before this ticket.
     var api = window.aquastarChrome;
@@ -273,7 +273,7 @@
           select.style.width = entry.width + 'px';
           select.style.flex = '0 0 ' + entry.width + 'px';
         }
-        function fill(view, selected) {
+        var fill = function (view, selected) {
           var options = (view.options && view.options[entry.id]) || [];
           while (select.firstChild) select.removeChild(select.firstChild);
           if (!options.length && entry.placeholder) {
@@ -291,15 +291,15 @@
             var button = strip.querySelector('[data-value-from="' + entry.id + '"]');
             if (button) button.disabled = !select.value;
           }
-        }
+        };
         fill(view, value);
         if (entry.refreshOnFocus) {
-          function refresh() {
+          var refresh = function () {
             Promise.resolve(api.action(entry.id, { refresh: true })).then(function (result) {
               if (result.error) show(result.error);
               if (result.view) fill(result.view, select.value);
             }, function (error) { show(String(error.message || error)); });
-          }
+          };
           select.addEventListener('focus', refresh);
           select.addEventListener('mousedown', refresh);
           select.refreshChoices = refresh;

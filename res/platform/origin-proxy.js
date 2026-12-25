@@ -1,5 +1,5 @@
-// Local origin for a plugin's game: serves the game's own paths from http://127.0.0.1:<port>
-// and forwards everything it does not have to that path's upstream origin. The plugin names
+// Local origin for the client's game: serves the game's own paths from http://127.0.0.1:<port>
+// and forwards everything it does not have to that path's upstream origin. The client names
 // the hosts (routes: local prefix -> upstream origin); the platform names no game.
 //
 // Why it exists: PPAPI Flash inside Chromium grants no local-trusted sandbox, so a bridge SWF
@@ -55,8 +55,8 @@ function createOriginProxy(opts) {
     // game's own origin so page and SWF are same-origin, which a file:// page is not.
     const files = opts.files || {};
     const upstreamTimeoutMs = opts.upstreamTimeoutMs || DEFAULT_UPSTREAM_TIMEOUT_MS;
-    // A plugin's own User-Agent policy targets its live hosts, so it never matches the
-    // loopback URLs the origin sees. The plugin passes the policy here instead; without one
+    // A client's own User-Agent policy targets its live hosts, so it never matches the
+    // loopback URLs the origin sees. The client passes the policy here instead; without one
     // the upstream would get whatever UA the client sent.
     const userAgent = typeof opts.userAgent === 'function' ? opts.userAgent : null;
     const log = opts.log || function () {};

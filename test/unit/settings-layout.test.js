@@ -2,74 +2,31 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
-const platform = require('../../res/platform');
+const repoRoot = path.join(__dirname, '../..');
 
-test('settings registry exposes AQW account section fields', () => {
-  platform.settingsRegistry.clear();
-  platform.settingsRegistry.adoptHostState(
-    {
-      settingsSections: [
-        {
-          id: 'aqw-account',
-          title: 'Account & Inventory',
-          titleKey: 'account',
-          order: 10,
-          fields: [
-            { key: 'playerCharacter', type: 'text' },
-            { key: 'autoSync', type: 'boolean' }
-          ]
-        }
-      ]
-    },
-    { id: 'adventure-quest-worlds', name: 'Adventure Quest Worlds' }
-  );
-
-  const layout = platform.settingsRegistry.buildSettingsLayout();
-  assert.strictEqual(layout.plugin.id, 'adventure-quest-worlds');
-  assert.strictEqual(layout.pluginSections.length, 1);
-  assert.strictEqual(layout.pluginSections[0].id, 'aqw-account');
-  const keys = layout.pluginSections[0].fields.map((f) => f.key);
-  assert.deepStrictEqual(keys, ['playerCharacter', 'autoSync']);
-});
-
-test('settings registry has no built-in AQW sections: empty means empty', () => {
-  platform.settingsRegistry.clear();
-  const layout = platform.settingsRegistry.buildSettingsLayout();
-  assert.deepStrictEqual(layout.pluginSections, []);
-  assert.strictEqual(typeof platform.settingsRegistry.getLegacyAqwSettingsSections, 'undefined');
-});
-
-test('Settings UI uses tabs and plugin section rendering', () => {
-  const html = fs.readFileSync(path.join(__dirname, '../../res/features/settings/settings.html'), 'utf8');
-  const preload = fs.readFileSync(path.join(__dirname, '../../res/features/settings/preload_settings.js'), 'utf8');
+test('Settings UI uses General and Keybinds tabs without a plugin tab', () => {
+  const html = fs.readFileSync(path.join(repoRoot, 'res/features/settings/settings.html'), 'utf8');
+  const preload = fs.readFileSync(path.join(repoRoot, 'res/features/settings/preload_settings.js'), 'utf8');
   assert.ok(html.indexOf('data-tab="general"') !== -1);
-  assert.ok(html.indexOf('data-tab="plugin"') !== -1);
   assert.ok(html.indexOf('data-tab="keybinds"') !== -1);
+  assert.strictEqual(html.indexOf('data-tab="plugin"'), -1);
+  assert.strictEqual(html.indexOf('panel-plugin'), -1);
   assert.ok(html.indexOf('panel-general') !== -1);
-  assert.ok(html.indexOf('buildPluginSectionsPanel') !== -1);
+  assert.strictEqual(html.indexOf('buildPluginSectionsPanel'), -1);
   assert.ok(html.indexOf('PLATFORM_OPTION_TYPES') !== -1);
-  assert.ok(html.indexOf('playerCharacter') === -1 || html.indexOf('PLATFORM_OPTION_TYPES') !== -1);
-  // playerCharacter must not be a platform option key
-  assert.ok(!/PLATFORM_OPTION_TYPES\s*=\s*\{[^}]*playerCharacter/.test(html));
-  assert.ok(preload.indexOf('getSettingsLayout') !== -1);
+  assert.strictEqual(preload.indexOf('getSettingsLayout'), -1);
+  assert.strictEqual(preload.indexOf('getPluginSettings'), -1);
 });
 
-test('AQW activate registers settings section', () => {
-  const src = fs.readFileSync(path.join(__dirname, '../../plugins/adventure-quest-worlds/main.js'), 'utf8');
-  assert.ok(src.indexOf('registerSettingsSection') !== -1);
-  assert.ok(src.indexOf('aqw-account') !== -1);
-  assert.ok(src.indexOf('playerCharacter') !== -1);
-});
-
-test('platform locales include settings tab strings and generic SWF copy', () => {
+test('platform locales keep the remaining settings tabs and generic SWF copy', () => {
   ['en-US', 'pt-BR'].forEach((code) => {
-    const messages = require('../../res/po/' + code + '.js').settingsMessages;
+    const messages = require(path.join(repoRoot, 'res/po', code + '.js')).settingsMessages;
     assert.ok(messages.tabGeneral);
     assert.ok(messages.tabKeybinds);
-    assert.ok(messages.pluginSettingsEmpty);
+    assert.strictEqual(messages.pluginSettingsEmpty, undefined);
     assert.ok(messages.customSwfHeading);
-    assert.ok(messages.customSwfHint.indexOf('AQW') === -1);
-    assert.ok(messages.customSwfInactiveLabel.indexOf('AQW') === -1);
+    assert.ok(messages.customSwfHint);
+    assert.ok(messages.customSwfInactiveLabel);
     assert.ok(messages.heading.indexOf('Keybind') === -1);
     assert.ok(messages.descriptionKeybinds);
     assert.ok(messages.descriptionGeneral);
@@ -77,8 +34,34 @@ test('platform locales include settings tab strings and generic SWF copy', () =>
 });
 
 test('Settings header description switches per tab', () => {
-  const html = fs.readFileSync(path.join(__dirname, '../../res/features/settings/settings.html'), 'utf8');
+  const html = fs.readFileSync(path.join(repoRoot, 'res/features/settings/settings.html'), 'utf8');
   assert.ok(html.indexOf('descriptionForTab') !== -1);
   assert.ok(html.indexOf('setActiveTab') !== -1);
   assert.ok(html.indexOf('descriptionKeybinds') !== -1);
+});
+
+test('Settings keybinds tab builds its groups and rows from visible ids', () => {
+  const html = fs.readFileSync(path.join(repoRoot, 'res/features/settings/settings.html'), 'utf8');
+  assert.ok(html.indexOf('function buildKeybindPanels(visibleIds)') !== -1);
+  assert.ok(html.indexOf('appendNodes(keybindsEl, buildKeybindPanels(visibleIds))') !== -1);
+  assert.ok(html.indexOf('function buildRow(key)') !== -1);
+  assert.ok(html.indexOf('PLATFORM_RESERVED_KEYBIND_IDS.has(key)') !== -1);
+});
+
+test('plugin settings layout plumbing and host registration are removed', () => {
+  const platform = require('../../res/platform');
+  assert.strictEqual(platform.settingsRegistry, undefined);
+  assert.strictEqual(fs.existsSync(path.join(repoRoot, 'res/platform/settings-registry.js')), false);
+  const context = platform.createAppContext({
+    clientId: 'settings-probe',
+    appVersion: '1.0.0',
+    appDataDirectory: repoRoot,
+    bridgeCallbacks: [],
+    deps: {}
+  });
+  assert.strictEqual(typeof context.registerSettingsSection, 'undefined');
+  assert.strictEqual(typeof context.registerOptionDefaults, 'undefined');
+  const state = context.getState();
+  assert.strictEqual(state.settingsSections, undefined);
+  assert.strictEqual(state.optionDefaults, undefined);
 });

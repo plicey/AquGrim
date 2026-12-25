@@ -9,9 +9,9 @@
 // records the reference's own helper names, which is what these tests assert.
 const assert = require('assert');
 
-const travel = require('../../plugins/grimlite-parity/features/travel/travel.js');
-const data = require('../../plugins/grimlite-parity/features/travel/travel-data.js');
-const loaderSurface = require('../../plugins/grimlite-parity/loader-surface.js');
+const travel = require('../../src/client/features/travel/travel.js');
+const data = require('../../src/client/features/travel/travel-data.js');
+const loaderSurface = require('../../src/client/loader-surface.js');
 
 // The names the real adapter can answer, taken from the table ticket #48 built rather than
 // restated here: a stand-in that answered a name the real surface does not would make these tests

@@ -15,7 +15,7 @@
 const assert = require('assert');
 const path = require('path');
 
-const pluginRoot = path.join(__dirname, '../../plugins/grimlite-parity');
+const pluginRoot = path.join(__dirname, '../../src/client');
 const hotkeysModule = require(path.join(pluginRoot, 'features/hotkeys/hotkeys.js'));
 const actions = require(path.join(pluginRoot, 'features/hotkeys/actions.js'));
 

@@ -1,50 +1,39 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const menuRegistry = require('../../res/platform/menu-registry.js');
+const { bootClient } = require('../helpers/client-context.js');
 
-test('menu registry clears previous plugin pages on adopt', () => {
-  menuRegistry.clear();
-  menuRegistry.adoptHostState({
-    menus: [],
-    menuProviders: {
-      appUsefulPages: function () {
-        return [{ label: 'Wiki', url: 'https://aqwwiki.wikidot.com/', openMode: 'in-place' }];
-      }
-    }
+test('client menu contributors are read directly from the internal runtime', async () => {
+  const booted = await bootClient();
+  const contributors = booted.runtime.listMenus();
+  assert.ok(contributors.length >= 1);
+  const items = [];
+  contributors.forEach(function (contributor) {
+    const part = contributor({ labels: {}, keybinds: {} });
+    assert.ok(Array.isArray(part));
+    items.push.apply(items, part);
   });
-  assert.strictEqual(menuRegistry.getAppUsefulPages({})[0].label, 'Wiki');
-
-  menuRegistry.adoptHostState({
-    menus: [
-      function () {
-        return [{ label: 'Example', submenu: [] }];
-      }
-    ],
-    menuProviders: {
-      appUsefulPages: function () {
-        return [{ label: 'GitHub', url: 'https://github.com/plicey/AquGrim', openMode: 'in-place' }];
-      },
-      gameMenuPages: function () {
-        return [{ label: 'Releases', url: 'https://github.com/plicey/AquGrim/releases', openMode: 'new-window' }];
-      }
-    }
+  const labels = items.map(function (item) {
+    return item.label;
   });
-  assert.strictEqual(menuRegistry.getAppUsefulPages({})[0].label, 'GitHub');
-  assert.ok(menuRegistry.getAppUsefulPages({})[0].label !== 'Wiki');
-  assert.strictEqual(menuRegistry.getGameMenuPages({})[0].label, 'Releases');
-  assert.strictEqual(menuRegistry.getContributors().length, 1);
-  menuRegistry.clear();
+  ['Bot', 'Packets', 'Options', 'Maid', 'About', 'Client'].forEach(function (label) {
+    assert.ok(labels.indexOf(label) !== -1, 'missing client menu ' + label);
+  });
+  // No companion/Useful Pages contributor is registered.
+  assert.strictEqual(labels.indexOf('Features'), -1);
+  assert.strictEqual(labels.indexOf('Useful Pages'), -1);
+  assert.strictEqual(labels.indexOf('Game'), -1);
 });
 
-test('menu.js source no longer embeds AQW catalog fallback', () => {
+test('menu.js renders client contributors without a registry or Useful Pages providers', () => {
   const menuSrc = fs.readFileSync(path.join(__dirname, '../../res/windows/menu.js'), 'utf8');
   assert.ok(menuSrc.indexOf('platformAquaStarMenu') !== -1);
-  assert.ok(menuSrc.indexOf('constant.wikiReleases') === -1);
-  assert.ok(menuSrc.indexOf('constant.accountAq') === -1);
-  assert.ok(menuSrc.indexOf('command(menuMessages.menuReminders') === -1);
-  assert.ok(menuSrc.indexOf('command(menuMessages.menuNewAqw') === -1);
-  assert.ok(
-    menuSrc.indexOf('never fall back to the AQW catalog') !== -1 || menuSrc.indexOf('Plugin Useful Pages only') !== -1
-  );
+  assert.ok(menuSrc.indexOf('clientContributorMenus') !== -1);
+  assert.ok(menuSrc.indexOf('runtime.listMenus') !== -1);
+  assert.strictEqual(menuSrc.indexOf('menuRegistry'), -1);
+  assert.strictEqual(menuSrc.indexOf('hasAppUsefulPages'), -1);
+  assert.strictEqual(menuSrc.indexOf('hasGameMenuPages'), -1);
+  assert.strictEqual(menuSrc.indexOf('usefulPagesFromDescriptor'), -1);
+  assert.strictEqual(menuSrc.indexOf('gamePagesFromDescriptor'), -1);
+  assert.strictEqual(fs.existsSync(path.join(__dirname, '../../res/platform/menu-registry.js')), false);
 });

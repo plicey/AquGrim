@@ -1,6 +1,6 @@
 // Regenerate the translator templates from the en-US catalogs:
-//   res/po/en-US.js                                   -> res/po/template.js
-//   plugins/<id>/locales/en-US.js (each bundled one)  -> plugins/<id>/locales/template.js
+//   res/po/en-US.js          -> res/po/template.js
+//   src/client/locales/en-US.js -> src/client/locales/template.js
 //
 // A template has exactly the keys of its en-US catalog with every text emptied, so
 // translators always start from the real structure. test/unit/locale-templates.test.js fails
@@ -56,8 +56,8 @@ function renderTemplate(catalog, sourceLabel) {
   return parts.join('\n');
 }
 
-// res/locale.js merges plugin strings into the cached catalog module at runtime, so a process
-// that has booted the app sees more keys than the file declares. Always read the file afresh.
+// res/locale.js merges the client catalog into the cached catalog module at runtime, so a
+// process that has booted the app sees more keys than the file declares. Always read afresh.
 function loadCatalog(file) {
   const resolved = require.resolve(file);
   delete require.cache[resolved];
@@ -67,15 +67,18 @@ function loadCatalog(file) {
 }
 
 function targets() {
-  const list = [{ catalog: path.join(root, 'res', 'po', 'en-US.js'), out: path.join(root, 'res', 'po', 'template.js'), label: 'res/po/en-US.js' }];
-  const pluginsDir = path.join(root, 'plugins');
-  fs.readdirSync(pluginsDir).sort().forEach(function (dir) {
-    const catalog = path.join(pluginsDir, dir, 'locales', 'en-US.js');
-    if (fs.existsSync(catalog)) {
-      list.push({ catalog: catalog, out: path.join(pluginsDir, dir, 'locales', 'template.js'), label: 'plugins/' + dir + '/locales/en-US.js' });
+  return [
+    {
+      catalog: path.join(root, 'res', 'po', 'en-US.js'),
+      out: path.join(root, 'res', 'po', 'template.js'),
+      label: 'res/po/en-US.js'
+    },
+    {
+      catalog: path.join(root, 'src', 'client', 'locales', 'en-US.js'),
+      out: path.join(root, 'src', 'client', 'locales', 'template.js'),
+      label: 'src/client/locales/en-US.js'
     }
-  });
-  return list;
+  ];
 }
 
 if (require.main === module) {
