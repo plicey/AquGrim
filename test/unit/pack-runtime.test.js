@@ -33,8 +33,8 @@ function listCandidateAppRoots() {
     'win-ia32-unpacked/resources/app',
     'linux-unpacked/resources/app',
     'linux-arm64-unpacked/resources/app',
-    'mac/AquaStar.app/Contents/Resources/app',
-    'mac-arm64/AquaStar.app/Contents/Resources/app'
+    'mac/AquaGrim.app/Contents/Resources/app',
+    'mac-arm64/AquaGrim.app/Contents/Resources/app'
   ].forEach((rel) => pushIfApp(path.join(distRoot, rel)));
 
   // Also pick up any other *-unpacked/resources/app layout.
@@ -43,7 +43,7 @@ function listCandidateAppRoots() {
       return;
     }
     pushIfApp(path.join(distRoot, ent.name, 'resources', 'app'));
-    const macApp = path.join(distRoot, ent.name, 'AquaStar.app', 'Contents', 'Resources', 'app');
+    const macApp = path.join(distRoot, ent.name, 'AquaGrim.app', 'Contents', 'Resources', 'app');
     pushIfApp(macApp);
   });
 

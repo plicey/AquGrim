@@ -9,23 +9,63 @@ const source = fs.readFileSync(path.join(__dirname, '../../src/client/bridge/Aqu
 
 function native() {
   const listeners = new Set();
-  const g = { world: { actions: { active: [0, 7, 34, 120, 600, 900].map(range => ({ range })) } },
-    addEventListener(type, fn) { listeners.add(fn); }, removeEventListener(type, fn) { listeners.delete(fn); } };
-  const b = { game: g, rangeEnabled: false, rangeRoot: null, rangeOriginals: [],
-    toJson: JSON.stringify, jsonError: e => JSON.stringify({ error: e.message }) };
-  for (const [name, args] of [['aqSetInfiniteRangeEnabled', 'enabled,maintain'], ['applyInfiniteRange', ''], ['restoreInfiniteRange', ''], ['onInfiniteRangeFrame', 'event']]) {
+  const g = {
+    world: { actions: { active: [0, 7, 34, 120, 600, 900].map((range) => ({ range })) } },
+    addEventListener(type, fn) {
+      listeners.add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners.delete(fn);
+    }
+  };
+  const b = {
+    game: g,
+    rangeEnabled: false,
+    rangeRoot: null,
+    rangeOriginals: [],
+    toJson: JSON.stringify,
+    jsonError: (e) => JSON.stringify({ error: e.message })
+  };
+  for (const [name, args] of [
+    ['aqSetInfiniteRangeEnabled', 'enabled,maintain'],
+    ['applyInfiniteRange', ''],
+    ['restoreInfiniteRange', ''],
+    ['onInfiniteRangeFrame', 'event']
+  ]) {
     b[name] = method(source, name, args).bind(b);
   }
-  return { b, g, tick() { for (const fn of listeners) fn(); }, listeners };
+  return {
+    b,
+    g,
+    tick() {
+      for (const fn of listeners) fn();
+    },
+    listeners
+  };
 }
 
 test('Infinite Range checkbox sends a real off call', async () => {
   const calls = [];
-  const feature = createOptionsFeature(null, { gameCalls: { call: async (name, args) => { calls.push([name, args]); return { ok: true }; } },
-    timers: { setInterval() { return 1; }, clearInterval() {} } });
+  const feature = createOptionsFeature(null, {
+    gameCalls: {
+      call: async (name, args) => {
+        calls.push([name, args]);
+        return { ok: true };
+      }
+    },
+    timers: {
+      setInterval() {
+        return 1;
+      },
+      clearInterval() {}
+    }
+  });
   await feature.setToggle('infiniteRange', true);
   await feature.setToggle('infiniteRange', false);
-  assert.deepStrictEqual(calls, [['callGameFunction', ['SetInfiniteRange', true]], ['callGameFunction', ['SetInfiniteRange', false]]]);
+  assert.deepStrictEqual(calls, [
+    ['callGameFunction', ['SetInfiniteRange', true]],
+    ['callGameFunction', ['SetInfiniteRange', false]]
+  ]);
   await feature.stop();
 });
 
@@ -43,7 +83,10 @@ test('native ranges restore by action identity across reapply, replacements and 
   b.aqSetInfiniteRangeEnabled(false, true);
   assert.equal(fresh.range, 333);
   assert.equal(untouched.range, 777);
-  assert.deepStrictEqual(old.map(a => a.range), [0, 7, 34, 120, 600, 900]);
+  assert.deepStrictEqual(
+    old.map((a) => a.range),
+    [0, 7, 34, 120, 600, 900]
+  );
   assert.equal(listeners.size, 0);
   b.aqSetInfiniteRangeEnabled(true, true);
   b.aqSetInfiniteRangeEnabled(false, true);
@@ -52,10 +95,12 @@ test('native ranges restore by action identity across reapply, replacements and 
 
 test('legacy game-call and loader callers remain one-shot and retain originals for later off', async () => {
   const { b, g, tick, listeners } = native();
-  const bridge = { call: async (name, args) => {
-    assert.equal(name, 'SetInfiniteRangeEnabled');
-    return { ok: true, value: b.aqSetInfiniteRangeEnabled(...args) };
-  } };
+  const bridge = {
+    call: async (name, args) => {
+      assert.equal(name, 'SetInfiniteRangeEnabled');
+      return { ok: true, value: b.aqSetInfiniteRangeEnabled(...args) };
+    }
+  };
   const calls = createGameCalls({ bridge });
   assert.equal((await calls.call('callGameFunction0', ['SetInfiniteRange'])).ok, true);
   assert.equal(listeners.size, 0);
@@ -72,12 +117,25 @@ test('legacy game-call and loader callers remain one-shot and retain originals f
 test('Options normal reapply and stop restore current class ranges through the real adapter', async () => {
   const { b, g, listeners } = native();
   const ticks = [];
-  const calls = createGameCalls({ bridge: { call: async (name, args) => {
-    if (name === 'SetInfiniteRangeEnabled') return { ok: true, value: b.aqSetInfiniteRangeEnabled(...args) };
-    return { ok: true, value: 'null' };
-  } } });
-  const feature = createOptionsFeature(null, { gameCalls: calls, isReady: async () => true,
-    timers: { setInterval(fn) { ticks.push(fn); return ticks.length; }, clearInterval() {} } });
+  const calls = createGameCalls({
+    bridge: {
+      call: async (name, args) => {
+        if (name === 'SetInfiniteRangeEnabled') return { ok: true, value: b.aqSetInfiniteRangeEnabled(...args) };
+        return { ok: true, value: 'null' };
+      }
+    }
+  });
+  const feature = createOptionsFeature(null, {
+    gameCalls: calls,
+    isReady: async () => true,
+    timers: {
+      setInterval(fn) {
+        ticks.push(fn);
+        return ticks.length;
+      },
+      clearInterval() {}
+    }
+  });
   await feature.setToggle('infiniteRange', true);
   const original = g.world.actions.active[0];
   const replacement = { range: 17.5 };
@@ -98,9 +156,14 @@ test('Options normal reapply and stop restore current class ranges through the r
 
 test('missing native range support reports failure without a destructive fallback', async () => {
   const attempted = [];
-  const calls = createGameCalls({ bridge: { call: async (name, args) => {
-    attempted.push([name, args]); return { ok: false, error: 'unsupported callback' };
-  } } });
+  const calls = createGameCalls({
+    bridge: {
+      call: async (name, args) => {
+        attempted.push([name, args]);
+        return { ok: false, error: 'unsupported callback' };
+      }
+    }
+  });
   const result = await calls.call('callGameFunction', ['SetInfiniteRange', false]);
   assert.equal(result.ok, false);
   assert.match(result.error, /unsupported callback/);
@@ -116,8 +179,15 @@ test('native range maintenance waits for skills and transfers between game roots
   const old = g.world.actions.active[0];
   const replacement = { range: 88 };
   const nextListeners = new Set();
-  b.game = { world: { actions: { active: [replacement] } },
-    addEventListener(type, fn) { nextListeners.add(fn); }, removeEventListener(type, fn) { nextListeners.delete(fn); } };
+  b.game = {
+    world: { actions: { active: [replacement] } },
+    addEventListener(type, fn) {
+      nextListeners.add(fn);
+    },
+    removeEventListener(type, fn) {
+      nextListeners.delete(fn);
+    }
+  };
   b.aqSetInfiniteRangeEnabled(true, true);
   assert.equal(listeners.size, 0);
   assert.equal(old.range, 45);
@@ -148,16 +218,19 @@ test('in-place native range refresh replaces the saved original without per-fram
   const pool = b.rangeOriginals.slice();
   for (let i = 0; i < 30; i++) {
     const retired = g.world.actions.active.slice();
-    g.world.actions.active = [1, 2, 3, 4, 5, 6].map(range => ({ range }));
+    g.world.actions.active = [1, 2, 3, 4, 5, 6].map((range) => ({ range }));
     tick();
-    assert.ok(retired.every(action => action.range !== 20000));
-    assert.ok(b.rangeOriginals.every(record => pool.includes(record)));
+    assert.ok(retired.every((action) => action.range !== 20000));
+    assert.ok(b.rangeOriginals.every((record) => pool.includes(record)));
     assert.equal(b.rangeOriginals.length, 6);
     g.world.actions.active.reverse();
     tick();
   }
   b.aqSetInfiniteRangeEnabled(false, true);
-  assert.deepStrictEqual(g.world.actions.active.map(action => action.range), [6, 5, 4, 3, 2, 1]);
+  assert.deepStrictEqual(
+    g.world.actions.active.map((action) => action.range),
+    [6, 5, 4, 3, 2, 1]
+  );
 });
 
 test('sustained native range maintenance bounds records and listeners across class changes', () => {
@@ -165,15 +238,15 @@ test('sustained native range maintenance bounds records and listeners across cla
   for (let block = 0; block < 3; block++) {
     for (let i = 0; i < 10000; i++) {
       const retired = g.world.actions.active;
-      g.world.actions.active = [1, 2, 3, 4, 5, 6].map(range => ({ range }));
+      g.world.actions.active = [1, 2, 3, 4, 5, 6].map((range) => ({ range }));
       b.aqSetInfiniteRangeEnabled(true, true);
       tick();
-      assert.ok(retired.every(action => action.range !== 20000));
+      assert.ok(retired.every((action) => action.range !== 20000));
     }
     assert.equal(b.rangeOriginals.length, 6);
     assert.equal(listeners.size, 1);
   }
   b.aqSetInfiniteRangeEnabled(false, true);
   assert.equal(listeners.size, 0);
-  assert.ok(b.rangeOriginals.every(record => record.action === null));
+  assert.ok(b.rangeOriginals.every((record) => record.action === null));
 });

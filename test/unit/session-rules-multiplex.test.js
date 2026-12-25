@@ -223,8 +223,7 @@ test('a response-body rule sends its matched request to the platform body servic
   assert.deepStrictEqual(served, ['https://game.aq.com/game/api/login/now?ran=0.5']);
   assert.strictEqual(
     result.redirectURL,
-    'http://127.0.0.1:9/__aquastar-body?u=' +
-      encodeURIComponent('https://game.aq.com/game/api/login/now?ran=0.5'),
+    'http://127.0.0.1:9/__aquastar-body?u=' + encodeURIComponent('https://game.aq.com/game/api/login/now?ran=0.5'),
     'the matched request is served by the body service'
   );
   assert.deepStrictEqual(report.responseBody, { engaged: ['steer-login'], unengaged: [] });

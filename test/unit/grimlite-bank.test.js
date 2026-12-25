@@ -66,21 +66,42 @@ function fakeGame(options) {
   };
 }
 
-test('the bank window offers the reference\'s categories and AC choices', () => {
+test("the bank window offers the reference's categories and AC choices", () => {
   assert.deepStrictEqual(bank.CATEGORIES, [
-    'Weapons', 'Sword', 'Axe', 'Dagger', 'Gun', 'Bow', 'Mace', 'Polearm', 'Staff', 'Wand',
-    'Class', 'Armor', 'Helm', 'Cape', 'Item'
+    'Weapons',
+    'Sword',
+    'Axe',
+    'Dagger',
+    'Gun',
+    'Bow',
+    'Mace',
+    'Polearm',
+    'Staff',
+    'Wand',
+    'Class',
+    'Armor',
+    'Helm',
+    'Cape',
+    'Item'
   ]);
   assert.deepStrictEqual(bank.AC_CHOICES, ['ACs', 'Non-ACs']);
   assert.deepStrictEqual(bank.WEAPON_CATEGORIES, [
-    'Sword', 'Axe', 'Dagger', 'Gun', 'Bow', 'Mace', 'Polearm', 'Staff', 'Wand'
+    'Sword',
+    'Axe',
+    'Dagger',
+    'Gun',
+    'Bow',
+    'Mace',
+    'Polearm',
+    'Staff',
+    'Wand'
   ]);
   // The reference's two waits: 70 ms per category transfer, 100 ms per Bank All transfer.
   assert.strictEqual(bank.CATEGORY_DELAY_MS, 70);
   assert.strictEqual(bank.ALL_DELAY_MS, 100);
 });
 
-test('Bank asks for the category first and the AC choice second, in the reference\'s words', () => {
+test("Bank asks for the category first and the AC choice second, in the reference's words", () => {
   assert.strictEqual(bank.validateCategory({}), 'Please select Item type');
   assert.strictEqual(bank.validateCategory({ category: 'Sword' }), 'Please select AC or Non-AC');
   assert.strictEqual(bank.validateCategory({ category: 'Sword', ac: false }), null);
@@ -93,53 +114,49 @@ test('Bank asks for the category first and the AC choice second, in the referenc
 });
 
 test('Bank picks the chosen category, in the AC-ness and equipped state the reference filters on', () => {
-  assert.deepStrictEqual(
-    bank.selectCategory(INVENTORY, { category: 'Sword', ac: false, allExcept: false }),
-    ['Sword of Awe']
-  );
-  assert.deepStrictEqual(
-    bank.selectCategory(INVENTORY, { category: 'Class', ac: false, allExcept: false }),
-    ['ArchPaladin']
-  );
+  assert.deepStrictEqual(bank.selectCategory(INVENTORY, { category: 'Sword', ac: false, allExcept: false }), [
+    'Sword of Awe'
+  ]);
+  assert.deepStrictEqual(bank.selectCategory(INVENTORY, { category: 'Class', ac: false, allExcept: false }), [
+    'ArchPaladin'
+  ]);
   // Weapons is not a category of its own: it is every weapon category.
-  assert.deepStrictEqual(
-    bank.selectCategory(INVENTORY, { category: 'Weapons', ac: false, allExcept: false }),
-    ['Sword of Awe', 'Broad Axe']
-  );
+  assert.deepStrictEqual(bank.selectCategory(INVENTORY, { category: 'Weapons', ac: false, allExcept: false }), [
+    'Sword of Awe',
+    'Broad Axe'
+  ]);
   // The equipped dagger would be a weapon transfer, and is skipped for being worn.
   assert.strictEqual(
-    bank.selectCategory(INVENTORY, { category: 'Weapons', ac: false, allExcept: false })
-      .indexOf('Rusty Dagger'),
+    bank.selectCategory(INVENTORY, { category: 'Weapons', ac: false, allExcept: false }).indexOf('Rusty Dagger'),
     -1
   );
   // AC weapons need the AC choice.
-  assert.deepStrictEqual(
-    bank.selectCategory(INVENTORY, { category: 'Weapons', ac: true, allExcept: false }),
-    ['Blinding Light of Destiny']
-  );
+  assert.deepStrictEqual(bank.selectCategory(INVENTORY, { category: 'Weapons', ac: true, allExcept: false }), [
+    'Blinding Light of Destiny'
+  ]);
   // The treasure potion is excluded from the category transfer, never from Bank All.
-  assert.deepStrictEqual(
-    bank.selectCategory(INVENTORY, { category: 'Item', ac: false, allExcept: false }),
-    []
-  );
+  assert.deepStrictEqual(bank.selectCategory(INVENTORY, { category: 'Item', ac: false, allExcept: false }), []);
 });
 
 test('bank all except selected moves everything outside the selection, weapons included', () => {
-  assert.deepStrictEqual(
-    bank.selectCategory(INVENTORY, { category: 'Sword', ac: false, allExcept: true }),
-    ['Broad Axe', 'ArchPaladin', 'Moglin Cape']
-  );
+  assert.deepStrictEqual(bank.selectCategory(INVENTORY, { category: 'Sword', ac: false, allExcept: true }), [
+    'Broad Axe',
+    'ArchPaladin',
+    'Moglin Cape'
+  ]);
   // The reference's Weapons branch is unreachable: a weapon's own category is never the literal
   // "Weapons", so its second test banks the weapon too - the whole matching inventory moves,
   // with the treasure potion still excluded from the category transfer.
-  assert.deepStrictEqual(
-    bank.selectCategory(INVENTORY, { category: 'Weapons', ac: false, allExcept: true }),
-    ['Sword of Awe', 'Broad Axe', 'ArchPaladin', 'Moglin Cape']
-  );
-  assert.deepStrictEqual(
-    bank.selectCategory(INVENTORY, { category: 'Weapons', ac: true, allExcept: true }),
-    ['Blinding Light of Destiny', 'Battle Potion']
-  );
+  assert.deepStrictEqual(bank.selectCategory(INVENTORY, { category: 'Weapons', ac: false, allExcept: true }), [
+    'Sword of Awe',
+    'Broad Axe',
+    'ArchPaladin',
+    'Moglin Cape'
+  ]);
+  assert.deepStrictEqual(bank.selectCategory(INVENTORY, { category: 'Weapons', ac: true, allExcept: true }), [
+    'Blinding Light of Destiny',
+    'Battle Potion'
+  ]);
 });
 
 test('a transfer waits 70 ms per item, so the server is not asked for a burst', async () => {
@@ -172,9 +189,7 @@ test('Bank All moves every item matching the AC choice, including the treasure p
   const game = fakeGame({});
   const result = await bank.bankAll(game, { ac: false });
 
-  assert.deepStrictEqual(game.banked, [
-    'Sword of Awe', 'Broad Axe', 'ArchPaladin', 'Treasure Potion', 'Moglin Cape'
-  ]);
+  assert.deepStrictEqual(game.banked, ['Sword of Awe', 'Broad Axe', 'ArchPaladin', 'Treasure Potion', 'Moglin Cape']);
   assert.deepStrictEqual(game.waits, [100, 100, 100, 100, 100]);
   assert.deepStrictEqual(result, { transferred: 5, total: 5, error: null });
 });
@@ -191,7 +206,12 @@ test('Bank All with ACs moves AC items even when the bank has no room left', asy
 test('Bank All stops moving non-AC items once the bank is full', async () => {
   // Room for one more, then none: the non-AC half of Bank All is gated on free slots, and the
   // reference re-reads that before every item.
-  const game = fakeGame({ slots: [{ total: 10, used: 9 }, { total: 10, used: 10 }] });
+  const game = fakeGame({
+    slots: [
+      { total: 10, used: 9 },
+      { total: 10, used: 10 }
+    ]
+  });
   const result = await bank.bankAll(game, { ac: false });
 
   assert.deepStrictEqual(game.banked, ['Sword of Awe']);

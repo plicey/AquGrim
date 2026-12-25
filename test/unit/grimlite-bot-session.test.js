@@ -18,9 +18,14 @@ function fakeBridge(answers) {
   const asked = [];
   const calls = [];
   return {
-    asked: function () { return asked; },
+    asked: function () {
+      return asked;
+    },
     calls: calls,
-    attach: function () { calls.push({ name: 'attach', args: [] }); return Promise.resolve({ ok: true }); },
+    attach: function () {
+      calls.push({ name: 'attach', args: [] });
+      return Promise.resolve({ ok: true });
+    },
     loaderCall: function (name, args) {
       asked.push(name);
       calls.push({ name: 'loaderCall', args: [name].concat(args || []) });
@@ -28,8 +33,9 @@ function fakeBridge(answers) {
         return Promise.resolve(answers[name]);
       }
       const row = surface.SURFACE[name];
-      return Promise.reject(new Error('no helper named "' + name + '" is implemented: ' +
-        ((row && row.why) || 'no row')));
+      return Promise.reject(
+        new Error('no helper named "' + name + '" is implemented: ' + ((row && row.why) || 'no row'))
+      );
     },
     // The two reads the session does itself, over the generic callbacks.
     call: function (name, args) {
@@ -75,15 +81,25 @@ test('a socket that exists but is not connected is nobody signed in', async () =
 
 test('a bridge that cannot attach is a refusal, not a no', async () => {
   const refusing = {
-    attach: function () { return Promise.resolve({ ok: false, error: 'no game window' }); },
-    loaderCall: function () { throw new Error('must not be called'); },
-    call: function () { throw new Error('must not be called'); }
+    attach: function () {
+      return Promise.resolve({ ok: false, error: 'no game window' });
+    },
+    loaderCall: function () {
+      throw new Error('must not be called');
+    },
+    call: function () {
+      throw new Error('must not be called');
+    }
   };
   const session = sessionModel.createSession({ bridge: refusing });
-  await assert.rejects(function () { return session.signedIn(); }, /no game window/);
+  await assert.rejects(function () {
+    return session.signedIn();
+  }, /no game window/);
 
   const absent = sessionModel.createSession({ bridge: null });
-  await assert.rejects(function () { return absent.signedIn(); }, new RegExp(sessionModel.ERRORS.noChannel));
+  await assert.rejects(function () {
+    return absent.signedIn();
+  }, new RegExp(sessionModel.ERRORS.noChannel));
 });
 
 test('Health, HealthMax, Mana and ManaMax are the helpers the loader registers', async () => {
@@ -109,12 +125,16 @@ test('IsAlive is Health above zero, the loader own comparison', async () => {
 
 test('a health the game did not answer as a number is reported, not read as zero', async () => {
   const session = sessionModel.createSession({ bridge: fakeBridge({ Health: 'dead' }) });
-  await assert.rejects(function () { return session.health(); }, /not a number/);
+  await assert.rejects(function () {
+    return session.health();
+  }, /not a number/);
 
   // A helper that answered nothing at all is the same kind of refusal: an avatar that is not in
   // the world reads null, and reading that as 0 HP would look exactly like a death.
   const nothing = sessionModel.createSession({ bridge: fakeBridge({ Health: null }) });
-  await assert.rejects(function () { return nothing.health(); }, /answered nothing/);
+  await assert.rejects(function () {
+    return nothing.health();
+  }, /answered nothing/);
 });
 
 test('SetSpawnPoint, Rest and exit-combat are the loader own helper names', async () => {
@@ -166,35 +186,41 @@ test('a name that cannot be read leaves {PLAYERNAME} empty and logs it, not a fa
   const lines = [];
   const session = sessionModel.createSession({
     bridge: fakeBridge({ 'world.myAvatar.objData.strUsername': 'missing' }),
-    log: function (line) { lines.push(line); }
+    log: function (line) {
+      lines.push(line);
+    }
   });
   assert.strictEqual(await session.username(), '');
-  assert.ok(lines.some(function (l) { return /name could not be read/.test(l); }), lines.join('|'));
+  assert.ok(
+    lines.some(function (l) {
+      return /name could not be read/.test(l);
+    }),
+    lines.join('|')
+  );
 });
 
 test('every loader body the session relies on is recorded with its source', () => {
   // The module states what each reference name translates to, so a reader can check it against the
   // decompiled loader rather than trusting this file.
   const bodies = sessionModel.LOADER_BODIES;
-  ['IsLoggedIn', 'Health', 'HealthMax', 'SetSpawnPoint', 'Rest', 'CancelTarget']
-    .forEach(function (name) {
-      assert.ok(bodies[name], name + ' has no recorded body');
-      assert.ok(bodies[name].body, name + ' records no body');
-      assert.strictEqual(bodies[name].helper, name,
-        name + ' is one of the loader surface rows, so it is asked for by that name');
-      assert.ok(surface.SURFACE[name], name + ' must be a name the surface answers');
-      assert.ok(surface.implemented().indexOf(name) !== -1, name + ' must be implemented, not refused');
-    });
+  ['IsLoggedIn', 'Health', 'HealthMax', 'SetSpawnPoint', 'Rest', 'CancelTarget'].forEach(function (name) {
+    assert.ok(bodies[name], name + ' has no recorded body');
+    assert.ok(bodies[name].body, name + ' records no body');
+    assert.strictEqual(
+      bodies[name].helper,
+      name,
+      name + ' is one of the loader surface rows, so it is asked for by that name'
+    );
+    assert.ok(surface.SURFACE[name], name + ' must be a name the surface answers');
+    assert.ok(surface.implemented().indexOf(name) !== -1, name + ' must be implemented, not refused');
+  });
   assert.ok(/isConnected/.test(bodies.IsLoggedIn.body));
   assert.ok(/setSpawnPoint/.test(bodies.SetSpawnPoint.body));
   // The bridge's no-basic path adds the lock guard, so the table has to record it: the outcome
   // is the packet (locked afterwards), not merely that the readiness checks passed.
-  assert.ok(/action\.lock/.test(bodies.ForceUseSkill.body),
-    'ForceUseSkill records the already-in-flight guard');
-  assert.ok(/locked afterwards/.test(bodies.ForceUseSkill.body),
-    'ForceUseSkill records that the packet is the answer');
-  assert.ok(/castSkill/.test(bodies.UseSkill.body),
-    'UseSkill names the no-basic helper');
+  assert.ok(/action\.lock/.test(bodies.ForceUseSkill.body), 'ForceUseSkill records the already-in-flight guard');
+  assert.ok(/locked afterwards/.test(bodies.ForceUseSkill.body), 'ForceUseSkill records that the packet is the answer');
+  assert.ok(/castSkill/.test(bodies.UseSkill.body), 'UseSkill names the no-basic helper');
   // And the two the surface refuses are recorded as this module's own reads, with their reasons.
   assert.ok(/ticket #41/.test(bodies.MapLoadComplete.body));
   assert.ok(/ticket #35/.test(bodies.GetUsername.body));
@@ -237,7 +263,9 @@ test('a helper the surface refuses is reported with the surface own reason', asy
   // A name the surface does not carry at all refuses with the surface's own words, not a value.
   const bridge = fakeBridge({});
   const session = sessionModel.createSession({ bridge: bridge });
-  await assert.rejects(function () { return session.health(); }, /no helper named "Health"/);
+  await assert.rejects(function () {
+    return session.health();
+  }, /no helper named "Health"/);
 });
 
 test('a window that is gone is a refusal that says so, not a transient pause', async () => {
@@ -245,17 +273,33 @@ test('a window that is gone is a refusal that says so, not a transient pause', a
   // is gone (res/platform/bridge-channel.js). A bot has to tell that apart from a map still loading:
   // the first ends that window's bot, the second is a pause. The reason rides on the error.
   const refusing = {
-    attach: function () { return Promise.resolve({ ok: false, error: 'no game window' }); },
-    loaderCall: function () { return Promise.resolve(null); },
-    call: function () { return Promise.resolve({ ok: false, error: 'no game window' }); }
+    attach: function () {
+      return Promise.resolve({ ok: false, error: 'no game window' });
+    },
+    loaderCall: function () {
+      return Promise.resolve(null);
+    },
+    call: function () {
+      return Promise.resolve({ ok: false, error: 'no game window' });
+    }
   };
   const session = sessionModel.createSession({ bridge: refusing });
-  await assert.rejects(function () { return session.ready(); }, function (error) {
-    return error.windowGone === true;
-  });
-  await assert.rejects(function () { return session.signedIn(); }, function (error) {
-    return error.windowGone === true;
-  });
+  await assert.rejects(
+    function () {
+      return session.ready();
+    },
+    function (error) {
+      return error.windowGone === true;
+    }
+  );
+  await assert.rejects(
+    function () {
+      return session.signedIn();
+    },
+    function (error) {
+      return error.windowGone === true;
+    }
+  );
 });
 
 test('id-targeted attacks forward the basic-attack flag like the name path', async () => {
@@ -263,9 +307,13 @@ test('id-targeted attacks forward the basic-attack flag like the name path', asy
   const session = sessionModel.createSession({ bridge: bridge });
   await session.attackMonsterByMonMapId('7', false);
   await session.attackMonsterByMonMapId('8');
-  assert.deepStrictEqual(bridge.calls.filter(call => call.name === 'loaderCall').map(call => call.args), [
-    ['AttackMonsterByMonMapId', '7', false], ['AttackMonsterByMonMapId', '8']
-  ]);
+  assert.deepStrictEqual(
+    bridge.calls.filter((call) => call.name === 'loaderCall').map((call) => call.args),
+    [
+      ['AttackMonsterByMonMapId', '7', false],
+      ['AttackMonsterByMonMapId', '8']
+    ]
+  );
 });
 
 test('spam can request a usable-cast result without changing legacy skill calls', async () => {
@@ -275,7 +323,13 @@ test('spam can request a usable-cast result without changing legacy skill calls'
   assert.strictEqual(await session.forceUseSkill('0', true), true);
   await session.useSkill('2');
   await session.forceUseSkill('2');
-  assert.deepStrictEqual(bridge.calls.filter(call => call.name === 'loaderCall').map(call => call.args), [
-    ['UseSkill', '0', false, true], ['ForceUseSkill', '0', true], ['UseSkill', '2'], ['ForceUseSkill', '2']
-  ]);
+  assert.deepStrictEqual(
+    bridge.calls.filter((call) => call.name === 'loaderCall').map((call) => call.args),
+    [
+      ['UseSkill', '0', false, true],
+      ['ForceUseSkill', '0', true],
+      ['UseSkill', '2'],
+      ['ForceUseSkill', '2']
+    ]
+  );
 });

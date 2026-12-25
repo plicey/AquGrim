@@ -8,17 +8,19 @@
 // the declaration lives here and not in res/.
 
 function steeringDeclarations(baseUrl) {
-    return [{
-        id: 'artix-steer-login',
-        urls: ['*://game.aq.com/game/api/login/now*', '*://game.aq.com/game/api/data/servers*'],
-        // The policy Flash is answered with, and the only hosts traffic may reach onward.
-        policyDomain: baseUrl ? new URL(baseUrl).hostname : 'game.aq.com',
-        allowedHosts: ['*.aq.com', '*.artix.com'],
-        hostField: 'sIP',
-        portField: 'iPort'
-    }];
+  return [
+    {
+      id: 'artix-steer-login',
+      urls: ['*://game.aq.com/game/api/login/now*', '*://game.aq.com/game/api/data/servers*'],
+      // The policy Flash is answered with, and the only hosts traffic may reach onward.
+      policyDomain: baseUrl ? new URL(baseUrl).hostname : 'game.aq.com',
+      allowedHosts: ['*.aq.com', '*.artix.com'],
+      hostField: 'sIP',
+      portField: 'iPort'
+    }
+  ];
 }
 
 module.exports = {
-    steeringDeclarations: steeringDeclarations
+  steeringDeclarations: steeringDeclarations
 };

@@ -23,150 +23,151 @@
 // `heal`          ClassPreset's own static `heal`; null when the method does not assign it
 
 const ALL = [
-    {
-        name: 'EC',
-        skills: '4,3,2,1,2,1,2,1,2',
-        safeSkillList: '',
-        safeSkillHP: 60,
-        buffSkillList: '3',
-        waitSkill: true,
-        heal: null
-    },
-    {
-        name: 'LC',
-        skills: '1,2,4,1,2,4,3',
-        safeSkillList: '3',
-        safeSkillHP: 60,
-        buffSkillList: '',
-        waitSkill: false,
-        heal: true
-    },
-    {
-        name: 'LOO',
-        skills: '2,1,3,4',
-        safeSkillList: '',
-        safeSkillHP: 60,
-        buffSkillList: '1,2,3',
-        waitSkill: false,
-        heal: null
-    },
-    {
-        name: 'SC',
-        skills: '3,1,2,4',
-        safeSkillList: '',
-        safeSkillHP: 60,
-        buffSkillList: '2,3',
-        waitSkill: false,
-        heal: null
-    },
-    {
-        name: 'DOT',
-        skills: '3,2,1,2,4,2',
-        safeSkillList: '',
-        safeSkillHP: 75,
-        buffSkillList: '',
-        waitSkill: true,
-        heal: null
-    },
-    {
-        name: 'AP',
-        skills: '1,2,3',
-        safeSkillList: '2',
-        safeSkillHP: 60,
-        buffSkillList: '2',
-        waitSkill: false,
-        heal: null
-    },
-    {
-        name: 'AI',
-        // AI and AM write only the skill list and the buff list: the heal skill and its
-        // percentage keep whatever the form already had.
-        skills: '2,3,4',
-        safeSkillList: null,
-        safeSkillHP: null,
-        buffSkillList: '5',
-        waitSkill: false,
-        heal: false
-    },
-    {
-        name: 'AM',
-        skills: '2,3,1',
-        safeSkillList: null,
-        safeSkillHP: null,
-        buffSkillList: '5',
-        waitSkill: false,
-        heal: null
-    },
-    {
-        name: 'CCMD',
-        skills: '1,1,1,1,3',
-        safeSkillList: '2',
-        safeSkillHP: 75,
-        buffSkillList: '',
-        waitSkill: true,
-        heal: null
-    },
-    {
-        name: 'SSOT',
-        skills: '4,2,3,1,2',
-        safeSkillList: '',
-        safeSkillHP: 60,
-        buffSkillList: '',
-        waitSkill: true,
-        heal: null
-    },
-    {
-        name: 'NCM',
-        skills: '1,2,4,1,2,1,3',
-        safeSkillList: '',
-        safeSkillHP: 60,
-        buffSkillList: '',
-        waitSkill: true,
-        heal: null
-    },
-    {
-        name: 'TK',
-        skills: '1,2,1,4,1,3',
-        safeSkillList: '',
-        safeSkillHP: 60,
-        buffSkillList: '',
-        waitSkill: true,
-        heal: null
-    },
-    {
-        name: 'CSH',
-        skills: '3,2,3,3,0,3,3,4,1',
-        safeSkillList: '',
-        safeSkillHP: 80,
-        buffSkillList: '5',
-        waitSkill: true,
-        heal: false
-    },
-    {
-        name: 'CSH v2',
-        skills: '3,2,3,2,3,4,1',
-        safeSkillList: '',
-        safeSkillHP: 80,
-        buffSkillList: '5',
-        waitSkill: true,
-        heal: false
-    }
+  {
+    name: 'EC',
+    skills: '4,3,2,1,2,1,2,1,2',
+    safeSkillList: '',
+    safeSkillHP: 60,
+    buffSkillList: '3',
+    waitSkill: true,
+    heal: null
+  },
+  {
+    name: 'LC',
+    skills: '1,2,4,1,2,4,3',
+    safeSkillList: '3',
+    safeSkillHP: 60,
+    buffSkillList: '',
+    waitSkill: false,
+    heal: true
+  },
+  {
+    name: 'LOO',
+    skills: '2,1,3,4',
+    safeSkillList: '',
+    safeSkillHP: 60,
+    buffSkillList: '1,2,3',
+    waitSkill: false,
+    heal: null
+  },
+  {
+    name: 'SC',
+    skills: '3,1,2,4',
+    safeSkillList: '',
+    safeSkillHP: 60,
+    buffSkillList: '2,3',
+    waitSkill: false,
+    heal: null
+  },
+  {
+    name: 'DOT',
+    skills: '3,2,1,2,4,2',
+    safeSkillList: '',
+    safeSkillHP: 75,
+    buffSkillList: '',
+    waitSkill: true,
+    heal: null
+  },
+  {
+    name: 'AP',
+    skills: '1,2,3',
+    safeSkillList: '2',
+    safeSkillHP: 60,
+    buffSkillList: '2',
+    waitSkill: false,
+    heal: null
+  },
+  {
+    name: 'AI',
+    // AI and AM write only the skill list and the buff list: the heal skill and its
+    // percentage keep whatever the form already had.
+    skills: '2,3,4',
+    safeSkillList: null,
+    safeSkillHP: null,
+    buffSkillList: '5',
+    waitSkill: false,
+    heal: false
+  },
+  {
+    name: 'AM',
+    skills: '2,3,1',
+    safeSkillList: null,
+    safeSkillHP: null,
+    buffSkillList: '5',
+    waitSkill: false,
+    heal: null
+  },
+  {
+    name: 'CCMD',
+    skills: '1,1,1,1,3',
+    safeSkillList: '2',
+    safeSkillHP: 75,
+    buffSkillList: '',
+    waitSkill: true,
+    heal: null
+  },
+  {
+    name: 'SSOT',
+    skills: '4,2,3,1,2',
+    safeSkillList: '',
+    safeSkillHP: 60,
+    buffSkillList: '',
+    waitSkill: true,
+    heal: null
+  },
+  {
+    name: 'NCM',
+    skills: '1,2,4,1,2,1,3',
+    safeSkillList: '',
+    safeSkillHP: 60,
+    buffSkillList: '',
+    waitSkill: true,
+    heal: null
+  },
+  {
+    name: 'TK',
+    skills: '1,2,1,4,1,3',
+    safeSkillList: '',
+    safeSkillHP: 60,
+    buffSkillList: '',
+    waitSkill: true,
+    heal: null
+  },
+  {
+    name: 'CSH',
+    skills: '3,2,3,3,0,3,3,4,1',
+    safeSkillList: '',
+    safeSkillHP: 80,
+    buffSkillList: '5',
+    waitSkill: true,
+    heal: false
+  },
+  {
+    name: 'CSH v2',
+    skills: '3,2,3,2,3,4,1',
+    safeSkillList: '',
+    safeSkillHP: 80,
+    buffSkillList: '5',
+    waitSkill: true,
+    heal: false
+  }
 ];
 
 /** The combo's own order, which is the reference's own. */
 function names() {
-    return ALL.map(function (preset) { return preset.name; });
+  return ALL.map(function (preset) {
+    return preset.name;
+  });
 }
 
 /** One preset by the name the combo shows, or null. */
 function byName(name) {
-    const wanted = String(name === null || name === undefined ? '' : name);
-    for (let i = 0; i < ALL.length; i++) {
-        if (ALL[i].name === wanted) return ALL[i];
-    }
-    return null;
+  const wanted = String(name === null || name === undefined ? '' : name);
+  for (let i = 0; i < ALL.length; i++) {
+    if (ALL[i].name === wanted) return ALL[i];
+  }
+  return null;
 }
-
 
 /**
  * Apply one preset over a config state, as cmbPreset_SelectedIndexChanged does: cbClear, the
@@ -182,21 +183,24 @@ function byName(name) {
  * Answers {config, heal} - the new state and the flag to carry into the next call.
  */
 function applyTo(preset, current, carriedHeal) {
-    const state = Object.assign({}, current || {});
-    const heal = preset && preset.heal !== null && preset.heal !== undefined
-        ? preset.heal === true
-        : (carriedHeal === undefined ? true : carriedHeal === true);
-    if (!preset) return { config: state, heal: heal };
+  const state = Object.assign({}, current || {});
+  const heal =
+    preset && preset.heal !== null && preset.heal !== undefined
+      ? preset.heal === true
+      : carriedHeal === undefined
+        ? true
+        : carriedHeal === true;
+  if (!preset) return { config: state, heal: heal };
 
-    state.SkillList = preset.skills;
-    state.BuffStopAttackList = preset.buffSkillList;
-    state.WaitSkill = preset.waitSkill === true;
-    if (preset.safeSkillList !== null && preset.safeSkillList !== undefined) state.SafeSkillList = preset.safeSkillList;
-    if (typeof preset.safeSkillHP === 'number') state.SafeSkillHP = preset.safeSkillHP;
-    // cbSet: BuffStopAttack is re-ticked for every preset, SafeSkill follows the carried flag.
-    state.BuffStopAttack = true;
-    state.SafeSkill = heal;
-    return { config: state, heal: heal };
+  state.SkillList = preset.skills;
+  state.BuffStopAttackList = preset.buffSkillList;
+  state.WaitSkill = preset.waitSkill === true;
+  if (preset.safeSkillList !== null && preset.safeSkillList !== undefined) state.SafeSkillList = preset.safeSkillList;
+  if (typeof preset.safeSkillHP === 'number') state.SafeSkillHP = preset.safeSkillHP;
+  // cbSet: BuffStopAttack is re-ticked for every preset, SafeSkill follows the carried flag.
+  state.BuffStopAttack = true;
+  state.SafeSkill = heal;
+  return { config: state, heal: heal };
 }
 
 /**
@@ -207,26 +211,29 @@ function applyTo(preset, current, carriedHeal) {
  * `applyTo` when the cleared boxes have to be cleared.
  */
 function patch(preset, carriedHeal) {
-    const out = {};
-    if (!preset) return out;
-    out.SkillList = preset.skills;
-    out.BuffStopAttackList = preset.buffSkillList;
-    out.WaitSkill = preset.waitSkill === true;
-    out.BuffStopAttack = true;
-    out.SafeSkill = preset.heal !== null && preset.heal !== undefined
-        ? preset.heal === true
-        : carriedHeal === undefined ? true : carriedHeal === true;
-    if (preset.safeSkillList !== null && preset.safeSkillList !== undefined && preset.safeSkillList !== '') {
-        out.SafeSkillList = preset.safeSkillList;
-    }
-    if (typeof preset.safeSkillHP === 'number') out.SafeSkillHP = preset.safeSkillHP;
-    return out;
+  const out = {};
+  if (!preset) return out;
+  out.SkillList = preset.skills;
+  out.BuffStopAttackList = preset.buffSkillList;
+  out.WaitSkill = preset.waitSkill === true;
+  out.BuffStopAttack = true;
+  out.SafeSkill =
+    preset.heal !== null && preset.heal !== undefined
+      ? preset.heal === true
+      : carriedHeal === undefined
+        ? true
+        : carriedHeal === true;
+  if (preset.safeSkillList !== null && preset.safeSkillList !== undefined && preset.safeSkillList !== '') {
+    out.SafeSkillList = preset.safeSkillList;
+  }
+  if (typeof preset.safeSkillHP === 'number') out.SafeSkillHP = preset.safeSkillHP;
+  return out;
 }
 
 module.exports = {
-    ALL: ALL,
-    names: names,
-    byName: byName,
-    patch: patch,
-    applyTo: applyTo
+  ALL: ALL,
+  names: names,
+  byName: byName,
+  patch: patch,
+  applyTo: applyTo
 };

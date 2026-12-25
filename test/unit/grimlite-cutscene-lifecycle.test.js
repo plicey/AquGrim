@@ -14,41 +14,111 @@ const native = fs.readFileSync(path.join(__dirname, '../../src/client/bridge/Aqu
 
 function scenario(realReadiness = false) {
   let listeners = [];
-  const ext = { getChildAt(i) { return this.children[i]; }, children: [], get numChildren() { return this.children.length; }, addChild(child) { this.children.push(child); } };
-  const g = {
-    mcExtSWF: ext, ui: { visible: true },
-    addEventListener(type, fn, capture, priority) {
-      if (!listeners.some(entry => entry.fn === fn)) listeners.push({ fn, priority: priority || 0 });
+  const ext = {
+    getChildAt(i) {
+      return this.children[i];
     },
-    removeEventListener(type, fn) { listeners = listeners.filter(entry => entry.fn !== fn); },
-    world: { map: {}, mapLoadInProgress: false, mapEntered: true, visible: true, strFrame: 'Enter', strPad: 'Spawn', moveToCell(frame, pad) { this.strFrame = frame; this.strPad = pad; } },
-    clearExternamSWF() { ext.children.length = 0; this.world.visible = true; this.ui.visible = true; },
-    loadExternalSWF() { this.world.visible = false; this.ui.visible = false; this.ldrMC.history.cold = { ldr: contentLoader, dest: ext, evt: true }; }
+    children: [],
+    get numChildren() {
+      return this.children.length;
+    },
+    addChild(child) {
+      this.children.push(child);
+    }
   };
-  const handler = { rootClass: g, baseChildren: 0, waitTicks: 0, polling: false, cutTimer: null,
-    strFile: null, strFrame: 'Enter', strPad: 'Spawn', changeMap: false, cutFrame: 'Cut1', cutPad: 'Left',
-    startPoll() { this.polling = true; }, onReadyPoll() {}, onCutTimer() {} };
+  const g = {
+    mcExtSWF: ext,
+    ui: { visible: true },
+    addEventListener(type, fn, capture, priority) {
+      if (!listeners.some((entry) => entry.fn === fn)) listeners.push({ fn, priority: priority || 0 });
+    },
+    removeEventListener(type, fn) {
+      listeners = listeners.filter((entry) => entry.fn !== fn);
+    },
+    world: {
+      map: {},
+      mapLoadInProgress: false,
+      mapEntered: true,
+      visible: true,
+      strFrame: 'Enter',
+      strPad: 'Spawn',
+      moveToCell(frame, pad) {
+        this.strFrame = frame;
+        this.strPad = pad;
+      }
+    },
+    clearExternamSWF() {
+      ext.children.length = 0;
+      this.world.visible = true;
+      this.ui.visible = true;
+    },
+    loadExternalSWF() {
+      this.world.visible = false;
+      this.ui.visible = false;
+      this.ldrMC.history.cold = { ldr: contentLoader, dest: ext, evt: true };
+    }
+  };
+  const handler = {
+    rootClass: g,
+    baseChildren: 0,
+    waitTicks: 0,
+    polling: false,
+    cutTimer: null,
+    strFile: null,
+    strFrame: 'Enter',
+    strPad: 'Spawn',
+    changeMap: false,
+    cutFrame: 'Cut1',
+    cutPad: 'Left',
+    startPoll() {
+      this.polling = true;
+    },
+    onReadyPoll() {},
+    onCutTimer() {}
+  };
   for (const name of ['isPending', 'showCutscene', 'transfer', 'fireCutscene', 'onOverlayPoll', 'cancel']) {
     handler[name] = method(stock, name, name === 'showCutscene' ? 'param1,param2,param3,param4' : 'param1');
   }
   g.world.cHandle = handler;
   const contentLoader = { content: { name: 'first-cutscene' }, contentLoaderInfo: { removeEventListener() {} } };
   let detached = false;
-  const loader = g.ldrMC = { rootClass: g, history: {}, mcDest: ext, isEvent: true,
-    parent: { removeChild() { detached = true; } }, onFileLoadComplete: method(loaderSource, 'onFileLoadComplete', 'param1') };
+  const loader = (g.ldrMC = {
+    rootClass: g,
+    history: {},
+    mcDest: ext,
+    isEvent: true,
+    parent: {
+      removeChild() {
+        detached = true;
+      }
+    },
+    onFileLoadComplete: method(loaderSource, 'onFileLoadComplete', 'param1')
+  });
   const events = [];
-  g.world.mapEventTrigger = event => events.push(event.cmd);
-  const bridge = { game: g, skipCutscenes: false, skipRoot: null, skipScene: null, skipObserved: null,
-    skipMovie: null, skipTransfers: 0, skipLast: 'off', toJson: JSON.stringify,
-    getQualifiedClassName: scene => scene.className || 'unrecognized',
+  g.world.mapEventTrigger = (event) => events.push(event.cmd);
+  const bridge = {
+    game: g,
+    skipCutscenes: false,
+    skipRoot: null,
+    skipScene: null,
+    skipObserved: null,
+    skipMovie: null,
+    skipTransfers: 0,
+    skipLast: 'off',
+    toJson: JSON.stringify,
+    getQualifiedClassName: (scene) => scene.className || 'unrecognized',
     cachedCutsceneExit: method(native, 'cachedCutsceneExit', 'scene,movie'),
-    rangeEnabled: false, walkSpeedEnabled: false, walkSpeed: 20, walkRoot: null,
-    jsonError: error => JSON.stringify({ error: error.message }),
+    rangeEnabled: false,
+    walkSpeedEnabled: false,
+    walkSpeed: 20,
+    walkRoot: null,
+    jsonError: (error) => JSON.stringify({ error: error.message }),
     aqSetWalkSpeedEnabled: method(native, 'aqSetWalkSpeedEnabled', 'enabled,speed'),
     onWalkSpeedFrame: method(native, 'onWalkSpeedFrame', 'event'),
     emit: (type, message) => events.push(message),
     aqSetSkipCutscenesEnabled: method(native, 'aqSetSkipCutscenesEnabled', 'enabled'),
-    onSkipCutsceneFrame: method(native, 'onSkipCutsceneFrame', 'event') };
+    onSkipCutsceneFrame: method(native, 'onSkipCutsceneFrame', 'event')
+  };
   // AS3 bound method closures retain their receiver when registered as listeners.
   bridge.onWalkSpeedFrame = bridge.onWalkSpeedFrame.bind(bridge);
   bridge.onSkipCutsceneFrame = bridge.onSkipCutsceneFrame.bind(bridge);
@@ -59,27 +129,44 @@ function scenario(realReadiness = false) {
     handler.onReadyPoll = method(stock, 'onReadyPoll', 'param1').bind(handler);
   }
   let movieExit = null;
-  return { g, handler, bridge, events, contentLoader,
+  return {
+    g,
+    handler,
+    bridge,
+    events,
+    contentLoader,
     nativeMovie() {
-      const scene = { rootClass: g, currentFrame: 2, currentLabels: [{ name: 'Skipped', frame: 164 }],
-        __setProp___id4__cs0() {}, stop() {},
+      const scene = {
+        rootClass: g,
+        currentFrame: 2,
+        currentLabels: [{ name: 'Skipped', frame: 164 }],
+        __setProp___id4__cs0() {},
+        stop() {},
         finish: method(movieSource, 'frame171'),
         gotoAndPlay(label) {
           assert.equal(label, 'Skipped');
           this.currentFrame = 164;
           movieExit = () => this.finish();
-        } };
+        }
+      };
       contentLoader.content.CS = scene;
       return scene;
     },
-    finishMovie() { assert.ok(movieExit, 'watcher must request the native skip timeline'); movieExit(); movieExit = null; },
+    finishMovie() {
+      assert.ok(movieExit, 'watcher must request the native skip timeline');
+      movieExit();
+      movieExit = null;
+    },
     count: () => listeners.length,
     tick() {
       for (const entry of listeners.slice().sort((a, b) => b.priority - a.priority)) {
         entry.fn(); // Flash snapshots dispatch: removal affects subsequent events only.
       }
     },
-    complete() { loader.onFileLoadComplete({ target: { loader: contentLoader } }); assert.ok(detached); }
+    complete() {
+      loader.onFileLoadComplete({ target: { loader: contentLoader } });
+      assert.ok(detached);
+    }
   };
 }
 
@@ -202,7 +289,6 @@ test('watcher tolerates no world and reads a replacement world each frame', () =
   assert.equal(run.handler.isPending(), false);
 });
 
-
 test('pending cutscene waits for a map and completion of map loading before transfer', () => {
   const run = scenario();
   run.bridge.aqSetSkipCutscenesEnabled(true);
@@ -241,7 +327,6 @@ test('native transfer preserves configured cross-map destination exactly once', 
   assert.equal(transfers.length, 1, 'stale handler never repeats the transfer');
 });
 
-
 test('tracked loader survives INIT removing history and overlay clearing pending before watcher', () => {
   const run = scenario();
   run.handler.showCutscene('race.swf', false, 'Cut1', 'Left');
@@ -259,23 +344,31 @@ test('tracked loader survives INIT removing history and overlay clearing pending
   assert.equal(run.g.ui.visible, true);
 });
 
-
 test('Flash snapshot dispatch cannot resurrect a canceled ready callback after skip transfer', () => {
   const run = scenario(true);
   let transfers = 0;
   let destinationTransfers = 0;
   const move = run.g.world.moveToCell;
-  run.g.world.moveToCell = function (...args) { transfers++; if (args[0] === 'Enter') destinationTransfers++; return move.apply(this, args); };
+  run.g.world.moveToCell = function (...args) {
+    transfers++;
+    if (args[0] === 'Enter') destinationTransfers++;
+    return move.apply(this, args);
+  };
   run.bridge.aqSetSkipCutscenesEnabled(true);
   run.handler.showCutscene('first-ready.swf', false, 'Cut1', 'Left');
   run.tick();
   // Either pre-load cancellation or an intact tracked load is safe; a canceled load is not.
-  assert.ok(run.handler.isPending() || Object.keys(run.g.ldrMC.history).length === 0,
-    'removed onReadyPoll still ran in the current Flash event and loaded a canceled scene');
+  assert.ok(
+    run.handler.isPending() || Object.keys(run.g.ldrMC.history).length === 0,
+    'removed onReadyPoll still ran in the current Flash event and loaded a canceled scene'
+  );
   if (Object.keys(run.g.ldrMC.history).length) {
     assert.equal(transfers, 0, 'do not transfer before the current ready callback finishes starting its load');
-    assert.strictEqual(run.bridge.skipScene.handler, run.handler,
-      'same ENTER_FRAME associates the native handler before asynchronous INIT');
+    assert.strictEqual(
+      run.bridge.skipScene.handler,
+      run.handler,
+      'same ENTER_FRAME associates the native handler before asynchronous INIT'
+    );
     run.complete();
   }
   run.tick();
@@ -296,10 +389,18 @@ for (const change of ['world', 'map', 'handler', 'disable']) {
     run.complete();
     run.handler.onOverlayPoll();
     let transfers = 0;
-    run.handler.transfer = () => { transfers++; };
+    run.handler.transfer = () => {
+      transfers++;
+    };
     if (change === 'world') run.g.world = { ...run.g.world };
     if (change === 'map') run.g.world.map = {};
-    if (change === 'handler') run.g.world.cHandle = { isPending: () => false, transfer() { transfers++; } };
+    if (change === 'handler')
+      run.g.world.cHandle = {
+        isPending: () => false,
+        transfer() {
+          transfers++;
+        }
+      };
     if (change === 'disable') {
       run.bridge.aqSetSkipCutscenesEnabled(false);
       run.bridge.aqSetSkipCutscenesEnabled(true);
@@ -396,7 +497,6 @@ test('captureGameRoot reattaches watcher and resets observed scene on root repla
   assert.equal(run.bridge.skipLast, 'unrecognized movie');
 });
 
-
 test('native walk upkeep survives cell speed resets and world/root replacement, and off stops writing', () => {
   const run = scenario();
   const bridge = run.bridge;
@@ -421,7 +521,11 @@ test('native walk upkeep survives cell speed resets and world/root replacement, 
   replacement.g.world = { WALKSPEED: 8 };
   replacement.tick();
   assert.strictEqual(replacement.g.world.WALKSPEED, 53);
-  for (const [input, expected] of [[0, 1], [500, 99], [42.9, 42]]) {
+  for (const [input, expected] of [
+    [0, 1],
+    [500, 99],
+    [42.9, 42]
+  ]) {
     bridge.aqSetWalkSpeedEnabled(true, input);
     assert.strictEqual(replacement.g.world.WALKSPEED, expected);
   }
@@ -438,7 +542,6 @@ test('native walk upkeep survives cell speed resets and world/root replacement, 
   assert.strictEqual(replacement.g.world.WALKSPEED, 12, 'off stops subsequent writes');
 });
 
-
 test('capturing a fresh game with untouched walkspeed off preserves the map default', () => {
   const run = scenario();
   const replacement = scenario();
@@ -451,7 +554,6 @@ test('capturing a fresh game with untouched walkspeed off preserves the map defa
   assert.strictEqual(replacement.g.world.WALKSPEED, 13);
   assert.strictEqual(replacement.count(), 0);
 });
-
 
 test('same handler cached overlay between watcher frames exits its native destination', () => {
   const run = scenario();
@@ -469,7 +571,6 @@ test('same handler cached overlay between watcher frames exits its native destin
   assert.equal(run.g.world.strPad, 'Spawn');
   assert.equal(run.bridge.skipTransfers, 1);
 });
-
 
 for (const phase of ['init', 'near-end', 'map-loading']) {
   test('native movie exit is requested once after readiness: ' + phase, () => {
@@ -506,13 +607,17 @@ test('a newly observed stale handler on a replacement map cannot supply a direct
   run.bridge.aqSetSkipCutscenesEnabled(true);
   run.tick();
   run.g.world.map = {};
-  run.g.world.cHandle = { transfer() { assert.fail('stale handler transfer'); }, isPending: () => false };
+  run.g.world.cHandle = {
+    transfer() {
+      assert.fail('stale handler transfer');
+    },
+    isPending: () => false
+  };
   run.g.mcExtSWF.children.push({ name: 'direct' });
   run.tick();
   assert.equal(run.g.mcExtSWF.numChildren, 1);
   assert.equal(run.g.world.strFrame, 'Enter');
 });
-
 
 test('a native movie exit never replays while its child remains attached', () => {
   const run = scenario();
@@ -524,7 +629,9 @@ test('a native movie exit never replays while its child remains attached', () =>
   run.bridge.aqSetSkipCutscenesEnabled(true);
   run.tick();
   let clears = 0;
-  run.g.clearExternamSWF = () => { clears++; };
+  run.g.clearExternamSWF = () => {
+    clears++;
+  };
   run.finishMovie(); // Execute the real ending, but model a child that outlives clear.
   assert.equal(clears, 1);
   movie.currentFrame = 171;
@@ -550,7 +657,6 @@ test('the cell change made by our transfer cannot associate a subsequent direct 
   assert.equal(run.g.mcExtSWF.numChildren, 1);
   assert.equal(run.bridge.skipTransfers, 1);
 });
-
 
 test('late movie exit preserves the native cross-map target without guessing a cell', () => {
   const run = scenario();
@@ -582,16 +688,26 @@ for (const destination of ['cell', 'map']) {
     run.handler.changeMap = destination === 'map';
     run.handler.strMap = 'native-vath-target';
     run.handler.showCutscene('maps/Dwarfhold/Cutscene-VathShowdown-2023.swf', false, 'Cut1', 'Left');
-    run.contentLoader.content.loaderInfo = { url: 'https://game.aq.com/game/gamefiles/maps/Dwarfhold/Cutscene-VathShowdown-2023.swf?v=5.21' };
-    const scene = { className: 'Cutscene_fla::cutscene1_1', rootClass: null, currentFrame: 2, totalFrames: 292, framesLoaded: 292, currentLabels: [],
-      __setProp___id5__cutscene1_Actions_291() {}, stop() {},
+    run.contentLoader.content.loaderInfo = {
+      url: 'https://game.aq.com/game/gamefiles/maps/Dwarfhold/Cutscene-VathShowdown-2023.swf?v=5.21'
+    };
+    const scene = {
+      className: 'Cutscene_fla::cutscene1_1',
+      rootClass: null,
+      currentFrame: 2,
+      totalFrames: 292,
+      framesLoaded: 292,
+      currentLabels: [],
+      __setProp___id5__cutscene1_Actions_291() {},
+      stop() {},
       finish: method(fs.readFileSync(path.join(fixtures, 'vath-showdown.as'), 'utf8'), 'frame292'),
       gotoAndPlay(frame) {
         assert.equal(frame, 292, 'skip directly to the audited native ending');
         assert.strictEqual(this.rootClass, run.g, 'initialize the ending receiver before bypassing frame 197');
         this.currentFrame = frame;
         this.finish();
-      } };
+      }
+    };
     run.contentLoader.content.CS = scene;
     run.handler.fireCutscene();
     run.complete();
@@ -599,8 +715,14 @@ for (const destination of ['cell', 'map']) {
     run.bridge.aqSetSkipCutscenesEnabled(true); // Pending is already false at late enable.
     run.tick();
     assert.equal(scene.currentFrame, 292, 'known no-label movie must actually skip, not play normally');
-    if (destination === 'cell') assert.equal(run.g.world.strFrame, 'Enter', 'movie removal stranded the blank Cut1 room');
-    else assert.deepStrictEqual(destinations, [['native-vath-target', 'Enter', 'Spawn']], 'movie removal lost the native map exit');
+    if (destination === 'cell')
+      assert.equal(run.g.world.strFrame, 'Enter', 'movie removal stranded the blank Cut1 room');
+    else
+      assert.deepStrictEqual(
+        destinations,
+        [['native-vath-target', 'Enter', 'Spawn']],
+        'movie removal lost the native map exit'
+      );
     assert.equal(run.g.mcExtSWF.numChildren, 0);
     assert.equal(run.g.world.visible, true);
     assert.equal(run.g.ui.visible, true);
@@ -611,22 +733,36 @@ for (const destination of ['cell', 'map']) {
 for (const movie of require('../fixtures/grimlite-cutscene/cached-movies.json')) {
   test('audited cached timeline skips through its stock exit: ' + movie.path, () => {
     const run = scenario();
-    const destinations = [], quests = [];
+    const destinations = [],
+      quests = [];
     run.contentLoader.content.loaderInfo = { url: 'http://127.0.0.1:41234/game/gamefiles/' + movie.path + '#cached' };
     run.g.world.gotoTown = (...args) => destinations.push(args);
     run.g.world.myAvatar = { checkTempItem: () => true };
-    run.g.world.tryQuestComplete = id => quests.push(id);
+    run.g.world.tryQuestComplete = (id) => quests.push(id);
     run.g.world.map.objCutTarget = { strMap: 'None', strFrame: 'AfterMovie', strPad: 'Right' };
     let requested = 0;
     const scene = {
-      className: movie.scene, rootClass: null, currentFrame: 2, currentLabels: [],
-      totalFrames: movie.totalFrames, framesLoaded: movie.totalFrames - 1,
-      __setPropDict: {}, __id2_: 'ending-component', int: value => value, MovieClip: value => value,
-      stage: { getChildAt: () => run.g }, SoundMixer: { stopAll() {} }, stop() {},
-      gotoAndPlay(frame) { requested++; this.currentFrame = frame; }
+      className: movie.scene,
+      rootClass: null,
+      currentFrame: 2,
+      currentLabels: [],
+      totalFrames: movie.totalFrames,
+      framesLoaded: movie.totalFrames - 1,
+      __setPropDict: {},
+      __id2_: 'ending-component',
+      int: (value) => value,
+      MovieClip: (value) => value,
+      stage: { getChildAt: () => run.g },
+      SoundMixer: { stopAll() {} },
+      stop() {},
+      gotoAndPlay(frame) {
+        requested++;
+        this.currentFrame = frame;
+      }
     };
     for (const name of movie.ending.match(/__setProp\w+(?=\()/g) || []) scene[name] = () => {};
-    if (movie.ending.includes('function afterCutTransfer(')) scene.afterCutTransfer = method(movie.ending, 'afterCutTransfer');
+    if (movie.ending.includes('function afterCutTransfer('))
+      scene.afterCutTransfer = method(movie.ending, 'afterCutTransfer');
     scene.finish = method(movie.ending, 'frame' + movie.exitFrame);
     run.contentLoader.content.CS = scene;
     run.g.mcExtSWF.children.push(run.contentLoader.content);
@@ -646,7 +782,8 @@ for (const movie of require('../fixtures/grimlite-cutscene/cached-movies.json'))
     assert.equal(run.g.world.visible, true);
     assert.equal(run.g.ui.visible, true);
     if (movie.ending.includes('cHandle.transfer()')) assert.equal(run.g.world.strFrame, 'Enter');
-    if (movie.ending.includes('gotoTown("dragonkoi"')) assert.deepStrictEqual(destinations, [['dragonkoi', 'Enter', 'Spawn']]);
+    if (movie.ending.includes('gotoTown("dragonkoi"'))
+      assert.deepStrictEqual(destinations, [['dragonkoi', 'Enter', 'Spawn']]);
     if (movie.ending.includes('afterCutTransfer()')) assert.equal(run.g.world.strFrame, 'AfterMovie');
     if (movie.ending.includes('tryQuestComplete(344)')) assert.deepStrictEqual(quests, [344]);
     run.tick();
@@ -657,9 +794,16 @@ for (const movie of require('../fixtures/grimlite-cutscene/cached-movies.json'))
 test('an unaudited legacy-looking movie plays normally instead of guessing its exit', () => {
   const run = scenario();
   run.contentLoader.content.CS = {
-    className: 'Cutscene_fla::intro2_1', totalFrames: 999, framesLoaded: 999,
-    currentFrame: 2, currentLabels: [], btnSkip: true, rootClass: null,
-    gotoAndPlay() { assert.fail('unknown ending must not be guessed'); }
+    className: 'Cutscene_fla::intro2_1',
+    totalFrames: 999,
+    framesLoaded: 999,
+    currentFrame: 2,
+    currentLabels: [],
+    btnSkip: true,
+    rootClass: null,
+    gotoAndPlay() {
+      assert.fail('unknown ending must not be guessed');
+    }
   };
   run.g.mcExtSWF.children.push(run.contentLoader.content);
   run.bridge.aqSetSkipCutscenesEnabled(true);
@@ -673,16 +817,23 @@ for (const url of [
   'https://game.aq.com/game/gamefiles/maps/Dwarfhold/Unrelated.swf',
   'https://game.aq.com/game/gamefiles/maps/Dwarfhold/Cutscene-Vath1-2023.swf.bak',
   'https://game.aq.com/other.swf?asset=/game/gamefiles/maps/Dwarfhold/Cutscene-Vath1-2023.swf',
-  'not-a-url', ''
+  'not-a-url',
+  ''
 ]) {
   test('matching legacy class/count at an unaudited URL stays attached: ' + url, () => {
     const run = scenario();
     let jumps = 0;
     run.contentLoader.content.loaderInfo = { url };
     run.contentLoader.content.CS = {
-      className: 'Cutscene_fla::intro2_1', totalFrames: 683, framesLoaded: 683,
-      currentFrame: 2, currentLabels: [], rootClass: null,
-      gotoAndPlay() { jumps++; }
+      className: 'Cutscene_fla::intro2_1',
+      totalFrames: 683,
+      framesLoaded: 683,
+      currentFrame: 2,
+      currentLabels: [],
+      rootClass: null,
+      gotoAndPlay() {
+        jumps++;
+      }
     };
     run.g.mcExtSWF.children.push(run.contentLoader.content);
     run.bridge.aqSetSkipCutscenesEnabled(true);

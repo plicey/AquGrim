@@ -1,5 +1,10 @@
 # Ruffle compatibility of the AquGrim automation bridge
 
+> **Historical research note (2026-11-03).** Written during the earlier Electron 11 / PPAPI-era
+> architecture, before the integrated bridge and the move to Electron 45.2.1 with bundled Mugetsu
+> Web. The findings below led to the current bridge-channel transport; details that mention the
+> old Electron/PPAPI setup describe that historical investigation.
+
 Research date: 2026-11-03. Official Ruffle docs/source only; source snapshot: `7a5f3a15e35f61b11dbd9b83edd089851d20e792`. This is a static architectural assessment, not a game compatibility test or certification of the bundled/downloaded Ruffle build.
 
 ## Architectural answer
@@ -20,7 +25,7 @@ Local `res/platform/bridge-channel.js` exclusively searches `document.getElement
 
 ## Untested runtime and acceptance gate
 
-No Ruffle game/session was run. Still unproven: the selected build in Electron 11/Chromium 87; bridge registration and argument/result marshalling; Loader4's nested loading, stage/event timing, FlashVars and `Game.root` discovery; actual class/property/method semantics and automation mutations; HTTP origin/CORS behavior; and relay reachability, exact server mappings and successful game login/packet exchange. Loader source contains explicit reuse limitations; these are not proof that AquaBridge's fresh Loader fails. PPAPI-specific origin observations in AquaBridge comments are not Ruffle test evidence.
+No Ruffle game/session was run. Still unproven: the selected build in Electron 11/Chromium 87; bridge registration and argument/result marshalling; Loader4's nested loading, stage/event timing, FlashVars and `Game.root` discovery; actual class/property/method semantics and automation mutations; HTTP origin/CORS behavior; and relay reachability, exact server mappings and successful game login/packet exchange. Loader source contains explicit reuse limitations; these are not proof that AquaBridge's fresh Loader fails. PPAPI-era origin observations in AquaBridge comments are not Ruffle test evidence.
 
 Before enabling Ruffle automation, require one end-to-end run on the exact distributed build: load **AquaBridge**, observe registered callbacks separately from game-ready, complete Loader4/login, read `Game.root.world`, perform a reversible property write and a function call through the bridge, and verify binary relay traffic to a configured game server. **Decision: adapt the JS transport; retain the AS3 bridge design; withhold an automation-support claim until those checks pass.** No implementation changes were made.
 
@@ -35,7 +40,7 @@ On 2026-11-03 the bundled **Ruffle 0.7.1** was exercised in the collaborative Ch
 - Injecting the **unchanged** `buildPageSource` returned `ready: false` and `no Flash element in this page`.
 - Adding only a temporary, in-memory `document.querySelector('ruffle-player')` fallback to its element finder made `ready()` true and existing channel calls to `pollEvents`, `getGameObjectS`, and `GetSkipCutscenesStatus` succeed. Legacy callback properties therefore work in the shipped build; versioned dispatch is the documented API for a durable implementation.
 
-**Result:** the actual AquGrim bridge executes under bundled Ruffle, and the page transport mismatch is reproduced and bypassed. Enabling it also requires plugin Ruffle eligibility and socket relay configuration. No bot/feature rewrite is indicated by these checks. No credentials were entered: `world` remained unavailable, so live inventory/combat/bot operations, server connection, and Electron 11 compatibility remain unverified. No production code was changed.
+**Result:** the actual AquGrim bridge executes under bundled Ruffle, and the page transport mismatch is reproduced and bypassed. Enabling it also requires Ruffle eligibility for the game entry and socket relay configuration. No bot/feature rewrite is indicated by these checks. No credentials were entered: `world` remained unavailable, so live inventory/combat/bot operations, server connection, and Electron 11 compatibility (historical) remain unverified. No production code was changed.
 
 ## Live session checks
 
@@ -53,4 +58,4 @@ Passed:
 - Existing cutscene-skip route armed its watcher; the original off state was restored. Actual cutscene playback/skipping was not exercised.
 - Invalid property paths returned a structured error rather than a successful result.
 
-All temporary setting changes were restored. The test server and relay remain running for the user's test page. This establishes live reads, writes, function dispatch, and several option controls under Ruffle; it does not establish full bot/combat/quest/bank-transfer coverage or Electron 11 support. No production implementation was changed.
+All temporary setting changes were restored. The test server and relay remain running for the user's test page. This establishes live reads, writes, function dispatch, and several option controls under Ruffle; it does not establish full bot/combat/quest/bank-transfer coverage or Electron 11 support (historical). No production implementation was changed.

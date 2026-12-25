@@ -31,14 +31,20 @@ function element() {
     }
   };
   Object.defineProperty(el, 'innerHTML', {
-    get: function () { return ''; },
-    set: function (value) { if (value === '') el.children = []; }
+    get: function () {
+      return '';
+    },
+    set: function (value) {
+      if (value === '') el.children = [];
+    }
   });
   return el;
 }
 
 function click(el) {
-  (el.listeners.click || []).forEach(function (fn) { fn({}); });
+  (el.listeners.click || []).forEach(function (fn) {
+    fn({});
+  });
 }
 
 // The pages run in their own vm realm, so an object they pass out has that realm's prototypes
@@ -54,14 +60,18 @@ function loadPage(file, ids, bridge) {
   assert.ok(script, 'no inline script in ' + file);
 
   const byId = {};
-  ids.forEach(function (id) { byId[id] = element(); });
+  ids.forEach(function (id) {
+    byId[id] = element();
+  });
   const document = {
     title: '',
     getElementById: function (id) {
       assert.ok(byId[id], file + ' asks for a #' + id + ' that does not exist');
       return byId[id];
     },
-    createElement: function () { return element(); }
+    createElement: function () {
+      return element();
+    }
   };
 
   vm.runInNewContext(script[1], { window: { aquastarBank: bridge, aquastarSets: bridge }, document: document });
@@ -70,13 +80,37 @@ function loadPage(file, ids, bridge) {
 
 // The page loads asynchronously; one macrotask is enough for these promise chains.
 function settled() {
-  return new Promise(function (resolve) { setTimeout(resolve, 0); });
+  return new Promise(function (resolve) {
+    setTimeout(resolve, 0);
+  });
 }
 
-const BANK_IDS = ['category', 'ac', 'allExcept', 'status', 'categoryLabel', 'acLabel',
-  'allExceptLabel', 'bank', 'bankAll'];
-const SETS_IDS = ['item', 'setList', 'savedList', 'status', 'refresh', 'add', 'clear', 'save',
-  'open', 'setHeading', 'savedHeading', 'equip', 'saveEquipped'];
+const BANK_IDS = [
+  'category',
+  'ac',
+  'allExcept',
+  'status',
+  'categoryLabel',
+  'acLabel',
+  'allExceptLabel',
+  'bank',
+  'bankAll'
+];
+const SETS_IDS = [
+  'item',
+  'setList',
+  'savedList',
+  'status',
+  'refresh',
+  'add',
+  'clear',
+  'save',
+  'open',
+  'setHeading',
+  'savedHeading',
+  'equip',
+  'saveEquipped'
+];
 
 test('the Bank page fills both lists from the window and names its controls', async () => {
   const asked = [];
@@ -88,9 +122,15 @@ test('the Bank page fills both lists from the window and names its controls', as
     getMessages: function () {
       asked.push('getMessages');
       return Promise.resolve({
-        title: 'Bank', categoryLabel: 'What to bank (optional)', acLabel: 'AC or Non-AC',
-        allExcept: 'Bank all except selected', bank: 'Bank', bankAll: 'Bank All',
-        working: 'Banking...', done: 'Transferred {n} of {t} item(s).', failed: 'No.'
+        title: 'Bank',
+        categoryLabel: 'What to bank (optional)',
+        acLabel: 'AC or Non-AC',
+        allExcept: 'Bank all except selected',
+        bank: 'Bank',
+        bankAll: 'Bank All',
+        working: 'Banking...',
+        done: 'Transferred {n} of {t} item(s).',
+        failed: 'No.'
       });
     }
   });
@@ -105,16 +145,26 @@ test('the Bank page fills both lists from the window and names its controls', as
   assert.strictEqual(page.document.title, 'Bank');
 
   // A blank row first (the reference's dialogs open with nothing selected), then the choices.
-  assert.deepStrictEqual(page.byId.category.children.map(function (o) { return o.value; }),
-    ['', 'Sword', 'Class']);
-  assert.deepStrictEqual(page.byId.ac.children.map(function (o) { return o.value; }),
-    ['', 'ACs', 'Non-ACs']);
+  assert.deepStrictEqual(
+    page.byId.category.children.map(function (o) {
+      return o.value;
+    }),
+    ['', 'Sword', 'Class']
+  );
+  assert.deepStrictEqual(
+    page.byId.ac.children.map(function (o) {
+      return o.value;
+    }),
+    ['', 'ACs', 'Non-ACs']
+  );
 });
 
 test('the Bank page sends the chosen category, AC-ness and mode, and reports the counts', async () => {
   const sent = [];
   const page = loadPage(path.join(pluginRoot, 'features/bank/bank.html'), BANK_IDS, {
-    getLists: function () { return Promise.resolve({ categories: ['Sword'], acChoices: ['ACs', 'Non-ACs'] }); },
+    getLists: function () {
+      return Promise.resolve({ categories: ['Sword'], acChoices: ['ACs', 'Non-ACs'] });
+    },
     getMessages: function () {
       return Promise.resolve({ done: 'Transferred {n} of {t} item(s).', working: 'Banking...' });
     },
@@ -145,11 +195,15 @@ test('the Bank page sends the chosen category, AC-ness and mode, and reports the
   assert.strictEqual(page.byId.status.className, 'err');
 });
 
-test('the Bank page refuses to run with nothing selected, in the reference\'s words', async () => {
+test("the Bank page refuses to run with nothing selected, in the reference's words", async () => {
   const sent = [];
   const page = loadPage(path.join(pluginRoot, 'features/bank/bank.html'), BANK_IDS, {
-    getLists: function () { return Promise.resolve({ categories: [], acChoices: [] }); },
-    getMessages: function () { return Promise.resolve({}); },
+    getLists: function () {
+      return Promise.resolve({ categories: [], acChoices: [] });
+    },
+    getMessages: function () {
+      return Promise.resolve({});
+    },
     // The window's own refusal, produced by the logic the page drives.
     bankCategory: function (selection) {
       sent.push(selection);
@@ -171,10 +225,20 @@ test('the Sets page lists saved sets, fills the item combo and adds the selectio
     getMessages: function () {
       return Promise.resolve({
         window: {
-          title: 'Set', refresh: 'R', add: 'Add', clear: 'Clear', save: 'Save', load: 'Load',
-          equip: 'Equip', setHeading: 'Set', savedHeading: 'Saved sets'
+          title: 'Set',
+          refresh: 'R',
+          add: 'Add',
+          clear: 'Clear',
+          save: 'Save',
+          load: 'Load',
+          equip: 'Equip',
+          setHeading: 'Set',
+          savedHeading: 'Saved sets'
         },
-        added: 'Added to the set.', saved: 'Saved.', loaded: 'Loaded.', cleared: 'Cleared.',
+        added: 'Added to the set.',
+        saved: 'Saved.',
+        loaded: 'Loaded.',
+        cleared: 'Cleared.',
         equipped: 'Equipped {n} item(s).'
       });
     },
@@ -192,7 +256,9 @@ test('the Sets page lists saved sets, fills the item combo and adds the selectio
     list: function () {
       return Promise.resolve({ sets: [{ name: 'mine.gset', path: 'mine.gset' }] });
     },
-    open: function () { return Promise.resolve({ canceled: true }); },
+    open: function () {
+      return Promise.resolve({ canceled: true });
+    },
     save: function (entries) {
       page.saved = entries;
       return Promise.resolve({ canceled: false, path: '/tmp/x.gset', error: null });
@@ -203,16 +269,30 @@ test('the Sets page lists saved sets, fills the item combo and adds the selectio
   assert.strictEqual(page.byId.setHeading.textContent, 'Set');
   assert.strictEqual(page.byId.savedHeading.textContent, 'Saved sets');
   assert.strictEqual(page.byId.refresh.textContent, 'R');
-  assert.deepStrictEqual(page.byId.savedList.children.map(function (li) { return li.textContent; }), ['mine.gset']);
+  assert.deepStrictEqual(
+    page.byId.savedList.children.map(function (li) {
+      return li.textContent;
+    }),
+    ['mine.gset']
+  );
 
   // The separators are present but cannot be chosen: the combo has one selectable row.
-  assert.strictEqual(page.byId.item.children.filter(function (o) { return !o.disabled; }).length, 1);
+  assert.strictEqual(
+    page.byId.item.children.filter(function (o) {
+      return !o.disabled;
+    }).length,
+    1
+  );
 
   page.byId.item.value = '3';
   click(page.byId.add);
   await settled();
-  assert.deepStrictEqual(page.byId.setList.children.map(function (li) { return li.textContent; }),
-    ['[Weapon] : Sword of Awe']);
+  assert.deepStrictEqual(
+    page.byId.setList.children.map(function (li) {
+      return li.textContent;
+    }),
+    ['[Weapon] : Sword of Awe']
+  );
 
   click(page.byId.save);
   await settled();
@@ -227,16 +307,24 @@ test('the Sets page lists saved sets, fills the item combo and adds the selectio
   assert.strictEqual(page.byId.equip.disabled, true);
 });
 
-test('clicking a saved set opens it, and opening shows the file\'s own list', async () => {
+test("clicking a saved set opens it, and opening shows the file's own list", async () => {
   const asked = [];
   const page = loadPage(path.join(pluginRoot, 'features/sets/sets.html'), SETS_IDS, {
-    getMessages: function () { return Promise.resolve({ window: {}, loaded: 'Loaded.' }); },
-    inventoryRows: function () { return Promise.resolve({ rows: [], error: null }); },
-    list: function () { return Promise.resolve({ sets: [{ name: 'mine.gset', path: 'nested/mine.gset' }] }); },
+    getMessages: function () {
+      return Promise.resolve({ window: {}, loaded: 'Loaded.' });
+    },
+    inventoryRows: function () {
+      return Promise.resolve({ rows: [], error: null });
+    },
+    list: function () {
+      return Promise.resolve({ sets: [{ name: 'mine.gset', path: 'nested/mine.gset' }] });
+    },
     open: function (target) {
       asked.push(target);
       return Promise.resolve({
-        canceled: false, path: 'nested/mine.gset', error: null,
+        canceled: false,
+        path: 'nested/mine.gset',
+        error: null,
         entries: [
           { type: 'Weapon', name: 'Blinding Light of Destiny' },
           { type: 'Class', name: 'ArchPaladin' }
@@ -251,10 +339,12 @@ test('clicking a saved set opens it, and opening shows the file\'s own list', as
 
   // A listing entry opens by its own path, and the set is shown as the file holds it.
   assert.deepStrictEqual(asked, ['nested/mine.gset']);
-  assert.deepStrictEqual(page.byId.setList.children.map(function (li) { return li.textContent; }), [
-    '[Weapon] : Blinding Light of Destiny',
-    '[Class] : ArchPaladin'
-  ]);
+  assert.deepStrictEqual(
+    page.byId.setList.children.map(function (li) {
+      return li.textContent;
+    }),
+    ['[Weapon] : Blinding Light of Destiny', '[Class] : ArchPaladin']
+  );
   assert.strictEqual(page.byId.status.textContent, 'Loaded.');
 });
 
@@ -264,13 +354,19 @@ test('Sets page saves equipped via the dialog and guards overlapping equip click
   let saves = 0;
   const page = loadPage(path.join(pluginRoot, 'features/sets/sets.html'), SETS_IDS, {
     getMessages: async () => ({ window: {}, saved: 'Saved.' }),
-    inventoryRows: async () => ({ rows: [] }), list: async () => ({ sets: [] }),
+    inventoryRows: async () => ({ rows: [] }),
+    list: async () => ({ sets: [] }),
     open: async () => ({ entries: [{ type: 'Cape', name: 'Cape' }] }),
-    saveEquipped: async () => { saves++; return { error: null, path: '/sets/current.gset', entries: [{ type: 'Cape', name: 'Cape' }] }; },
-    equip: entries => {
+    saveEquipped: async () => {
+      saves++;
+      return { error: null, path: '/sets/current.gset', entries: [{ type: 'Cape', name: 'Cape' }] };
+    },
+    equip: (entries) => {
       assert.deepStrictEqual(plain(entries), [{ type: 'Cape', name: 'Cape' }]);
       requests++;
-      return new Promise(resolve => { release = resolve; });
+      return new Promise((resolve) => {
+        release = resolve;
+      });
     }
   });
   await settled();

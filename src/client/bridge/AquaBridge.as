@@ -3,9 +3,9 @@
 //
 // Three facts decide its shape, all measured (docs/research/grimlite-bridge-spike.md):
 //
-//   1. PPAPI Flash inside Chromium grants no local-trusted sandbox, so loading the game
-//      cross-origin fails with #2119/#2121. The page, this SWF and the game SWF must share one
-//      origin - which is what the plugin's loopback game origin provides.
+//   1. Chromium's Flash runtime denies cross-origin ApplicationDomain access, so loading the
+//      game cross-origin fails with #2119/#2121. The page, this SWF and the game SWF must share
+//      one origin - which is what the client's loopback game origin provides.
 //   2. ApplicationDomain.currentDomain must be passed explicitly. Without it the game's classes
 //      live in a child domain reachable only through getDefinition; with it they are first-class
 //      here (509 classes enumerable, currentTotal 510), which is what makes the game's internals
@@ -514,9 +514,9 @@ package {
         }
 
         /**
-         * The event channel back to the plugin: the movie queues what happened and the caller
+         * The event channel back to the client: the movie queues what happened and the caller
          * drains it. Pull rather than a SWF-to-page call, because only the page-to-SWF direction
-         * is measured to work under PPAPI Flash here.
+         * is measured to work under the bundled Ruffle runtime here.
          */
         private function aqPollEvents():String {
             var drained:Array = events;

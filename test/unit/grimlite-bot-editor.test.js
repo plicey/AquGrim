@@ -119,7 +119,10 @@ test('copy as text writes one display line per selected command, in list order',
   const ed = editor.create(bot);
   ed.selection = [2, 0, 1];
   const lines = ed.copyAsText().split('\n');
-  assert.deepStrictEqual(lines, bot.Commands.map((c) => catalog.display(c)));
+  assert.deepStrictEqual(
+    lines,
+    bot.Commands.map((c) => catalog.display(c))
+  );
   assert.deepStrictEqual(lines, ['[START]', 'Join: [1x] ultradarkon-9099, Enter, Spawn', 'Goto label: START']);
 });
 
@@ -160,8 +163,10 @@ test('paste refuses anything that is not a bot, so the lists cannot be corrupted
 test('search walks the hits case-insensitively and wraps around the last one', () => {
   const bot = parse('plain.gbot').bot;
   const ed = editor.create(bot);
-  assert.deepStrictEqual(bot.Commands.map((c) => catalog.display(c)),
-    ['[START]', 'Join: [1x] ultradarkon-9099, Enter, Spawn', 'Goto label: START']);
+  assert.deepStrictEqual(
+    bot.Commands.map((c) => catalog.display(c)),
+    ['[START]', 'Join: [1x] ultradarkon-9099, Enter, Spawn', 'Goto label: START']
+  );
   assert.strictEqual(ed.find('start'), 0);
   assert.strictEqual(ed.find('start'), 2, 'the same keyword walks to the next hit');
   assert.strictEqual(ed.find('start'), 0, 'and wraps around');
@@ -231,8 +236,9 @@ test('an edit saved back keeps the keys the file came with, and no others', () =
   assert.ok(out.indexOf('"Delay": 1000') !== -1);
   assert.ok(out.indexOf('"WalkSpeed": 20') !== -1, 'a key the file carried is written back');
   assert.strictEqual(text.indexOf('"BankOnStop"'), -1);
-  assert.strictEqual(out.indexOf('"BankOnStop"'), -1,
-    'a key absent because it equalled its default stays absent');
-  assert.ok(out.indexOf('"$type": "' + catalog.fullType('CmdDelay') + '"') !== -1,
-    'a command written here carries the type the reference resolves');
+  assert.strictEqual(out.indexOf('"BankOnStop"'), -1, 'a key absent because it equalled its default stays absent');
+  assert.ok(
+    out.indexOf('"$type": "' + catalog.fullType('CmdDelay') + '"') !== -1,
+    'a command written here carries the type the reference resolves'
+  );
 });

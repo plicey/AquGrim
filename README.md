@@ -1,95 +1,188 @@
 # AquGrim
+
 ![AquGrimLogo](Icon/Icon_1024.png)
 
-AquGrim is a Flash-capable companion launcher (Electron 11 + PPAPI). Its **AquGrim** client lives in `src/client/` (with a temporary manifest shim at `plugins/grimlite-parity/`), and it can be extended for other Flash games.
+AquGrim is a single desktop client for **AdventureQuest Worlds (AQW)** built on **Electron 45.2.1**.
+The game runs in a bundled **Mugetsu Web** engine (a custom WebAssembly build of Ruffle); there is
+no PPAPI plugin and no native Flash install to manage. The client, game bridge, bot engine, packet
+tools and menus all live in this repository and ship as one application.
 
-**Writing a plugin:** full guide in [`docs/PLUGINS.md`](docs/PLUGINS.md). Worked example: [`plugins/example-companion/`](plugins/example-companion/) (stage + Flash, GitHub keybinds, dashboard). Empty stub: [`plugins/_template/`](plugins/_template/). Design: [`docs/design/plugin-architecture.md`](docs/design/plugin-architecture.md).
+## Features
 
-## How to download
+- **Game bridge:** the game and its loader boot through a loopback origin (`AquaBridge.swf`), giving
+  the client same-origin access to the stock game without a modified loader SWF.
+- **Botting:** Bot Manager with its eleven-tab `.gbot` editor, per-game-window bot engine, Auto
+  Attack skill sets/rotation, Maid party assistant, and the in-game chrome strip.
+- **Packet tools:** Sniffer, Spammer and Tamperer backed by a local WebSocket-to-TCP relay and
+  automatic packet steering.
+- **Quality-of-life windows:** Options, Hotkeys, Bank, Equipment Sets, Cosmetics, Loaders/grabbers,
+  Fast travels with map bypasser, Drop UI, Debug Log, Notepad, Eye Dropper, About and Dev Test.
+- **Settings:** General options, language, custom SWF/URL overrides, Ruffle/Mugetsu engine status,
+  and rebindable keybinds (Alt+9).
+- **Multiple instances:** **AquGrim → Open Another Instance** starts an isolated session seeded from
+  the main data directory.
 
-Go to this link: https://github.com/plicey/AquGrim/releases and download the correct one for your system
+## Download
 
-## Current working and missing
+Download the build for your platform from
+[GitHub Releases](https://github.com/plicey/AquGrim/releases): Windows installer/portable, Linux
+AppImage/deb, and macOS zip/dmg.
 
-### Working:
+## Requirements and development
 
-Linux build (x86, x64, and ARMv7)
-Windows Build (x86 and x64) (Portable and installer versions)
-Mac build
-ChromeBook support (more on that bellow!)
-
-### ChromeBook (Possibly outdated):
-
-According to /u/Primal_Majin on reddit, AquGrim (and game launcher, if you want that) is able to run on chromebooks using the Linux (Beta) support.
-
-- On the linux terminal, (he used Debian Buster, the current one at this time), install the package "libnss3", doing the following command:
-```
-sudo apt install libnss3
-```
-- Then, on the appimage file, add a shortcut to ChromeOS or make it executable by double clicking, and its done!
-
-If you want a suggestion for making appimage shortcuts on ChromeOS, Primal_Majin also suggested ![menulibre](https://bluesabre.org/menulibre/), to make it.
-
-## Searching for why does this exists and if its safe?
-
-Open Motivation.MD in this repository!
-
-## Is this cross platform?
-As cross as we can. Currently there are ARM, both 32 bits and 64 for windows and Linux, and Mac is supported. Try it out and give us Feedback.
-
-## Key diferences from official Launcher
-While this project was made to be an AQLite launcher, the project evolved to be so much more. Now its as if AE dedicated their launcher to AQW, and evolved it as much as they could with QoL and fun features, while still supporting the comunity. We had to put some sparkles on top of it as a fully browser only to run flash seems... wastefull :D
-
-As after version 1.2 AQLite is a part of vanilla game, what we offer is support for older platforms, and custom features the official launcher doesnt offer.
-
-## Just some new features on AquGrim:
- - Keybindings for game windows
- - Support to use an older custom flash file if desired (including the legacy `aqlite_old.swf` name).
- - Settings screen! Use the in-app Settings screen (Alt+9) to record and save keybinds and other features.
- - (For those looking at your childhood) Load a custom URL into the launcher for old flash games/content! Set it in the "Custom SWF File" section of the Settings screen (Alt+9), which also lets you pick a local .swf file directly.
- - Ruffle runs the game and AquGrim bridge. Low quality is the default for speed; there is no Flash fallback. Ruffle updates are available in Settings.
- - And maybe something I forgot
-
-# How to build it yourself
-
-## Requirements:
- - npm/nodejs installed.
- - This repository's code or git installed.
-
-## Instructions:
-
-Download this project's folder into your PC, or clone it directly from this repository using git like:
-```
-  git clone https://github.com/plicey/AquGrim.git
-```
-Install dependencies with NPM. Electron 45 hosts the client UI and the bundled Ruffle web player.
+- Node.js and npm
+- Electron `45.2.1` (installed by `npm install`)
 
 ```bash
-  cd path/to/project/folder
-  npm install
+npm install
+npm start
 ```
-npm install will install automatically all dependencies, so no need to specify them manually, just use "npm install".
 
-Now you are ready to run it! before making a package, you can test it running `npm start`.
+Checks:
 
-If aquastar opens correctly, build the package so you can run in any folder you like.
+```bash
+npm test                # regression suite (no Electron window required)
+npm run lint            # ESLint over main.js, res, scripts, src and test
+npm run format:check    # Prettier check over package/CI/test/src
+npm run smoke:client    # asset and fixture smoke without Electron
+```
 
-Type: `npm run dist`, and in the new "dist" folder, is your files. In linux case, it's a AppImage file! In windows, it's an Exe! And Mac should be a DMG file!
+Packaging:
 
-PS: DO NOT run ./build.sh as it will build EVERY supported version at the same time. its used for releases in the github.
+```bash
+npm run pack            # unpacked app for the current OS into dist/
+npm run dist            # installer/package for the current OS
+npm run dist-l          # Linux
+npm run dist-w          # Windows
+npm run dist-m          # macOS
+```
+
+Staging and release checks:
+
+```bash
+node scripts/verify-staging.js
+STAGE_ONLY=1 bash scripts/build-arch.sh linux x64
+STAGE_ONLY=1 bash scripts/build-arch.sh win x64
+```
+
+`scripts/build-arch.sh` stages the app-owned runtime (`main.js`, `package.json`, `res/`, `src/`,
+`Icon/`, `scripts/`, `node_modules/`) plus the matching `FlashPlayer/` asset, then runs
+`scripts/verify-staging.js` before packaging. `AQUASTAR_ASSERT_PACK=1 npm test` asserts the packed
+output contains the same required runtime files.
+
+`./build.sh` is the legacy multi-arch local release script. Releases are normally built by the
+GitHub Release workflow from a version tag (`vX.Y.Z` matching `package.json`).
+
+The bundled Mugetsu Web engine can be rebuilt with `bash scripts/build-mugetsu-web.sh`; see
+[`docs/mugetsu-web.md`](docs/mugetsu-web.md) for prerequisites and validation limits. Locale
+catalogues live in `res/po/` (platform) and `src/client/locales/` (client); regenerate templates
+with `node scripts/make-locale-templates.js` and count entries with `npm run loc`.
+
+## Settings, overrides and data paths
+
+Mutable data lives in the app data directory (`app.getPath('appData')/AquGrim`):
+
+- Windows: `%AppData%\AquGrim`
+- Linux: `~/.config/AquaGrim`
+- macOS: `~/Library/Application Support/AquaGrim`
+
+An existing `AquaStar` data folder is moved to `AquGrim` on first start, and the old folder name
+is kept as a compatibility identifier. Orphaned data files from removed older features are left
+untouched on disk.
+
+Key files in the data directory:
+
+- `aquagrim.json` — settings (language, custom URL, quality, Ruffle options, keybinds and app
+  options). Saves write flat top-level keys and preserve unknown keys; values that older builds
+  stored under `plugins["grimlite-parity"]` are read as a fallback when the top-level key is absent.
+  Legacy `%AppData%/aquagrim.json` and portable `aquagrim.json` next to the app remain readable.
+- `aquagrim.grimlite-parity.<namespace>.json` — client state (`options`, `hotkeys`, `botManager`,
+  `bots`, `sets`, `spammer`, `auto-attack`, and related namespaces). The legacy file names are kept
+  so existing settings survive upgrades.
+- `Bots/`, `Sets/`, `Spammer/`, `Config/` — user files for `.gbot` bots, `.gset` sets, spammer XML
+  files and Maid `Config/autoload.json`.
+- `hotkeys.json`, `ClientConfig.cfg` — Hotkeys window state and read-only legacy Auto Attack skill
+  presets.
+- `custom-game.swf` (or the legacy `aqlite_old.swf` alias) — local SWF override.
+- `game-origin-port` — persisted loopback origin port, so browser saves keep the same origin across
+  restarts.
+- `ruffle-current/`, `ruffle-next/` — stock Ruffle download/update bookkeeping (the pinned bundled
+  Mugetsu Web engine takes precedence while `res/ruffle/engine.json` is present).
+
+### Custom SWF and custom URL precedence
+
+Primary game URL resolution is:
+
+1. **Local SWF file** — Settings → General → Local SWF File (`custom-game.swf`; legacy
+   `aqlite_old.swf` is accepted unconditionally; files next to the app are also checked for
+   portable installs). Restart required.
+2. **Custom game URL** — `customUrl` in `aquagrim.json` / Settings → General. Restart required.
+3. **Default client game** — the AquGrim bridge on the loopback origin.
+
+A local SWF file wins over custom URL and default game.
+
+### Packet steering
+
+Packet steering starts automatically with the app: the client declares how to rewrite the game's
+login/server-list responses to point at the loopback relay, and the relay opens the WebSocket
+tunnels Ruffle uses for game TCP connections. There is no separate opt-in setting. The Sniffer,
+Spammer and Tamperer share the same tap/send path; the Spammer and Tamperer report when there is
+no live relay to write through.
+
+### Ruffle and Mugetsu Web
+
+The bundled engine is Mugetsu Web `1.6.0-aqugrim.2` (based on Ruffle `fda41800`, sequential WASM)
+with its source commits and file checksums recorded in `res/ruffle/engine.json`. Game quality
+defaults to low and can be changed in Settings; adaptive resolution is optional. While the
+bundled engine is pinned, stock Ruffle auto-updates are disabled and Settings displays the engine
+version and bundled fallback; engine updates ship with a new AquGrim build. The Ruffle wrapper
+also loads `res/game-timing.js` to recover frame pacing when a compositor stalls animation
+callbacks.
+
+## Compatibility identifiers
+
+The integrated app keeps these existing identifiers so upgrades and external files keep working:
+
+- IPC channels: `plugin:grimlite-parity:<channel>` (used by sandboxed client feature preloads)
+- Client store filenames: `aquagrim.grimlite-parity.<namespace>.json`
+- Settings fallback slice: `plugins["grimlite-parity"]` in `aquagrim.json`
+- Legacy custom SWF alias: `aqlite_old.swf`
+- Client feature window IDs: `grimlite-parity-*`
+- Legacy data folder/name migration: `AquaStar` → `AquGrim`
+- Package metadata: `name` `aquagrim`, `productName` `AquGrim`, `build.appId` `aquastar`
+
+## Keybinds and menus
+
+Default app shortcuts: Alt+9 Settings, F9 About, F11 Fullscreen, F1/Alt+H/Ctrl+H Help,
+Ctrl+F5/Ctrl+R Reload, Ctrl+Shift+F5 Reload and clear cache, Alt+B Back, Alt+F Forward. The
+Settings Keybinds tab shows platform-reserved shortcuts plus client actions; platform-reserved
+ids always win over a client binding. The Hotkeys window binds single keys for its own action
+list, refuses keys already held by the app/client, and supports focus-scoped or app-wide
+(minimize to tray) bindings.
+
+Menus are built per window: the top-level AquGrim menu (Settings, Help, About, Open Another
+Instance), plus the client menus Bot, Packets, Options, Maid, About, and Client (Fast travels,
+Loaders/grabbers, Hotkeys, Cosmetics, Sets, Bank, Eye Dropper, Logs, Notepad, Swf Dev Test and
+Drop Ui). Game windows also carry a chrome strip with Start Bot, Auto Attack, pad/cell pickers,
+refresh and Bank. Hide/show the strip and menu bar together with the launcher-skin action.
+
+## Localization
+
+Platform strings are in `res/po/` (`en-US`, `pt-BR`); client strings are in `src/client/locales/`.
+The client catalogue merges into the platform one at runtime, with `en-US` fallback for missing
+`pt-BR` client strings. Changing language in Settings requires a restart.
 
 ## Troubleshooting
 
-### Stuck at 0%
-- This used to be a bug in the original AQlite. Try re-open Aquastar as if this still happens something probably went wrong...
-- If you can reproduce what is happening, tell us as we could fix next release.
+- **Stuck at 0% / blank game:** check the terminal log for the loopback origin and bridge messages;
+  remove a broken custom SWF override if one is active, and confirm `src/client/assets/aqua-bridge.swf`
+  exists in the installed app.
+- **Keybinds do not work:** most shortcuts only fire while the game window is focused; Alt+B/Alt+F
+  also work in browser windows. Check Settings → Keybinds and the Hotkeys window for conflicts.
+- **Packet tools are empty:** packet steering runs automatically, so check the terminal for a
+  packet-layer or relay error and confirm the game window is connected.
+- **Reporting a problem:** include the F9 About dialog info (version, OS, architecture) and open an
+  issue at https://github.com/plicey/AquGrim/issues.
 
-### Keybindings dont work
-- Some Keybindings only work in some places. Most can only be used in the game window.
-- The only ones that work on HTML, are Alt+B e Alt+F. The rest are game window exclusives.
-
-### I need to reinstall it everytime i need to open the game?
-- On windows, we do have a setup and a portable version. If you just want to double click an .exe instead of having it on your search menu, prefer the Portable version of it.
-
-### I have another problem
-- Tell us the information that appears in F9 about OS and Arch, and open a issue on github saying what happened.
+AquGrim is released under the MIT License. Mugetsu Web changes are GPL-3.0; see
+`res/ruffle/LICENSE_MUGETSU`.

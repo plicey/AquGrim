@@ -22,9 +22,18 @@ function sessions() {
       key: key,
       state: state,
       calls: [],
-      attached: function () { session.calls.push('attached'); return Promise.resolve(state.attached); },
-      signedIn: function () { session.calls.push('signedIn'); return Promise.resolve(state.signedIn); },
-      alive: function () { session.calls.push('alive'); return Promise.resolve(state.alive); },
+      attached: function () {
+        session.calls.push('attached');
+        return Promise.resolve(state.attached);
+      },
+      signedIn: function () {
+        session.calls.push('signedIn');
+        return Promise.resolve(state.signedIn);
+      },
+      alive: function () {
+        session.calls.push('alive');
+        return Promise.resolve(state.alive);
+      },
       ready: function () {
         session.calls.push('ready');
         if (state.windowClosed) {
@@ -34,16 +43,35 @@ function sessions() {
         }
         return Promise.resolve(state.attached);
       },
-      username: function () { return Promise.resolve('Tester'); },
-      health: function () { return Promise.resolve(100); },
-      healthMax: function () { return Promise.resolve(100); },
-      mana: function () { return Promise.resolve(100); },
-      manaMax: function () { return Promise.resolve(100); },
-      setSpawnPoint: function () { return Promise.resolve(); },
-      rest: function () { return Promise.resolve(); },
-      exitCombat: function () { return Promise.resolve(); },
+      username: function () {
+        return Promise.resolve('Tester');
+      },
+      health: function () {
+        return Promise.resolve(100);
+      },
+      healthMax: function () {
+        return Promise.resolve(100);
+      },
+      mana: function () {
+        return Promise.resolve(100);
+      },
+      manaMax: function () {
+        return Promise.resolve(100);
+      },
+      setSpawnPoint: function () {
+        return Promise.resolve();
+      },
+      rest: function () {
+        return Promise.resolve();
+      },
+      exitCombat: function () {
+        return Promise.resolve();
+      },
       // The session's own release (#42): a window that closes gives its tap subscription back.
-      close: function () { session.calls.push('close'); return Promise.resolve(); }
+      close: function () {
+        session.calls.push('close');
+        return Promise.resolve();
+      }
     };
     made[key] = session;
     return session;
@@ -54,25 +82,43 @@ function sessions() {
 function runtime(deps) {
   const made = sessions();
   const records = [];
-  const manager = runtimeModel.createRuntimeManager(Object.assign({
-    createSession: made.createSession,
-    sleep: function () { return new Promise(function (resolve) { setTimeout(resolve, 0); }); },
-    log: function (line) { records.push(line); }
-  }, deps || {}));
+  const manager = runtimeModel.createRuntimeManager(
+    Object.assign(
+      {
+        createSession: made.createSession,
+        sleep: function () {
+          return new Promise(function (resolve) {
+            setTimeout(resolve, 0);
+          });
+        },
+        log: function (line) {
+          records.push(line);
+        }
+      },
+      deps || {}
+    )
+  );
   return { manager: manager, sessions: made.sessions, records: records };
 }
 
 // A bot that runs to its own end: two blanks and a stop.
 function shortBot(settings) {
-  return Object.assign({
-    Commands: [command('CmdBlank', {}), command('CmdBlank', {}), command('CmdStop', {})]
-  }, settings || {});
+  return Object.assign(
+    {
+      Commands: [command('CmdBlank', {}), command('CmdBlank', {}), command('CmdStop', {})]
+    },
+    settings || {}
+  );
 }
 
-test('a window with no bot reports an empty state rather than a share of another window\'s', () => {
+test("a window with no bot reports an empty state rather than a share of another window's", () => {
   const r = runtime();
   assert.deepStrictEqual(r.manager.state('never-started'), {
-    running: false, paused: false, index: 0, lastCommand: null, commands: 0
+    running: false,
+    paused: false,
+    index: 0,
+    lastCommand: null,
+    commands: 0
   });
 });
 
@@ -86,7 +132,7 @@ test('a bot runs to the end of its list and stops, and the window reports it sto
   assert.strictEqual(state.commands, 3, 'the window reports its own command count');
 });
 
-test('a Maid taunt pauses only the matching window\'s bot engine', () => {
+test("a Maid taunt pauses only the matching window's bot engine", () => {
   const r = runtime();
   r.manager.forWindow('win-a');
   r.manager.forWindow('win-b');
@@ -100,25 +146,37 @@ test('a Maid taunt pauses only the matching window\'s bot engine', () => {
 test('runtime forwards the auto-zone panel to both Misc 2 commands', async () => {
   const calls = [];
   const panel = {
-    names: function () { return ['Gramiel P1']; },
-    set: function (zone, on) { calls.push(['set', zone, on]); return zone; },
+    names: function () {
+      return ['Gramiel P1'];
+    },
+    set: function (zone, on) {
+      calls.push(['set', zone, on]);
+      return zone;
+    },
     startTaunt: function (cycle, target, second, order) {
       calls.push(['start', cycle, target, second, order]);
       return { ok: true, running: true };
     },
-    stopTaunt: function () { calls.push(['stop']); return { ok: true, stopped: true }; }
+    stopTaunt: function () {
+      calls.push(['stop']);
+      return { ok: true, stopped: true };
+    }
   };
-  const r = runtime({ specialHandler: function () { return panel; } });
-  await r.manager.start('win-a', { Commands: [
-    command('CmdSpecialHandler', { Zone: 'Gramiel P1', Mode: 0 }),
-    command('CmdTauntcycle', { type: 0, cycle: 2, target: 'Gramiel', second: 12, order: 1 }),
-    command('CmdTauntcycle', { type: 1 }),
-    command('CmdStop', {})
-  ] });
+  const r = runtime({
+    specialHandler: function () {
+      return panel;
+    }
+  });
+  await r.manager.start('win-a', {
+    Commands: [
+      command('CmdSpecialHandler', { Zone: 'Gramiel P1', Mode: 0 }),
+      command('CmdTauntcycle', { type: 0, cycle: 2, target: 'Gramiel', second: 12, order: 1 }),
+      command('CmdTauntcycle', { type: 1 }),
+      command('CmdStop', {})
+    ]
+  });
   await r.manager.idle('win-a');
-  assert.deepStrictEqual(calls, [
-    ['set', 'Gramiel P1', true], ['start', 2, 'Gramiel', 12, 0], ['stop']
-  ]);
+  assert.deepStrictEqual(calls, [['set', 'Gramiel P1', true], ['start', 2, 'Gramiel', 12, 0], ['stop']]);
 });
 
 test('each window gets its own session: two windows never share one', async () => {
@@ -132,7 +190,7 @@ test('each window gets its own session: two windows never share one', async () =
   await r.manager.idle('win-b');
 });
 
-test('stopping one window leaves the other window\'s bot running', async () => {
+test("stopping one window leaves the other window's bot running", async () => {
   const r = runtime();
   await r.manager.start('win-a', { Commands: [command('CmdDelay', { Delay: 50 }), command('CmdStop', {})] });
   await r.manager.start('win-b', { Commands: [command('CmdDelay', { Delay: 50 }), command('CmdStop', {})] });
@@ -174,13 +232,17 @@ test('closing a window stops its bot and drops its state entirely', async () => 
   await r.manager.start('win-b', { Commands: [command('CmdDelay', { Delay: 50 }), command('CmdStop', {})] });
 
   await r.manager.windowClosed('win-a');
-  assert.strictEqual(r.manager.state('win-a').running, false, 'that window\'s bot is stopped');
-  assert.ok(r.sessions['win-a'].calls.indexOf('close') !== -1,
-    'and its session gave its own subscriptions back (#42: the packet tap); ' +
-    r.sessions['win-a'].calls.join(','));
+  assert.strictEqual(r.manager.state('win-a').running, false, "that window's bot is stopped");
+  assert.ok(
+    r.sessions['win-a'].calls.indexOf('close') !== -1,
+    'and its session gave its own subscriptions back (#42: the packet tap); ' + r.sessions['win-a'].calls.join(',')
+  );
   assert.strictEqual(r.manager.state('win-b').running, true, 'the other window keeps running');
-  assert.strictEqual(r.sessions['win-b'].calls.indexOf('close'), -1,
-    'the window that is still open keeps its subscription');
+  assert.strictEqual(
+    r.sessions['win-b'].calls.indexOf('close'),
+    -1,
+    'the window that is still open keeps its subscription'
+  );
   assert.deepStrictEqual(r.manager.windows(), ['win-b'], 'the closed window has no entry left');
   await r.manager.windowClosed('win-b');
 });
@@ -195,9 +257,11 @@ test('closing a window is safe when it never ran a bot, and twice over', async (
   assert.strictEqual(second.stopped, false, 'the entry is already gone');
 });
 
-test('a new window after a close gets a new bot, not the closed one\'s state', async () => {
+test("a new window after a close gets a new bot, not the closed one's state", async () => {
   const r = runtime();
-  await r.manager.start('win-a', { Commands: [command('CmdInt', { Int: 'n', Value: 7, type: 0 }), command('CmdStop', {})] });
+  await r.manager.start('win-a', {
+    Commands: [command('CmdInt', { Int: 'n', Value: 7, type: 0 }), command('CmdStop', {})]
+  });
   await r.manager.idle('win-a');
   assert.strictEqual(r.manager.forWindow('win-a').engine.ints().n, 7);
 
@@ -240,10 +304,12 @@ test('a bot that writes a Configuration key edits its running copy, not the edit
   const document = { Commands: [command('CmdBotDelay', { Delay: 40 }), command('CmdStop', {})] };
   await r.manager.start('win-a', document);
   await r.manager.idle('win-a');
-  assert.strictEqual(document.BotDelay, undefined,
-    'the editor document is untouched by the running bot');
-  assert.strictEqual(r.manager.forWindow('win-a').document.BotDelay, 40,
-    'CmdBotDelay writes the running copy the runtime started it with');
+  assert.strictEqual(document.BotDelay, undefined, 'the editor document is untouched by the running bot');
+  assert.strictEqual(
+    r.manager.forWindow('win-a').document.BotDelay,
+    40,
+    'CmdBotDelay writes the running copy the runtime started it with'
+  );
 });
 
 test('the seams a misc command needs reach the engine the plugin actually runs', async () => {
@@ -255,12 +321,30 @@ test('the seams a misc command needs reach the engine the plugin actually runs',
   const sent = [];
   const beeps = [];
   const r = runtime({
-    packets: { send: function (frame) { sent.push(frame); return true; } },
-    beep: function (count) { beeps.push(count); },
-    readFile: function () { return JSON.stringify({ Commands: [command('CmdStop', {})] }); },
-    exists: function (file) { return file === '/b/x.gbot'; },
-    botsDirectory: function () { return '/b'; },
-    timers: { setTimeout: function () { return 1; }, clearTimeout: function () {} }
+    packets: {
+      send: function (frame) {
+        sent.push(frame);
+        return true;
+      }
+    },
+    beep: function (count) {
+      beeps.push(count);
+    },
+    readFile: function () {
+      return JSON.stringify({ Commands: [command('CmdStop', {})] });
+    },
+    exists: function (file) {
+      return file === '/b/x.gbot';
+    },
+    botsDirectory: function () {
+      return '/b';
+    },
+    timers: {
+      setTimeout: function () {
+        return 1;
+      },
+      clearTimeout: function () {}
+    }
   });
   await r.manager.start('win-a', {
     Commands: [
@@ -272,38 +356,58 @@ test('the seams a misc command needs reach the engine the plugin actually runs',
   });
   await r.manager.idle('win-a');
   assert.deepStrictEqual(beeps, [2], 'CmdBeep reaches the injected sound');
-  assert.deepStrictEqual(sent, [{ direction: 'toServer', text: 'hello' }],
-    'CmdPacket writes through the injected relay');
+  assert.deepStrictEqual(
+    sent,
+    [{ direction: 'toServer', text: 'hello' }],
+    'CmdPacket writes through the injected relay'
+  );
 });
 
 test('a stop finishing its bank read cannot bank for or wait on a restarted bot', async () => {
   let releaseInventory;
   let inventoryStarted;
-  const reading = new Promise(resolve => { inventoryStarted = resolve; });
+  const reading = new Promise((resolve) => {
+    inventoryStarted = resolve;
+  });
   const banked = [];
-  const r = runtime({ createGame: () => ({
-    inventoryItems: () => {
-      inventoryStarted();
-      return new Promise(resolve => { releaseInventory = resolve; });
-    },
-    transferToBank: async name => { banked.push(name); }
-  }) });
+  const r = runtime({
+    createGame: () => ({
+      inventoryItems: () => {
+        inventoryStarted();
+        return new Promise((resolve) => {
+          releaseInventory = resolve;
+        });
+      },
+      transferToBank: async (name) => {
+        banked.push(name);
+      }
+    })
+  });
   const entry = r.manager.forWindow('win');
   entry.engine.run = async () => {};
-  await r.manager.start('win', { Commands: [command('CmdRestart', {})],
-    BankOnStop: true, Items: ['Sword'] }, { inventOnStart: false });
+  await r.manager.start(
+    'win',
+    { Commands: [command('CmdRestart', {})], BankOnStop: true, Items: ['Sword'] },
+    { inventOnStart: false }
+  );
   const stopping = r.manager.stop('win');
   await reading;
   let finishNewLoop;
-  entry.engine.run = () => new Promise(resolve => { finishNewLoop = resolve; });
+  entry.engine.run = () =>
+    new Promise((resolve) => {
+      finishNewLoop = resolve;
+    });
   await r.manager.start('win', { Commands: [command('CmdRestart', {})] });
   const newLoop = entry.loop;
   releaseInventory([{ sName: 'Sword', bCoins: 1 }]);
   let timeout;
   try {
-    await Promise.race([stopping, new Promise((resolve, reject) => {
-      timeout = setTimeout(() => reject(new Error('old stop waited on the new run')), 100);
-    })]);
+    await Promise.race([
+      stopping,
+      new Promise((resolve, reject) => {
+        timeout = setTimeout(() => reject(new Error('old stop waited on the new run')), 100);
+      })
+    ]);
     assert.deepStrictEqual(banked, []);
     assert.strictEqual(r.manager.state('win').running, true);
     assert.strictEqual(entry.loop, newLoop);

@@ -31,30 +31,34 @@ function clock() {
     waits: waits,
     sleep: function (ms) {
       waits.push(ms);
-      return new Promise(function (resolve) { release = resolve; });
+      return new Promise(function (resolve) {
+        release = resolve;
+      });
     },
     // Let the loop run to its next wait, then stop it where it stands.
     tick: function () {
       const resolve = release;
       release = null;
       if (resolve) resolve();
-      return new Promise(function (done) { setImmediate(done); });
+      return new Promise(function (done) {
+        setImmediate(done);
+      });
     }
   };
 }
 
-test('the spammer file is the reference\'s own XML shape, and reads one authored elsewhere', () => {
+test("the spammer file is the reference's own XML shape, and reads one authored elsewhere", () => {
   const elsewhere = fs.readFileSync(path.join(FIXTURES, 'elsewhere.xml'), 'utf8');
   const loaded = spammer.parseFile(elsewhere);
 
   assert.strictEqual(loaded.ok, true, loaded.error);
   // PacketSpammer.LoadConfig walks the root's own child nodes (XElement.Load(...).Nodes()), so a
   // packet nested inside another element is not a list entry, and a comment is not a packet.
-  assert.deepStrictEqual(loaded.packets, [
-    '%xt%zm%aggroMon%1%2%3%',
-    '%xt%zm%gar%1%2%w%',
-    "<msg t='sys'>A & B</msg>"
-  ], 'the packet list is the root\'s own <packet> children, entities decoded');
+  assert.deepStrictEqual(
+    loaded.packets,
+    ['%xt%zm%aggroMon%1%2%3%', '%xt%zm%gar%1%2%w%', "<msg t='sys'>A & B</msg>"],
+    "the packet list is the root's own <packet> children, entities decoded"
+  );
   // <spamspeed> is the delay this port reads (the reference's own reader has a defect here: it
   // assigns item.Name - the literal "spamspeed" - to a string and then tests it for digits, so
   // every load resets the spinner to its 2000 fallback. The file's value is plainly the delay).
@@ -67,12 +71,16 @@ test('the spammer file is the reference\'s own XML shape, and reads one authored
   assert.strictEqual(written.indexOf('<?xml'), -1, 'WriteStartDocument is never called');
   assert.strictEqual(written.indexOf('\n'), -1, 'XmlWriter indents nothing by default');
   assert.ok(/^\uFEFF<autoer><packet>[^<]*<\/packet><packet>/.test(written), JSON.stringify(written));
-  assert.ok(written.indexOf('<author>Author</author>') !== -1,
-    'the reference always writes its <author> placeholder: ' + JSON.stringify(written));
+  assert.ok(
+    written.indexOf('<author>Author</author>') !== -1,
+    'the reference always writes its <author> placeholder: ' + JSON.stringify(written)
+  );
   assert.ok(/<spamspeed>1000<\/spamspeed><\/autoer>$/.test(written), JSON.stringify(written));
   // A packet is text in the file, so what XML must escape is escaped and nothing else changes.
-  assert.ok(written.indexOf('&lt;msg') !== -1 && written.indexOf('&amp; B') !== -1,
-    'a packet carrying markup stays readable XML: ' + JSON.stringify(written));
+  assert.ok(
+    written.indexOf('&lt;msg') !== -1 && written.indexOf('&amp; B') !== -1,
+    'a packet carrying markup stays readable XML: ' + JSON.stringify(written)
+  );
   // And it round-trips: what this port writes, it reads back, packets and delay intact.
   const again = spammer.parseFile(written);
   assert.strictEqual(again.ok, true, again.error);
@@ -85,10 +93,14 @@ test('the spammer file is the reference\'s own XML shape, and reads one authored
 test('any well-formed root loads: its own <packet> children are the list', () => {
   const elsewhere = spammer.parseFile(
     '<spammer><packet>%xt%zm%gar%1%2%w%</packet><rules>' +
-    '<packet>%xt%zm%nested%</packet></rules><spamspeed>250</spamspeed></spammer>');
+      '<packet>%xt%zm%nested%</packet></rules><spamspeed>250</spamspeed></spammer>'
+  );
   assert.strictEqual(elsewhere.ok, true, elsewhere.error);
-  assert.deepStrictEqual(elsewhere.packets, ['%xt%zm%gar%1%2%w%'],
-    'a list under another root loads, and an element nested deeper is still not a list entry');
+  assert.deepStrictEqual(
+    elsewhere.packets,
+    ['%xt%zm%gar%1%2%w%'],
+    'a list under another root loads, and an element nested deeper is still not a list entry'
+  );
   assert.strictEqual(elsewhere.delay, 250, 'and <spamspeed> is read wherever the root puts it');
 
   // The writer's own root still reads back, and a root whose children are not packets is an empty
@@ -119,7 +131,7 @@ test('the spammer file reports a file it cannot read instead of an empty list', 
   assert.strictEqual(badSpeed.delay, spammer.FALLBACK_DELAY_MS);
 });
 
-test('the spinner keeps the reference\'s own bounds, and the file keeps them too', () => {
+test("the spinner keeps the reference's own bounds, and the file keeps them too", () => {
   // DarkNumericUpDown numDelay: Minimum 100, Maximum 61000, Value 1000, Increment 10.
   assert.strictEqual(spammer.DELAY_MIN_MS, 100);
   assert.strictEqual(spammer.DELAY_MAX_MS, 61000);
@@ -137,8 +149,13 @@ test('the spinner keeps the reference\'s own bounds, and the file keeps them too
   // loop built for it paces with those bounds, not the Spammer window's 100..61000.
   const waits = [];
   const sniffer = spammer.createSpammer({
-    send: function () { return true; },
-    sleep: function (ms) { waits.push(ms); return new Promise(function () {}); },
+    send: function () {
+      return true;
+    },
+    sleep: function (ms) {
+      waits.push(ms);
+      return new Promise(function () {});
+    },
     minDelay: 0,
     maxDelay: 2000
   });
@@ -156,7 +173,9 @@ test('the spammer sends chosen packets in order, at the delay, and stops on dema
   const spam = spammer.createSpammer({
     send: link.send,
     sleep: time.sleep,
-    onIndex: function (index) { indexes.push(index); }
+    onIndex: function (index) {
+      indexes.push(index);
+    }
   });
 
   assert.strictEqual(spam.running(), false);
@@ -207,7 +226,12 @@ test('the spammer never sends an empty list, and a refused write is reported not
 
 test('send once writes exactly one frame, from the box the reference sends from', () => {
   const link = wire();
-  const spam = spammer.createSpammer({ send: link.send, sleep: function () { return Promise.resolve(); } });
+  const spam = spammer.createSpammer({
+    send: link.send,
+    sleep: function () {
+      return Promise.resolve();
+    }
+  });
 
   // PacketSpammer.btnSend_Click: "if (txtPacket.TextLength > 0)" - an empty box sends nothing.
   assert.strictEqual(spam.sendOnce(''), false);
@@ -220,6 +244,9 @@ test('send once writes exactly one frame, from the box the reference sends from'
   // And it is the server side, the only side the reference\'s Send once writes to.
   const refused = wire({ accept: false });
   const offline = spammer.createSpammer({ send: refused.send, sleep: function () {} });
-  assert.strictEqual(offline.sendOnce('%xt%zm%gar%1%2%w%'), false,
-    'a frame with no connection to write on is refused, not queued');
+  assert.strictEqual(
+    offline.sendOnce('%xt%zm%gar%1%2%w%'),
+    false,
+    'a frame with no connection to write on is refused, not queued'
+  );
 });

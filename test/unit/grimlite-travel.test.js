@@ -40,7 +40,8 @@ function fakeGame(options) {
         return Promise.reject(new Error('no member ' + name + ' at world'));
       }
       const plan = (opts.loader || {})[name];
-      if (plan === undefined) return Promise.resolve(DEFAULT_ANSWERS[name] === undefined ? null : DEFAULT_ANSWERS[name]);
+      if (plan === undefined)
+        return Promise.resolve(DEFAULT_ANSWERS[name] === undefined ? null : DEFAULT_ANSWERS[name]);
       if (typeof plan === 'function') return Promise.resolve(plan(args));
       if (plan && plan.fail) return Promise.reject(new Error(plan.fail));
       return Promise.resolve(plan && Object.prototype.hasOwnProperty.call(plan, 'value') ? plan.value : plan);
@@ -51,9 +52,11 @@ function fakeGame(options) {
         return Promise.resolve({ value: null, error: 'no member at ' + path });
       }
       const values = opts.values || {};
-      return Promise.resolve(Object.prototype.hasOwnProperty.call(values, path)
-        ? { value: values[path], error: null }
-        : { value: null, error: null });
+      return Promise.resolve(
+        Object.prototype.hasOwnProperty.call(values, path)
+          ? { value: values[path], error: null }
+          : { value: null, error: null }
+      );
     },
     write: function (path, value) {
       game.writes.push({ path: path, value: value });
@@ -83,36 +86,64 @@ function fakeGame(options) {
 }
 
 function names(game) {
-  return game.calls.map(function (call) { return call.name; });
+  return game.calls.map(function (call) {
+    return call.name;
+  });
 }
 
 function button(id) {
-  const found = data.BUTTONS.filter(function (entry) { return entry.id === id; });
+  const found = data.BUTTONS.filter(function (entry) {
+    return entry.id === id;
+  });
   assert.strictEqual(found.length, 1, 'no such button in the data: ' + id);
   return found[0];
 }
 
 // --------------------------------------------------------------------------- the destination table
 
-test('every destination group the reference ships is present, with its buttons in the reference\'s own order', () => {
-  assert.deepStrictEqual(data.GROUPS.map(function (group) { return group.label; }), [
-    'Fast travels', 'Awe Enchantment Shop', 'Fast travels 2'
-  ]);
+test("every destination group the reference ships is present, with its buttons in the reference's own order", () => {
+  assert.deepStrictEqual(
+    data.GROUPS.map(function (group) {
+      return group.label;
+    }),
+    ['Fast travels', 'Awe Enchantment Shop', 'Fast travels 2']
+  );
 
   // The designer stacks the first group by y-coordinate: Oblivion first, the tercess cells after
   // it, then Binky/Dage/Escherion/Klunk, then the group's own Ultraboss and Bypass All.
-  assert.deepStrictEqual(data.GROUPS[0].buttons.map(function (b) { return b.label; }), [
-    'Oblivion (tercess)', 'Twins (tercess)', 'VHL/Taro/Zee (tercess)', 'Swindle (tercess)',
-    'Nulgath / Skew (tercess)', 'Polish (tercess)', 'Carnage / Ninja (tercess)', 'Lae (tercess)',
-    'Binky (doomvault)', 'Dage', 'Escherion', 'Klunk (underworld)', 'Ultraboss & Daily',
-    'Bypass All'
-  ]);
-  assert.deepStrictEqual(data.GROUPS[1].buttons.map(function (b) { return b.label; }), [
-    'Awe Shop (museum)'
-  ]);
-  assert.deepStrictEqual(data.GROUPS[2].buttons.map(function (b) { return b.label; }), [
-    'DoomvaultB', 'Treetitanbattle', 'Ultradrakath', 'Tower of Doom 10', 'Necrodungeon'
-  ]);
+  assert.deepStrictEqual(
+    data.GROUPS[0].buttons.map(function (b) {
+      return b.label;
+    }),
+    [
+      'Oblivion (tercess)',
+      'Twins (tercess)',
+      'VHL/Taro/Zee (tercess)',
+      'Swindle (tercess)',
+      'Nulgath / Skew (tercess)',
+      'Polish (tercess)',
+      'Carnage / Ninja (tercess)',
+      'Lae (tercess)',
+      'Binky (doomvault)',
+      'Dage',
+      'Escherion',
+      'Klunk (underworld)',
+      'Ultraboss & Daily',
+      'Bypass All'
+    ]
+  );
+  assert.deepStrictEqual(
+    data.GROUPS[1].buttons.map(function (b) {
+      return b.label;
+    }),
+    ['Awe Shop (museum)']
+  );
+  assert.deepStrictEqual(
+    data.GROUPS[2].buttons.map(function (b) {
+      return b.label;
+    }),
+    ['DoomvaultB', 'Treetitanbattle', 'Ultradrakath', 'Tower of Doom 10', 'Necrodungeon']
+  );
 
   // The private-instance control belongs to the first group only (chkPriv + numPriv sit in
   // grpTravel), and the map bypasser is the fourth box the designer draws.
@@ -162,21 +193,45 @@ test('every button says which group owns it, so the page can draw it exactly onc
   // share no objects, so the page cannot match a button to a group by identity. Each button
   // carries a group and a column instead, and every group has at least one button in it.
   data.GROUPS.forEach(function (group) {
-    assert.strictEqual(group.column === 'left' || group.column === 'right', true,
-      group.id + ' needs the column the designer puts it in');
-    const own = data.BUTTONS.filter(function (entry) { return entry.groupId === group.id; });
-    assert.deepStrictEqual(own.map(function (entry) { return entry.id; }),
-      group.buttons.map(function (entry) { return entry.id; }), group.id);
+    assert.strictEqual(
+      group.column === 'left' || group.column === 'right',
+      true,
+      group.id + ' needs the column the designer puts it in'
+    );
+    const own = data.BUTTONS.filter(function (entry) {
+      return entry.groupId === group.id;
+    });
+    assert.deepStrictEqual(
+      own.map(function (entry) {
+        return entry.id;
+      }),
+      group.buttons.map(function (entry) {
+        return entry.id;
+      }),
+      group.id
+    );
   });
   // The reference lays the form out in two columns: grpTravel alone on the left (x=13), the awe
   // group, Fast travels 2 and the bypasser down the right (x=183).
-  assert.deepStrictEqual(data.GROUPS.map(function (group) { return group.column; }),
-    ['left', 'right', 'right']);
+  assert.deepStrictEqual(
+    data.GROUPS.map(function (group) {
+      return group.column;
+    }),
+    ['left', 'right', 'right']
+  );
   // The flat list is the groups' own order, so the page draws and tests in one order.
-  assert.deepStrictEqual(data.BUTTONS.map(function (entry) { return entry.id; }),
+  assert.deepStrictEqual(
+    data.BUTTONS.map(function (entry) {
+      return entry.id;
+    }),
     data.GROUPS.reduce(function (all, group) {
-      return all.concat(group.buttons.map(function (entry) { return entry.id; }));
-    }, []));
+      return all.concat(
+        group.buttons.map(function (entry) {
+          return entry.id;
+        })
+      );
+    }, [])
+  );
   // The awe group's own button is the member the page has to keep out of the group's button row.
   assert.strictEqual(data.button('aweShop').awe, true);
 });
@@ -186,8 +241,13 @@ test('every button says which group owns it, so the page can draw it exactly onc
 test('a destination in another map joins it, and one in the current map walks', async () => {
   const away = fakeGame({ values: { 'world.strMapName': 'battleon' } });
   assert.deepStrictEqual(await travel.runButton(away, 'dage', {}), {
-    button: 'dage', action: 'join', map: 'underworld', cell: 's1', pad: 'Left',
-    frames: [], error: null
+    button: 'dage',
+    action: 'join',
+    map: 'underworld',
+    cell: 's1',
+    pad: 'Left',
+    frames: [],
+    error: null
   });
   // The login probe is the reference's own guard (ExecuteTravel: `if (!Player.IsLoggedIn) return`).
   assert.deepStrictEqual(away.calls, [
@@ -197,8 +257,13 @@ test('a destination in another map joins it, and one in the current map walks', 
 
   const here = fakeGame({ values: { 'world.strMapName': 'underworld' } });
   assert.deepStrictEqual(await travel.runButton(here, 'klunk', {}), {
-    button: 'klunk', action: 'move', map: 'underworld', cell: 'r11', pad: 'Left',
-    frames: [], error: null
+    button: 'klunk',
+    action: 'move',
+    map: 'underworld',
+    cell: 'r11',
+    pad: 'Left',
+    frames: [],
+    error: null
   });
   assert.deepStrictEqual(here.calls, [
     { name: 'IsLoggedIn', args: [] },
@@ -221,8 +286,13 @@ test('a tercess destination walks to the tercess entry cell first', async () => 
   // same-map branch is a MoveToCell.
   const inside = fakeGame({ values: { 'world.strMapName': 'tercessuinotlim' } });
   assert.deepStrictEqual(await travel.runButton(inside, 'twins', {}), {
-    button: 'twins', action: 'move', map: 'tercessuinotlim', cell: 'Twins', pad: 'Left',
-    frames: [], error: null
+    button: 'twins',
+    action: 'move',
+    map: 'tercessuinotlim',
+    cell: 'Twins',
+    pad: 'Left',
+    frames: [],
+    error: null
   });
   assert.deepStrictEqual(names(inside), ['IsLoggedIn', 'Jump']);
 });
@@ -230,17 +300,20 @@ test('a tercess destination walks to the tercess entry cell first', async () => 
 test('the private checkbox numbers the room, as the reference suffixes the map', async () => {
   const game = fakeGame({ values: { 'world.strMapName': 'battleon' } });
   const result = await travel.go(game, {
-    map: 'doomvaultb', cell: 'Enter', pad: 'Spawn', isPrivate: true, privateNumber: 12345
+    map: 'doomvaultb',
+    cell: 'Enter',
+    pad: 'Spawn',
+    isPrivate: true,
+    privateNumber: 12345
   });
   assert.strictEqual(result.map, 'doomvaultb-12345');
-  assert.deepStrictEqual(game.calls, [
-    { name: 'Join', args: ['doomvaultb-12345', 'Enter', 'Spawn'] }
-  ]);
+  assert.deepStrictEqual(game.calls, [{ name: 'Join', args: ['doomvaultb-12345', 'Enter', 'Spawn'] }]);
 
   const plain = fakeGame({ values: { 'world.strMapName': 'battleon' } });
   await travel.go(plain, { map: 'tercessuinotlim', cell: 'Enter', pad: 'Spawn' });
   assert.deepStrictEqual(plain.calls[plain.calls.length - 1], {
-    name: 'Join', args: ['tercessuinotlim', 'Enter', 'Spawn']
+    name: 'Join',
+    args: ['tercessuinotlim', 'Enter', 'Spawn']
   });
 
   // A room number on the current map is a different map name, so joining is what happens - and
@@ -257,7 +330,12 @@ test('a travel refuses to guess when the client is not logged in or the game wil
   const offline = fakeGame({ loader: { IsLoggedIn: false } });
   const refused = await travel.runButton(offline, 'dage', {});
   assert.strictEqual(refused.error, travel.MESSAGES.notLoggedIn);
-  assert.deepStrictEqual(offline.calls.map(function (c) { return c.name; }), ['IsLoggedIn']);
+  assert.deepStrictEqual(
+    offline.calls.map(function (c) {
+      return c.name;
+    }),
+    ['IsLoggedIn']
+  );
 
   // A game that cannot be read is never treated as standing in an empty map.
   const mute = fakeGame({ failReads: ['world.strMapName'] });
@@ -268,7 +346,7 @@ test('a travel refuses to guess when the client is not logged in or the game wil
 
 // --------------------------------------------------------------------------- awe enchantment shop
 
-test('the enchantment group holds the reference\'s six types, each selected with its own shop id', () => {
+test("the enchantment group holds the reference's six types, each selected with its own shop id", () => {
   assert.deepStrictEqual(data.AWE_TYPES, [
     { id: 'lucky', label: 'Lucky', shopId: 639, checked: true },
     { id: 'thief', label: 'Thief', shopId: 637, checked: false },
@@ -294,7 +372,7 @@ test('each enchantment type opens its own shop, from wherever the character stan
 
 // --------------------------------------------------------------------------- the map bypasser
 
-test('the generated packet is the reference\'s own literal, built from the quest\'s own values', () => {
+test("the generated packet is the reference's own literal, built from the quest's own values", () => {
   assert.strictEqual(
     travel.updateQuestPacket(20, 126),
     '{"t":"xt","b":{"r":-1,"o":{"cmd":"updateQuest","iValue":20,"iIndex":126}}}'
@@ -322,9 +400,7 @@ test('unlock turns a quest id into its packet and hands it to the client as a JS
   assert.strictEqual(result.sent, true);
   assert.strictEqual(result.error, null);
   // The reference picks the type from the packet: a brace means json (Proxy.SendToClient).
-  assert.deepStrictEqual(game.frames, [
-    { packet: travel.updateQuestPacket(20, 126), type: 'json' }
-  ]);
+  assert.deepStrictEqual(game.frames, [{ packet: travel.updateQuestPacket(20, 126), type: 'json' }]);
   // It was already on the quest tree, so nothing had to be loaded. Unlock is the window's own
   // button rather than an ExecuteTravel command, so it carries no login probe of its own.
   assert.deepStrictEqual(game.calls, []);
@@ -339,9 +415,9 @@ test('a quest the client does not hold is loaded first, then waited for', async 
     game.reads.push(path);
     if (path === 'world.questTree.8956') {
       looks++;
-      return Promise.resolve(looks >= 3
-        ? { value: { iValue: 30, iSlot: 159 }, error: null }
-        : { value: null, error: null });
+      return Promise.resolve(
+        looks >= 3 ? { value: { iValue: 30, iSlot: 159 }, error: null } : { value: null, error: null }
+      );
     }
     return games.read(path);
   };
@@ -365,10 +441,15 @@ test('a quest the game never sends is reported, and nothing is injected', async 
   assert.deepStrictEqual(game.frames, []);
   // The reference waits eight times at half a second each, then gives up.
   assert.strictEqual(game.waits.length, 8);
-  assert.deepStrictEqual(game.waits.filter(function (ms) { return ms !== 500; }), []);
+  assert.deepStrictEqual(
+    game.waits.filter(function (ms) {
+      return ms !== 500;
+    }),
+    []
+  );
 });
 
-test('the generated packet can be sent on its own, which is what the window\'s own button does', async () => {
+test("the generated packet can be sent on its own, which is what the window's own button does", async () => {
   const game = fakeGame({});
   const packet = travel.updateQuestPacket(20, 126);
   assert.deepStrictEqual(await travel.sendPacket(game, packet), { packet: packet, sent: true, error: null });
@@ -407,8 +488,10 @@ test('bypass all blanks every quest-progress field, and says which ones it could
     { path: 'world.myAvatar.objData.strQuests3', value: '' }
   ]);
   // The reference's own completion message, which is also where it says a relog restores it.
-  assert.strictEqual(result.message,
-    'All storyline are bypassed, if u want to restore the original progression. Please relogin');
+  assert.strictEqual(
+    result.message,
+    'All storyline are bypassed, if u want to restore the original progression. Please relogin'
+  );
   assert.strictEqual(result.error, null);
 });
 
@@ -457,11 +540,12 @@ test('the skip-a-gate buttons send their frames in order and then travel', async
   assert.deepStrictEqual(titan.waits, [1000, 1000]);
 });
 
-test('a skip button honours the private checkbox like the reference\'s own room suffix', async () => {
+test("a skip button honours the private checkbox like the reference's own room suffix", async () => {
   const game = fakeGame({ loader: { IsLoggedIn: true }, values: { 'world.strMapName': 'battleon' } });
   await travel.runButton(game, 'necrodungeon', { isPrivate: true, privateNumber: 99 });
   assert.deepStrictEqual(game.calls[game.calls.length - 1], {
-    name: 'Join', args: ['necrodungeon-99', 'Enter', 'Spawn']
+    name: 'Join',
+    args: ['necrodungeon-99', 'Enter', 'Spawn']
   });
 });
 
@@ -480,26 +564,26 @@ test('a frame the relay did not write is reported, rather than left looking sent
   assert.ok(result.error.indexOf(data.DOOMVAULT_ACHIEVEMENT) !== -1, result.error);
   assert.ok(/relay is off/i.test(result.error), result.error);
   // The client-side frames of the same button were still handed to the client, and are still shown.
-  assert.deepStrictEqual(game.frames.map(function (frame) { return frame.packet; }), [
-    travel.updateQuestPacket(20, 126),
-    data.DOOMVAULT_ACHIEVEMENT,
-    travel.updateQuestPacket(27, 127)
-  ]);
+  assert.deepStrictEqual(
+    game.frames.map(function (frame) {
+      return frame.packet;
+    }),
+    [travel.updateQuestPacket(20, 126), data.DOOMVAULT_ACHIEVEMENT, travel.updateQuestPacket(27, 127)]
+  );
 
   // With the relay writing, the same button reports nothing at all.
   const wired = fakeGame({ loader: { IsLoggedIn: true }, values: { 'world.strMapName': 'battleon' } });
   assert.strictEqual((await travel.runButton(wired, 'doomvaultb', {})).error, null);
 });
 
-test('Ultraboss & Daily loads the reference\'s own sixteen quest ids', async () => {
+test("Ultraboss & Daily loads the reference's own sixteen quest ids", async () => {
   const game = fakeGame({ loader: { IsLoggedIn: true } });
   const result = await travel.runButton(game, 'ultras', {});
 
-  assert.deepStrictEqual(data.ULTRA_QUESTS, [
-    8152, 8153, 8154, 9350, 9803, 1677, 1678,
-    8653, 9091,
-    8300, 8397, 8547, 8692, 8746, 9173, 10301
-  ]);
+  assert.deepStrictEqual(
+    data.ULTRA_QUESTS,
+    [8152, 8153, 8154, 9350, 9803, 1677, 1678, 8653, 9091, 8300, 8397, 8547, 8692, 8746, 9173, 10301]
+  );
   assert.deepStrictEqual(result.loaded, data.ULTRA_QUESTS.map(String));
   assert.deepStrictEqual(game.calls, [
     { name: 'IsLoggedIn', args: [] },

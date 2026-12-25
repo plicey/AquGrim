@@ -13,13 +13,13 @@ exports.dialogMessages = {
         expand(k.forward)   + ' / ' + expand(k.backward) + ' - Histórico em janelas de navegação.\n\n' +
         'Atalhos do jogo (se houver) aparecem abaixo.';
     },
-    helpAppDataPath     : "Pasta AppData para aquastar.json e SWF local opcional (pode mudar se o usuário mover o app): ",
+    helpAppDataPath     : "Pasta AppData para aquagrim.json e SWF local opcional (pode mudar se o usuário mover o app): ",
     helpCustomKeyPath  : "",
 
     aboutTitle     : "Sobre o AquGrim, versão: ",
-    aboutMessage   : "AquGrim é um cliente Flash de jogo.",
+    aboutMessage   : "AquGrim é um cliente de jogo para desktop.",
     aboutDetail    :
-        "Agradecimentos:\naquaspy\nElectron\nAdobe Flash Player\ne você pelo apoio.\n\nProjeto / releases: ",
+        "Agradecimentos:\naquaspy\nElectron\nMugetsu Web / Ruffle\ne você pelo apoio.\n\nProjeto / releases: ",
     aboutDebug     : "Informações para Debug",
 
     aboutGithubPrompt : "Releases do AquGrim",
@@ -70,7 +70,7 @@ exports.settingsMessages = {
     optionLabels: {
         appLanguage: "Idioma",
         customUrl: "URL customizada do jogo",
-        renderMode: "Renderizador de Flash",
+        renderMode: "Renderizador do jogo",
         gameQuality: "Qualidade do jogo",
         adaptiveResolution: "Reduzir resolução quando estiver lento",
         ruffleUpdateChannel: "Canal de Atualização do Ruffle",
@@ -81,8 +81,8 @@ exports.settingsMessages = {
     optionHints: {
         appLanguage: "Idioma da interface do AquGrim. É preciso reiniciar depois de mudar.",
         customUrl: "Carrega uma URL de SWF diferente da URL primária do jogo. Deixe vazio para o padrão. Ignorada se um arquivo SWF local (abaixo) estiver ativo.",
-        renderMode: "Qual runtime Flash carrega as janelas de jogo. Ao trocar para Ruffle, reinicie para aplicar.",
-        gameQuality: "Qualidade de renderização do Flash. Alta mantém o suavizado com menos trabalho que Máxima; Baixa é mais rápida e mais serrilhada. Recarregue a janela do jogo para aplicar.",
+        renderMode: "Qual runtime carrega as janelas de jogo. O Ruffle (Mugetsu Web) já vem incluído no AquGrim.",
+        gameQuality: "Qualidade de renderização. Alta mantém o suavizado com menos trabalho que Máxima; Baixa é mais rápida e mais serrilhada. Recarregue a janela do jogo para aplicar.",
         adaptiveResolution: "Reduz temporariamente a resolução quando o jogo está lento e a restaura quando o desempenho melhora.",
         ruffleUpdateChannel: "Latest usa a versão estável mais recente do Ruffle. Nightly inclui mudanças experimentais mais novas. Para aplicar uma troca de canal, feche o AquGrim completamente e abra-o novamente; não use somente o botão Reiniciar.",
         ruffleAutoUpdate: "Verifica o canal selecionado em segundo plano sempre que o AquGrim abre. O download é aplicado depois de reiniciar.",
@@ -111,7 +111,7 @@ exports.settingsMessages = {
     ruffleLatestLabel: "Latest (Estável)",
     ruffleNightlyLabel: "Nightly (Experimental)",
     ruffleFallbackLabel: "Fallback empacotado: ",
-    ruffleInactiveLabel: "O Ruffle não está ativo; Flash Player está selecionado.\n",
+    ruffleInactiveLabel: "O Ruffle não está ativo.\n",
     ruffleDownloadedLabel: "Versão baixada",
     ruffleBundledLabel: "Fallback empacotado",
     ruffleUpdateLabel: "Atualizar Ruffle",
@@ -128,7 +128,7 @@ exports.settingsMessages = {
     ruffleRestoreConfirm: "Restaurar a versão do Ruffle que veio com o AquGrim? Os arquivos de Ruffle baixados serão removidos depois de reiniciar.",
     ruffleRestoreMessage: "O Ruffle empacotado será restaurado ao reiniciar o AquGrim.",
     optionWarnings: {
-        renderMode: "Ruffle é um emulador de Flash experimental e de código aberto. Pode ser mais lento, menos estável, ou se comportar diferente do Flash Player real, principalmente em salas cheias. Trocar mesmo assim?",
+        renderMode: "Ruffle é um emulador de Flash experimental e de código aberto. Pode se comportar de forma diferente do Flash Player original, principalmente em salas cheias. Continuar?",
         enableDevTools: "Esta opção é para desenvolvedores. Players normalmente não precisam dela. Ativar mesmo assim?"
     }
 }

@@ -5,22 +5,31 @@ const guard = path.resolve(__dirname, '../../res/stdio.js');
 
 function run(closedStream, guarded, otherError) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['-e', `
+    const child = spawn(
+      process.execPath,
+      [
+        '-e',
+        `
       ${guarded ? `require(${JSON.stringify(guard)});` : ''}
       process.on('message', () => {
         ${otherError ? "process.stdout.emit('error', Object.assign(new Error('unexpected I/O failure'), {code:'EIO'}));" : `process.${closedStream}.write('startup log\\n');`}
         setTimeout(() => process.exit(0), 50);
       });
       process.send('ready');
-    `], { stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    `
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe', 'ipc'] }
+    );
     let errors = '';
-    child.stderr.on('data', data => { errors += data; });
+    child.stderr.on('data', (data) => {
+      errors += data;
+    });
     child.once('error', reject);
     child.once('message', () => {
       if (closedStream) child[closedStream].destroy();
       child.send('write');
     });
-    child.once('exit', code => resolve({ code, errors }));
+    child.once('exit', (code) => resolve({ code, errors }));
   });
 }
 

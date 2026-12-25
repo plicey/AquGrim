@@ -89,7 +89,7 @@ exports.enableSWFLogging = () => {
 }
 
 // Lets DevTools be opened on startup without needing an actual Debug build -
-// set via the "enableDevTools" flag in aquastar.json. See KEYBINDING.md.
+// set via the "enableDevTools" flag in aquagrim.json. See KEYBINDING.md.
 var isDevToolsEnabled = false;
 exports.isDevToolsEnabled = isDevToolsEnabled;
 exports.enableDevTools = () => {
@@ -211,7 +211,7 @@ exports.appLanguageChoices = [
     { id: 'pt-BR', label: 'Português (Brasil)' }
 ];
 
-// Non-keybind settings. Saved to the same aquastar.json file as the keybinds
+// Non-keybind settings. Saved to the same aquagrim.json file as the keybinds
 // above, but shown in the Settings screen as plain fields instead of recorders.
 const originalOptions = {
     // UI language: "system" follows OS; otherwise an explicit catalog id (en-US, pt-BR).

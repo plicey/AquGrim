@@ -20,20 +20,35 @@ function element(tag) {
     checked: false,
     dataset: {},
     attributes: {},
-    setAttribute: function (name, value) { el.attributes[name] = String(value); },
-    appendChild: function (child) { el.children.push(child); return child; },
-    addEventListener: function (type, fn) { (el.listeners[type] = el.listeners[type] || []).push(fn); },
-    querySelectorAll: function () { return []; }
+    setAttribute: function (name, value) {
+      el.attributes[name] = String(value);
+    },
+    appendChild: function (child) {
+      el.children.push(child);
+      return child;
+    },
+    addEventListener: function (type, fn) {
+      (el.listeners[type] = el.listeners[type] || []).push(fn);
+    },
+    querySelectorAll: function () {
+      return [];
+    }
   };
   Object.defineProperty(el, 'innerHTML', {
-    get: function () { return ''; },
-    set: function (value) { if (value === '') el.children = []; }
+    get: function () {
+      return '';
+    },
+    set: function (value) {
+      if (value === '') el.children = [];
+    }
   });
   return el;
 }
 
 function click(el) {
-  (el.listeners.click || []).forEach(function (fn) { fn({}); });
+  (el.listeners.click || []).forEach(function (fn) {
+    fn({});
+  });
 }
 
 // The pages run in their own vm realm, so an object they pass out has that realm's prototypes.
@@ -41,8 +56,21 @@ function plain(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-const IDS = ['list', 'rows', 'count', 'reject', 'rejectLabel', 'status', 'take', 'blacklist',
-  'clear', 'thName', 'thQty', 'thCategory', 'thFlags'];
+const IDS = [
+  'list',
+  'rows',
+  'count',
+  'reject',
+  'rejectLabel',
+  'status',
+  'take',
+  'blacklist',
+  'clear',
+  'thName',
+  'thQty',
+  'thCategory',
+  'thFlags'
+];
 
 function loadPage(bridge) {
   const source = fs.readFileSync(path.join(featureDir, 'drops.html'), 'utf8');
@@ -50,36 +78,49 @@ function loadPage(bridge) {
   assert.ok(script, 'no inline script in drops.html');
 
   const byId = {};
-  IDS.forEach(function (id) { byId[id] = element(); });
-  const headers = ['thName', 'thQty', 'thCategory', 'thFlags'].map(function (id) { return byId[id]; });
+  IDS.forEach(function (id) {
+    byId[id] = element();
+  });
+  const headers = ['thName', 'thQty', 'thCategory', 'thFlags'].map(function (id) {
+    return byId[id];
+  });
   const document = {
     title: '',
     getElementById: function (id) {
       assert.ok(byId[id], 'drops.html asks for a #' + id + ' that does not exist');
       return byId[id];
     },
-    createElement: function (tag) { return element(tag); },
-    querySelectorAll: function (selector) { return selector === 'thead th' ? headers : []; }
+    createElement: function (tag) {
+      return element(tag);
+    },
+    querySelectorAll: function (selector) {
+      return selector === 'thead th' ? headers : [];
+    }
   };
   vm.runInNewContext(script[1], { window: { aquastarDrops: bridge }, document: document, Object: Object });
   return { byId: byId, document: document, headers: headers };
 }
 
 function settled() {
-  return new Promise(function (resolve) { setTimeout(resolve, 0); });
+  return new Promise(function (resolve) {
+    setTimeout(resolve, 0);
+  });
 }
 
 function row(over) {
-  return Object.assign({
-    id: 10414,
-    name: 'Blinding Light of Destiny',
-    category: 'Sword',
-    isAcItem: false,
-    isMemberOnly: false,
-    quantity: 1,
-    takeable: true,
-    reason: null
-  }, over || {});
+  return Object.assign(
+    {
+      id: 10414,
+      name: 'Blinding Light of Destiny',
+      category: 'Sword',
+      isAcItem: false,
+      isMemberOnly: false,
+      quantity: 1,
+      takeable: true,
+      reason: null
+    },
+    over || {}
+  );
 }
 
 // A recorder for the preload surface: every call the page makes, and the answers it gets.
@@ -88,19 +129,36 @@ function fakeApi(state) {
   let onRows = function () {};
   return {
     calls: calls,
-    pushRows: function (next) { onRows(next); },
+    pushRows: function (next) {
+      onRows(next);
+    },
     getMessages: function () {
       calls.push('getMessages');
       return Promise.resolve({
-        title: 'DropList', name: 'Name', qty: 'Qty', category: 'Category',
-        flags: 'AC | Member', take: 'Take Drop', blacklist: 'Reject & Blacklist',
-        clear: 'Clear', rejectInGame: 'Reject ingame drop', count: 'Drop count :',
-        pickFirst: 'Select a drop first.', taken: 'Took {n} drop(s).',
-        cleared: 'Cleared.', rejectedN: 'Held {n} name(s) for this session.'
+        title: 'DropList',
+        name: 'Name',
+        qty: 'Qty',
+        category: 'Category',
+        flags: 'AC | Member',
+        take: 'Take Drop',
+        blacklist: 'Reject & Blacklist',
+        clear: 'Clear',
+        rejectInGame: 'Reject ingame drop',
+        count: 'Drop count :',
+        pickFirst: 'Select a drop first.',
+        taken: 'Took {n} drop(s).',
+        cleared: 'Cleared.',
+        rejectedN: 'Held {n} name(s) for this session.'
       });
     },
-    state: function () { calls.push('state'); return Promise.resolve(state()); },
-    watch: function () { calls.push('watch'); return Promise.resolve(state()); },
+    state: function () {
+      calls.push('state');
+      return Promise.resolve(state());
+    },
+    watch: function () {
+      calls.push('watch');
+      return Promise.resolve(state());
+    },
     take: function (names) {
       calls.push({ take: names });
       return Promise.resolve({ taken: names, failed: [] });
@@ -117,12 +175,24 @@ function fakeApi(state) {
       calls.push('clear');
       return Promise.resolve({ cleared: true, rows: [], count: 0 });
     },
-    onRows: function (listener) { onRows = listener; }
+    onRows: function (listener) {
+      onRows = listener;
+    }
   };
 }
 
-test('the drop page draws the reference\'s four columns and the count from its own label', async () => {
-  const api = fakeApi(function () { return { rows: [row({}), row({ id: 2, name: 'Quest Item', category: 'Quest Item', quantity: 3, isAcItem: true, isMemberOnly: true })], count: 2, rejecting: false, messages: {} }; });
+test("the drop page draws the reference's four columns and the count from its own label", async () => {
+  const api = fakeApi(function () {
+    return {
+      rows: [
+        row({}),
+        row({ id: 2, name: 'Quest Item', category: 'Quest Item', quantity: 3, isAcItem: true, isMemberOnly: true })
+      ],
+      count: 2,
+      rejecting: false,
+      messages: {}
+    };
+  });
   const page = loadPage(api);
   await settled();
 
@@ -143,17 +213,20 @@ test('the drop page draws the reference\'s four columns and the count from its o
   // Two rows, each with its four cells: the AC | Member cell is the reference's own words.
   const rows = page.byId.rows.children;
   assert.strictEqual(rows.length, 2);
-  const cells = rows[1].children.map(function (td) { return td.textContent; });
+  const cells = rows[1].children.map(function (td) {
+    return td.textContent;
+  });
   assert.deepStrictEqual(plain(cells), ['Quest Item', '3', 'Quest Item', 'AC | Yes']);
-  const free = rows[0].children.map(function (td) { return td.textContent; });
+  const free = rows[0].children.map(function (td) {
+    return td.textContent;
+  });
   assert.deepStrictEqual(plain(free), ['Blinding Light of Destiny', '1', 'Sword', 'No | Free']);
 });
 
-test('a row the player cannot take is drawn as blocked, with the game\'s own reason on it', async () => {
+test("a row the player cannot take is drawn as blocked, with the game's own reason on it", async () => {
   const api = fakeApi(function () {
     return {
-      rows: [row({})
-        , row({ id: 2, name: 'Full Bag Drop', takeable: false, reason: 'Item Inventory Full!' })],
+      rows: [row({}), row({ id: 2, name: 'Full Bag Drop', takeable: false, reason: 'Item Inventory Full!' })],
       count: 2,
       rejecting: false,
       messages: {}
@@ -173,14 +246,23 @@ test('a row the player cannot take is drawn as blocked, with the game\'s own rea
 });
 
 test('Take Drop asks for the rows the user selected, and nothing when none is', async () => {
-  const api = fakeApi(function () { return { rows: [row({})], count: 1, rejecting: false, messages: {} }; });
+  const api = fakeApi(function () {
+    return { rows: [row({})], count: 1, rejecting: false, messages: {} };
+  });
   const page = loadPage(api);
   await settled();
 
   click(page.byId.take);
   await settled();
-  assert.deepStrictEqual(plain(api.calls.filter(function (c) { return c.take; })), [],
-    'nothing is asked for while nothing is selected');
+  assert.deepStrictEqual(
+    plain(
+      api.calls.filter(function (c) {
+        return c.take;
+      })
+    ),
+    [],
+    'nothing is asked for while nothing is selected'
+  );
   assert.strictEqual(page.byId.status.textContent, 'Select a drop first.');
   assert.strictEqual(page.byId.status.className, 'err');
 
@@ -202,13 +284,17 @@ test('Take Drop asks for the rows the user selected, and nothing when none is', 
 });
 
 test('a partial answer never blanks the list', async () => {
-  const api = fakeApi(function () { return { rows: [row({})], count: 1, rejecting: false, messages: {} }; });
+  const api = fakeApi(function () {
+    return { rows: [row({})], count: 1, rejecting: false, messages: {} };
+  });
   const page = loadPage(api);
   await settled();
   click(page.byId.rows.children[0]);
 
   // A result that reports only what happened is not a new list.
-  api.take = function () { return Promise.resolve({ taken: ['Blinding Light of Destiny'], failed: [] }); };
+  api.take = function () {
+    return Promise.resolve({ taken: ['Blinding Light of Destiny'], failed: [] });
+  };
   click(page.byId.take);
   await settled();
   assert.strictEqual(page.byId.rows.children.length, 1, 'the row is still drawn');
@@ -216,12 +302,17 @@ test('a partial answer never blanks the list', async () => {
 });
 
 test('a take the game refused is reported with the reason, not as a success', async () => {
-  const api = fakeApi(function () { return { rows: [row({})], count: 1, rejecting: false, messages: {} }; });
+  const api = fakeApi(function () {
+    return { rows: [row({})], count: 1, rejecting: false, messages: {} };
+  });
   const page = loadPage(api);
   await settled();
   click(page.byId.rows.children[0]);
   api.take = function () {
-    return Promise.resolve({ taken: [], failed: [{ name: 'Blinding Light of Destiny', reason: 'Item Inventory Full!' }] });
+    return Promise.resolve({
+      taken: [],
+      failed: [{ name: 'Blinding Light of Destiny', reason: 'Item Inventory Full!' }]
+    });
   };
   click(page.byId.take);
   await settled();
@@ -231,21 +322,37 @@ test('a take the game refused is reported with the reason, not as a success', as
 });
 
 test('the reject tickbox and the two other buttons reach the window', async () => {
-  const api = fakeApi(function () { return { rows: [row({})], count: 1, rejecting: false, messages: {} }; });
+  const api = fakeApi(function () {
+    return { rows: [row({})], count: 1, rejecting: false, messages: {} };
+  });
   const page = loadPage(api);
   await settled();
 
   page.byId.reject.checked = true;
-  (page.byId.reject.listeners.change || []).forEach(function (fn) { fn({}); });
+  (page.byId.reject.listeners.change || []).forEach(function (fn) {
+    fn({});
+  });
   await settled();
-  assert.deepStrictEqual(plain(api.calls.filter(function (c) { return c.reject !== undefined; })),
-    [{ reject: true }]);
+  assert.deepStrictEqual(
+    plain(
+      api.calls.filter(function (c) {
+        return c.reject !== undefined;
+      })
+    ),
+    [{ reject: true }]
+  );
 
   click(page.byId.rows.children[0]);
   click(page.byId.blacklist);
   await settled();
-  assert.deepStrictEqual(plain(api.calls.filter(function (c) { return c.blacklist; })),
-    [{ blacklist: ['Blinding Light of Destiny'] }]);
+  assert.deepStrictEqual(
+    plain(
+      api.calls.filter(function (c) {
+        return c.blacklist;
+      })
+    ),
+    [{ blacklist: ['Blinding Light of Destiny'] }]
+  );
 
   click(page.byId.clear);
   await settled();
@@ -255,7 +362,9 @@ test('the reject tickbox and the two other buttons reach the window', async () =
 
 test('a row that has gone stops being selected, whichever way it went', async () => {
   let current = { rows: [row({}), row({ id: 2, name: 'Other' })], count: 2, rejecting: false, messages: {} };
-  const api = fakeApi(function () { return current; });
+  const api = fakeApi(function () {
+    return current;
+  });
   const page = loadPage(api);
   await settled();
 
@@ -271,11 +380,13 @@ test('a row that has gone stops being selected, whichever way it went', async ()
 });
 
 test('the page asks the window to watch only when it is loaded', async () => {
-  const api = fakeApi(function () { return { rows: [], count: 0, rejecting: false, messages: {} }; });
+  const api = fakeApi(function () {
+    return { rows: [], count: 0, rejecting: false, messages: {} };
+  });
   loadPage(api);
   await settled();
   // A page that never registers for rows is a list that silently stops updating.
-  assert.ok(api.calls.indexOf('watch') !== -1, 'the page subscribes to the window\'s rows');
+  assert.ok(api.calls.indexOf('watch') !== -1, "the page subscribes to the window's rows");
   assert.ok(api.calls.indexOf('getMessages') !== -1, 'the page reads its own words');
 });
 
@@ -283,19 +394,30 @@ test('the preload exposes exactly what the page asks for, and nothing else', () 
   const source = fs.readFileSync(path.join(featureDir, 'preload_drops.js'), 'utf8');
   const page = fs.readFileSync(path.join(featureDir, 'drops.html'), 'utf8');
   const used = [];
-  const calls = /api\.([A-Za-z]+)\(/g;
+  const calls = /api\s*\.\s*([A-Za-z]+)\s*\(/g;
   let match = calls.exec(page);
-  while (match) { used.push(match[1]); match = calls.exec(page); }
+  while (match) {
+    used.push(match[1]);
+    match = calls.exec(page);
+  }
   assert.ok(used.length >= 7, 'the page uses the api');
   used.forEach(function (name) {
-    assert.ok(new RegExp('\\b' + name + ':').test(source),
-      'the page calls api.' + name + ' and the preload does not expose it');
+    assert.ok(
+      new RegExp('\\b' + name + ':').test(source),
+      'the page calls api.' + name + ' and the preload does not expose it'
+    );
   });
   // And the other way round: nothing is exposed that no page uses.
   const exposed = [];
-  const declared = /\n\s{4}([A-Za-z]+):/g;
+  const declared = /\n\s{2}([A-Za-z]+):/g;
   let found = declared.exec(source);
-  while (found) { exposed.push(found[1]); found = declared.exec(source); }
-  assert.deepStrictEqual(exposed.slice().sort(), used.slice().sort(),
-    'the preload and the page disagree about the surface');
+  while (found) {
+    exposed.push(found[1]);
+    found = declared.exec(source);
+  }
+  assert.deepStrictEqual(
+    exposed.slice().sort(),
+    used.slice().sort(),
+    'the preload and the page disagree about the surface'
+  );
 });

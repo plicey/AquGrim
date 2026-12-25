@@ -16,9 +16,18 @@ const catalog = require('../../src/client/bot/command-catalog.js');
 function memoryStore() {
   let value = undefined;
   return {
-    read: function () { if (value === undefined) throw new Error('no store file yet'); return JSON.parse(JSON.stringify(value)); },
-    write: function (next) { value = JSON.parse(JSON.stringify(next)); return next; },
-    readOrCreate: function (create) { if (value === undefined) value = create(); return JSON.parse(JSON.stringify(value)); }
+    read: function () {
+      if (value === undefined) throw new Error('no store file yet');
+      return JSON.parse(JSON.stringify(value));
+    },
+    write: function (next) {
+      value = JSON.parse(JSON.stringify(next));
+      return next;
+    },
+    readOrCreate: function (create) {
+      if (value === undefined) value = create();
+      return JSON.parse(JSON.stringify(value));
+    }
   };
 }
 
@@ -70,8 +79,11 @@ test('a size outside the reference trackbar is clamped to the trackbar own range
 test('the customiser offers every command class the reference enumerates, plus its three extras', () => {
   const display = settings.create({ store: memoryStore() });
   const names = display.customisableNames();
-  assert.deepStrictEqual(names.slice(0, 3), ['Index', 'Variable', 'ExtendedVariable'],
-    'comboBox1 adds these three before the classes');
+  assert.deepStrictEqual(
+    names.slice(0, 3),
+    ['Index', 'Variable', 'ExtendedVariable'],
+    'comboBox1 adds these three before the classes'
+  );
   // Every IVBotCommand type: the command classes and the statement classes both implement it.
   assert.strictEqual(names.length, Object.keys(catalog.GROUPS).length + catalog.STATEMENTS.length + 3);
   assert.ok(names.indexOf('CmdJoin') !== -1);
@@ -81,7 +93,9 @@ test('the customiser offers every command class the reference enumerates, plus i
 test('Random Colors mixes every class halfway towards the RGB the form was given', () => {
   const display = settings.create({ store: memoryStore() });
   const random = Math.random;
-  Math.random = function () { return 0; };
+  Math.random = function () {
+    return 0;
+  };
   try {
     display.randomColours(255, 255, 255);
   } finally {
@@ -93,16 +107,26 @@ test('Random Colors mixes every class halfway towards the RGB the form was given
 });
 
 test('a store that will not parse falls back to the reference defaults instead of throwing', () => {
-  const broken = { read: function () { throw new Error('bad json'); },
-    write: function () { throw new Error('bad json'); },
-    readOrCreate: function () { throw new Error('bad json'); } };
+  const broken = {
+    read: function () {
+      throw new Error('bad json');
+    },
+    write: function () {
+      throw new Error('bad json');
+    },
+    readOrCreate: function () {
+      throw new Error('bad json');
+    }
+  };
   const display = settings.create({ store: broken });
   assert.strictEqual(display.colour('CmdRest'), 'FFDCDCDC');
   assert.strictEqual(display.commandsSize(), 60);
-  assert.doesNotThrow(function () { display.setColour('CmdRest', 'FF000000'); });
+  assert.doesNotThrow(function () {
+    display.setColour('CmdRest', 'FF000000');
+  });
 });
 
-test('the folder tree lists one level at a time: folders, then this folder\'s .gbot files', () => {
+test("the folder tree lists one level at a time: folders, then this folder's .gbot files", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aquastar-bottree-'));
   fs.mkdirSync(path.join(dir, 'Archmage'));
   fs.writeFileSync(path.join(dir, 'plain.gbot'), '{}');
@@ -110,13 +134,20 @@ test('the folder tree lists one level at a time: folders, then this folder\'s .g
   fs.writeFileSync(path.join(dir, 'Archmage', 'nested.gbot'), '{}');
 
   const roots = tree.list(dir);
-  assert.deepStrictEqual(roots, [
-    { name: 'Archmage', type: 'folder', lazy: 'Loading...' },
-    { name: 'plain.gbot', type: 'bot' }
-  ], 'AddTreeNodes: folders first, each with a Loading... child, then *.gbot only');
+  assert.deepStrictEqual(
+    roots,
+    [
+      { name: 'Archmage', type: 'folder', lazy: 'Loading...' },
+      { name: 'plain.gbot', type: 'bot' }
+    ],
+    'AddTreeNodes: folders first, each with a Loading... child, then *.gbot only'
+  );
 
-  assert.deepStrictEqual(tree.list(path.join(dir, 'Archmage')), [{ name: 'nested.gbot', type: 'bot' }],
-    'one level at a time: a folder\'s own contents, never the whole subtree');
+  assert.deepStrictEqual(
+    tree.list(path.join(dir, 'Archmage')),
+    [{ name: 'nested.gbot', type: 'bot' }],
+    "one level at a time: a folder's own contents, never the whole subtree"
+  );
   assert.deepStrictEqual(tree.list(path.join(dir, 'nope')), []);
   assert.strictEqual(tree.count(dir), 2, 'UpdateTree counts *.gbot across the whole subtree');
 });
@@ -145,8 +176,11 @@ test('Add folder makes the directory under the root, and refuses to escape it', 
   assert.strictEqual(fs.statSync(path.join(dir, 'Arcana')).isDirectory(), true);
   assert.strictEqual(tree.addFolder(dir, 'Arcana'), null, 'the reference only creates what is missing');
   assert.strictEqual(tree.addFolder(dir, ''), null);
-  assert.strictEqual(tree.addFolder(dir, path.join('..', 'escape')), null,
-    'a name that leaves the bots directory is refused');
+  assert.strictEqual(
+    tree.addFolder(dir, path.join('..', 'escape')),
+    null,
+    'a name that leaves the bots directory is refused'
+  );
   assert.strictEqual(fs.existsSync(path.join(path.dirname(dir), 'escape')), false);
 });
 

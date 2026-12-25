@@ -8,31 +8,31 @@ const fs = require('fs');
 const path = require('path');
 
 const FILES = [
-    '../../bot/auto-attack.js',
-    '../../bot/auto-attack-contract.js',
-    '../../bot/rotation-readiness.js',
-    '../../loader-surface.js',
-    'grammar.js',
-    'runner.js',
-    'page-agent.js'
+  '../../bot/auto-attack.js',
+  '../../bot/auto-attack-contract.js',
+  '../../bot/rotation-readiness.js',
+  '../../loader-surface.js',
+  'grammar.js',
+  'runner.js',
+  'page-agent.js'
 ];
 
 let cached = null;
 
 /** The source the platform injects into the game page, or '' when a file is unreadable. */
 function source() {
-    if (cached !== null) return cached;
-    try {
-        cached = FILES.map(function (file) {
-            return fs.readFileSync(path.join(__dirname, file), 'utf8');
-        }).join('\n;\n');
-    } catch (error) {
-        cached = '';
-    }
-    return cached;
+  if (cached !== null) return cached;
+  try {
+    cached = FILES.map(function (file) {
+      return fs.readFileSync(path.join(__dirname, file), 'utf8');
+    }).join('\n;\n');
+  } catch (error) {
+    cached = '';
+  }
+  return cached;
 }
 
 module.exports = {
-    source: source,
-    FILES: FILES
+  source: source,
+  FILES: FILES
 };

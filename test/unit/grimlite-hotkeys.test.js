@@ -20,19 +20,45 @@ const hotkeysModule = require(path.join(pluginRoot, 'features/hotkeys/hotkeys.js
 const actions = require(path.join(pluginRoot, 'features/hotkeys/actions.js'));
 
 const ACTION_LABELS = [
-  'Start/Stop Bot', 'Show Bot', 'Show Hotkeys', 'Show Loaders', 'Show Packet Logger',
-  'Show Packet Spammer', 'Show Packet Tamperer', 'Show Fast Travels', 'Show Maid',
-  'Start/Stop Maid', 'Change Launcher Skin', 'Cancel Target', 'Minimize to tray', 'Show Bank',
-  'Show Cosmetics form', 'Show Logs', 'Show Notepad', 'Load Hair shop', 'Load Armor Customizer',
-  'Toggle Options', 'Show DropUi', 'Show Swf Dev test', 'Start/Stop AutoAttack'
+  'Start/Stop Bot',
+  'Show Bot',
+  'Show Hotkeys',
+  'Show Loaders',
+  'Show Packet Logger',
+  'Show Packet Spammer',
+  'Show Packet Tamperer',
+  'Show Fast Travels',
+  'Show Maid',
+  'Start/Stop Maid',
+  'Change Launcher Skin',
+  'Cancel Target',
+  'Minimize to tray',
+  'Show Bank',
+  'Show Cosmetics form',
+  'Show Logs',
+  'Show Notepad',
+  'Load Hair shop',
+  'Load Armor Customizer',
+  'Toggle Options',
+  'Show DropUi',
+  'Show Swf Dev test',
+  'Start/Stop AutoAttack'
 ];
 
 function memoryStore(initial) {
   let value = initial;
   return {
-    read: function () { return value; },
-    write: function (next) { value = next; return value; },
-    readOrCreate: function (make) { if (value === undefined) value = make(); return value; }
+    read: function () {
+      return value;
+    },
+    write: function (next) {
+      value = next;
+      return value;
+    },
+    readOrCreate: function (make) {
+      if (value === undefined) value = make();
+      return value;
+    }
   };
 }
 
@@ -45,14 +71,18 @@ function fakeShortcuts() {
       live[accelerator] = { fn: fn, fired: 0 };
       return true;
     },
-    unregister: function (accelerator) { delete live[accelerator]; },
+    unregister: function (accelerator) {
+      delete live[accelerator];
+    },
     // What a real keypress does.
     press: function (accelerator) {
       if (!live[accelerator]) return null;
       live[accelerator].fired++;
       return live[accelerator].fn();
     },
-    keys: function () { return Object.keys(live); }
+    keys: function () {
+      return Object.keys(live);
+    }
   };
 }
 
@@ -65,34 +95,52 @@ function createHotkeys(deps) {
     store: deps.store || memoryStore(undefined),
     localShortcuts: local,
     globalShortcuts: global,
-    openWindow: function (id) { opened.push(id); return { ok: true, id: id }; },
+    openWindow: function (id) {
+      opened.push(id);
+      return { ok: true, id: id };
+    },
     // The windows this plugin has registered right now (windows.js is the only list).
-    windowIds: deps.windowIds || ['grimlite-parity-hotkeys', 'grimlite-parity-notepad',
-      'grimlite-parity-devtest', 'grimlite-parity-packet-logger', 'grimlite-parity-logs'],
+    windowIds: deps.windowIds || [
+      'grimlite-parity-hotkeys',
+      'grimlite-parity-notepad',
+      'grimlite-parity-devtest',
+      'grimlite-parity-packet-logger',
+      'grimlite-parity-logs'
+    ],
     takenKeys: deps.takenKeys || [],
     platform: deps.platform || {
-      showMainWindow: function () { opened.push('main-window'); },
-      toggleMainWindow: function () { opened.push('main-window-toggle'); }
+      showMainWindow: function () {
+        opened.push('main-window');
+      },
+      toggleMainWindow: function () {
+        opened.push('main-window-toggle');
+      }
     },
-    gameCalls: deps.gameCalls || { call: function () { return Promise.resolve({ ok: true, value: null }); } },
+    gameCalls: deps.gameCalls || {
+      call: function () {
+        return Promise.resolve({ ok: true, value: null });
+      }
+    },
     log: function () {}
   });
   return { feature: feature, local: local, global: global, opened: opened };
 }
 
-test('the action vocabulary is the reference\'s, in the reference\'s own order', () => {
+test("the action vocabulary is the reference's, in the reference's own order", () => {
   assert.deepStrictEqual(
-    actions.ACTIONS.map(function (a) { return a.label; }),
+    actions.ACTIONS.map(function (a) {
+      return a.label;
+    }),
     ACTION_LABELS
   );
   // The index is what a saved hotkey stores, so the order is the file format.
   actions.ACTIONS.forEach(function (action, index) {
     assert.strictEqual(actions.byIndex(index).label, action.label);
   });
-  assert.strictEqual(actions.byIndex(23), null, 'the reference\'s unreachable 24th delegate is not shipped');
+  assert.strictEqual(actions.byIndex(23), null, "the reference's unreachable 24th delegate is not shipped");
 });
 
-test('the key picker offers the reference\'s single keys, and nothing with a modifier', () => {
+test("the key picker offers the reference's single keys, and nothing with a modifier", () => {
   assert.deepStrictEqual(actions.KEYS.slice(0, 5), ['Escape', 'Left', 'Up', 'Right', 'Down']);
   assert.deepStrictEqual(actions.KEYS.slice(5, 15), ['D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9']);
   assert.deepStrictEqual(actions.KEYS.slice(15, 16), ['A']);
@@ -104,7 +152,7 @@ test('the key picker offers the reference\'s single keys, and nothing with a mod
   });
 });
 
-test('the reference\'s key names translate to what this app\'s shortcut layer takes', () => {
+test("the reference's key names translate to what this app's shortcut layer takes", () => {
   assert.strictEqual(actions.acceleratorFor('D0'), '0');
   assert.strictEqual(actions.acceleratorFor('D9'), '9');
   assert.strictEqual(actions.acceleratorFor('A'), 'A');
@@ -124,15 +172,13 @@ test('the set ships empty, as it does upstream', () => {
   assert.deepStrictEqual(run.global.keys(), []);
 });
 
-test('binding a key stores the reference\'s record and installs it', () => {
+test("binding a key stores the reference's record and installs it", () => {
   const run = createHotkeys();
   const bound = run.feature.bind('D1', 3);
   assert.strictEqual(bound.ok, true, bound.error);
 
   // Hotkey.cs's own shape: Text, Key (the .NET Keys name), ActionIndex.
-  assert.deepStrictEqual(run.feature.list(), [
-    { Text: 'D1: Show Loaders', Key: 'D1', ActionIndex: 3 }
-  ]);
+  assert.deepStrictEqual(run.feature.list(), [{ Text: 'D1: Show Loaders', Key: 'D1', ActionIndex: 3 }]);
   assert.deepStrictEqual(run.local.keys(), ['1']);
 
   run.feature.bind('B', 1);
@@ -191,7 +237,10 @@ test('the actions this port can already do reach the game or the window they nam
   const calls = [];
   const run = createHotkeys({
     gameCalls: {
-      call: function (name, args) { calls.push([name, args]); return Promise.resolve({ ok: true, value: null }); }
+      call: function (name, args) {
+        calls.push([name, args]);
+        return Promise.resolve({ ok: true, value: null });
+      }
     }
   });
 
@@ -252,15 +301,36 @@ test('the live shell actions reach the bot, auto attack, Maid, launcher skin and
   const done = [];
   const run = createHotkeys({
     platform: {
-      toggleBot: function () { done.push('bot'); return { ok: true }; },
-      toggleAutoAttack: function () { done.push('auto'); return { ok: true }; },
-      toggleMaid: function () { done.push('maid'); return { ok: true }; },
-      toggleLauncherSkin: function () { done.push('skin'); return { ok: true }; },
-      toggleMainWindow: function () { done.push('tray'); return { ok: true }; }
+      toggleBot: function () {
+        done.push('bot');
+        return { ok: true };
+      },
+      toggleAutoAttack: function () {
+        done.push('auto');
+        return { ok: true };
+      },
+      toggleMaid: function () {
+        done.push('maid');
+        return { ok: true };
+      },
+      toggleLauncherSkin: function () {
+        done.push('skin');
+        return { ok: true };
+      },
+      toggleMainWindow: function () {
+        done.push('tray');
+        return { ok: true };
+      }
     }
   });
 
-  const cases = [[0, '1', 'bot'], [9, '2', 'maid'], [10, '3', 'skin'], [12, '4', 'tray'], [22, '5', 'auto']];
+  const cases = [
+    [0, '1', 'bot'],
+    [9, '2', 'maid'],
+    [10, '3', 'skin'],
+    [12, '4', 'tray'],
+    [22, '5', 'auto']
+  ];
   for (const one of cases) {
     assert.strictEqual(run.feature.bind('D' + one[1], one[0]).ok, true);
     const layer = one[0] === 12 ? run.global : run.local;
@@ -285,7 +355,9 @@ test('a bare modifier is refused with the reason this app cannot register it', (
 
 test('a shortcut layer that refuses a key is reported, and nothing is remembered', () => {
   const run = createHotkeys();
-  run.local.register = function () { return false; };
+  run.local.register = function () {
+    return false;
+  };
   const refused = run.feature.bind('G', 1);
   assert.strictEqual(refused.ok, false);
   assert.ok(refused.error, 'a refusal must say something');
@@ -305,7 +377,7 @@ test('the bindings survive a restart', () => {
   assert.deepStrictEqual(second.local.keys(), ['3']);
 });
 
-test('what the window reads is what it writes: one list, the reference\'s records', async () => {
+test("what the window reads is what it writes: one list, the reference's records", async () => {
   const store = memoryStore(undefined);
   const run = createHotkeys({ store: store });
   await run.feature.bind('Z', 0);
@@ -336,9 +408,7 @@ test('Add and Remove only change the list; Save is the one write', () => {
   run.feature.bind('D1', 3);
   const saved = run.feature.save();
   assert.strictEqual(saved.ok, true);
-  assert.deepStrictEqual(store.read(), [
-    { Text: 'D1: Show Loaders', Key: 'D1', ActionIndex: 3 }
-  ]);
+  assert.deepStrictEqual(store.read(), [{ Text: 'D1: Show Loaders', Key: 'D1', ActionIndex: 3 }]);
 });
 
 test('the reference hotkeys.json is imported when the plugin store has no list yet', () => {
@@ -356,7 +426,9 @@ test('the reference hotkeys.json is imported when the plugin store has no list y
     },
     localShortcuts: fakeShortcuts(),
     globalShortcuts: fakeShortcuts(),
-    openWindow: function () { return {}; },
+    openWindow: function () {
+      return {};
+    },
     windowIds: [],
     takenKeys: [],
     log: function () {}

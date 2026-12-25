@@ -34,8 +34,10 @@ function walk(dir, out) {
 test('every bot in the reference corpus parses, and re-serialises to the bytes it came from', () => {
   const root = corpusRoot();
   if (!root) {
-    console.log('  (skip corpus assert: no reference clone on this machine; ' +
-      'set GRIMLITE_CORPUS=/path/to/Resources/Bots to run it)');
+    console.log(
+      '  (skip corpus assert: no reference clone on this machine; ' +
+        'set GRIMLITE_CORPUS=/path/to/Resources/Bots to run it)'
+    );
     return;
   }
 
@@ -52,9 +54,7 @@ test('every bot in the reference corpus parses, and re-serialises to the bytes i
     }
     // The line ending is the file's own: the corpus is mixed (the reference writes through
     // .NET), so a rewrite that forced one would not be byte-exact for half of it.
-    const eol = text.indexOf('\r\n') !== -1 && text.indexOf('\n') === text.indexOf('\r\n') + 1
-      ? '\r\n'
-      : '\n';
+    const eol = text.indexOf('\r\n') !== -1 && text.indexOf('\n') === text.indexOf('\r\n') + 1 ? '\r\n' : '\n';
     const rewritten = bots.serializeBot(result.bot, { eol: eol });
     if (rewritten !== text) {
       failures.push(path.relative(root, file) + ': rewrite is not byte-identical');
@@ -90,9 +90,11 @@ test('every $type the writer can emit is one the reference client resolves', () 
   })(path.join(sourceRoot, 'Grimoire'));
   const all = csharp.join('\n');
 
-  const corpus = walk(root, []).map(function (file) {
-    return fs.readFileSync(file, 'utf8');
-  }).join('\n');
+  const corpus = walk(root, [])
+    .map(function (file) {
+      return fs.readFileSync(file, 'utf8');
+    })
+    .join('\n');
 
   const unresolved = [];
   Object.keys(bots.WRITE_ALWAYS).forEach(function (type) {
@@ -103,8 +105,7 @@ test('every $type the writer can emit is one the reference client resolves', () 
     unresolved.push(type);
   });
 
-  assert.deepStrictEqual(unresolved, [],
-    'a type this writer emits is in neither the corpus nor the C# declarations');
+  assert.deepStrictEqual(unresolved, [], 'a type this writer emits is in neither the corpus nor the C# declarations');
   // the C# really was read, or the check above would pass on an empty string
   assert.ok(all.length > 100000, 'expected to read the reference C# tree, read ' + all.length + ' chars');
   assert.strictEqual(bots.CONFIGURATION_TYPE.split(',')[0].split('.').pop(), 'Configuration');
@@ -117,8 +118,16 @@ test('the corpus covers the shapes the ticket names, so a green run means someth
     return;
   }
   const files = walk(root, []);
-  const seen = { nested: false, labelSkill: false, safeSkill: false, plainSkill: false, compressed: false,
-    dropDelay: false, reloginEvery: false, wrappedList: false };
+  const seen = {
+    nested: false,
+    labelSkill: false,
+    safeSkill: false,
+    plainSkill: false,
+    compressed: false,
+    dropDelay: false,
+    reloginEvery: false,
+    wrappedList: false
+  };
 
   files.forEach(function (file) {
     if (path.relative(root, file).split(path.sep).length > 2) seen.nested = true;

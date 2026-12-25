@@ -5,34 +5,48 @@ function expand (keyb) {if(Array.isArray(keyb)) return keyb.join(', '); else ret
 
 exports.dialogMessages = {
     helpDetailExtra: function (k) {
-        function expand(keyb) {
-            if (Array.isArray(keyb)) return keyb.join('');
-            return keyb || '';
-        }
-        return '' +
-            '' +
-            expand(k.grimliteBank) + '' +
-            expand(k.grimliteLoaders) + '' +
-            '' +
-            expand(k.grimliteBotManager) + '' +
-            expand(k.grimliteEyedropper) + '' +
-            expand(k.grimliteNotepad) + '' +
-            expand(k.grimliteAbout) + '' +
-            '' +
-            '' +
-            '' +
-            expand(k.grimliteParityDevTest) + '' +
-            '' +
-            expand(k.grimliteOptions) + '' +
-            expand(k.grimliteHotkeys) + '' +
-            expand(k.grimliteDrop) + '' +
-            expand(k.grimliteFastTravels) + '' +
-            expand(k.grimliteMaid) + '' +
-            '' +
-            '' +
-            '' +
-            '' +
-            '';
+    function expand(keyb) {
+      if (Array.isArray(keyb)) return keyb.join('');
+      return keyb || '';
+    }
+    return (
+      '' +
+      '' +
+      expand(k.grimliteBank) +
+      '' +
+      expand(k.grimliteLoaders) +
+      '' +
+      '' +
+      expand(k.grimliteBotManager) +
+      '' +
+      expand(k.grimliteEyedropper) +
+      '' +
+      expand(k.grimliteNotepad) +
+      '' +
+      expand(k.grimliteAbout) +
+      '' +
+      '' +
+      '' +
+      '' +
+      expand(k.grimliteParityDevTest) +
+      '' +
+      '' +
+      expand(k.grimliteOptions) +
+      "" +
+      expand(k.grimliteHotkeys) +
+      '' +
+      expand(k.grimliteDrop) +
+      '' +
+      expand(k.grimliteFastTravels) +
+      '' +
+      expand(k.grimliteMaid) +
+      '' +
+      '' +
+      '' +
+      '' +
+      '' +
+      ''
+    );
     }
 };
 

@@ -36,9 +36,15 @@ function fakeGame(answers, options) {
         return Promise.reject(new Error('no helper named "' + name + '" is implemented'));
       }
       if (surface.implemented().indexOf(name) === -1) {
-        return Promise.reject(new Error('"' + name + '" is part of the reference client\'s own ' +
-          'loader rather than the game, and this bridge does not implement it: ' +
-          ((surface.SURFACE[name] && surface.SURFACE[name].why) || '')));
+        return Promise.reject(
+          new Error(
+            '"' +
+              name +
+              '" is part of the reference client\'s own ' +
+              'loader rather than the game, and this bridge does not implement it: ' +
+              ((surface.SURFACE[name] && surface.SURFACE[name].why) || '')
+          )
+        );
       }
       const answer = Object.prototype.hasOwnProperty.call(known, name) ? known[name] : null;
       // A function answer is called, so a test can script state that changes under the bot.
@@ -62,16 +68,28 @@ function fakeGame(answers, options) {
     },
     answers: known,
     asked: function () {
-      return calls.filter(function (c) { return c.door === 'loaderCall'; })
-        .map(function (c) { return c.name; });
+      return calls
+        .filter(function (c) {
+          return c.door === 'loaderCall';
+        })
+        .map(function (c) {
+          return c.name;
+        });
     },
     argsFor: function (name) {
-      const hit = calls.filter(function (c) { return c.door === 'loaderCall' && c.name === name; })[0];
+      const hit = calls.filter(function (c) {
+        return c.door === 'loaderCall' && c.name === name;
+      })[0];
       return hit ? hit.args : null;
     },
     paths: function () {
-      return calls.filter(function (c) { return c.door === 'call' && c.name === 'getGameObject'; })
-        .map(function (c) { return c.args[0]; });
+      return calls
+        .filter(function (c) {
+          return c.door === 'call' && c.name === 'getGameObject';
+        })
+        .map(function (c) {
+          return c.args[0];
+        });
     }
   };
   return game;
@@ -88,25 +106,42 @@ async function run(className, properties, answers, options) {
     loaderCall: game.loaderCall,
     call: game.call,
     sendFrame: game.sendFrame,
-    sleep: function (ms) { slept.push(ms); return Promise.resolve(); },
-    log: function (line) { logs.push(line); },
+    sleep: function (ms) {
+      slept.push(ms);
+      return Promise.resolve();
+    },
+    log: function (line) {
+      logs.push(line);
+    },
     config: config
   });
   const handler = items.handlers(access)[className];
   assert.strictEqual(typeof handler, 'function', className + ' has no handler');
   const context = {
-    sleep: function (ms) { slept.push(ms); return Promise.resolve(); },
-    log: function (line) { logs.push(line); },
-    resolve: function (value) { return String(value === undefined || value === null ? '' : value); },
-    config: function () { return config; },
-    setConfig: function (key, value) { config[key] = value; },
-    running: function () { return opts.running === undefined ? true : opts.running; }
+    sleep: function (ms) {
+      slept.push(ms);
+      return Promise.resolve();
+    },
+    log: function (line) {
+      logs.push(line);
+    },
+    resolve: function (value) {
+      return String(value === undefined || value === null ? '' : value);
+    },
+    config: function () {
+      return config;
+    },
+    setConfig: function (key, value) {
+      config[key] = value;
+    },
+    running: function () {
+      return opts.running === undefined ? true : opts.running;
+    }
   };
   if (opts.setEntries) context.setEntries = opts.setEntries;
   const outcome = await handler(context, command(className, properties));
   return { outcome: outcome, slept: slept, logs: logs, config: config, access: access, game: game };
 }
-
 
 // ---------------------------------------------------------------------------- the vocabulary
 
@@ -115,7 +150,9 @@ test('every item and quest command class the reference declares has a handler', 
   const wanted = Object.keys(catalog.GROUPS).filter(function (className) {
     return catalog.GROUPS[className] === 'Item' || catalog.GROUPS[className] === 'Quest';
   });
-  const missing = wanted.filter(function (className) { return !table[className]; });
+  const missing = wanted.filter(function (className) {
+    return !table[className];
+  });
   assert.deepStrictEqual(missing, [], 'these are declared and unhandled');
   assert.ok(wanted.length >= 17, 'expected the full Item and Quest vocabulary, found ' + wanted.length);
 });
@@ -127,8 +164,15 @@ test('the one item command spec #19 puts out of scope is refused by name, not sk
   // and the row says where the reference goes instead of failing silently.
   const table = items.handlers(items.createAccess({}));
   assert.strictEqual(typeof table.CmdBuyBack, 'function');
-  return table.CmdBuyBack({ log: function (line) { assert.ok(/buy-back/i.test(line), line); assert.ok(/account/.test(line), line); } },
-    command('CmdBuyBack', { ItemName: 'Iron Sword' }));
+  return table.CmdBuyBack(
+    {
+      log: function (line) {
+        assert.ok(/buy-back/i.test(line), line);
+        assert.ok(/account/.test(line), line);
+      }
+    },
+    command('CmdBuyBack', { ItemName: 'Iron Sword' })
+  );
 });
 
 test('every loader name the handlers ask for is one the surface implements', () => {
@@ -141,9 +185,12 @@ test('every loader name the handlers ask for is one the surface implements', () 
   used.forEach(function (name) {
     assert.ok(name, 'a recorded body needs a name');
     assert.ok(surface.SURFACE[name], name + ' is not a name the reference loader registers');
-    assert.ok(answered.indexOf(name) !== -1,
-      name + ' must be implemented, not refused: ' +
-      ((surface.SURFACE[name] && surface.SURFACE[name].why) || 'no reason recorded'));
+    assert.ok(
+      answered.indexOf(name) !== -1,
+      name +
+        ' must be implemented, not refused: ' +
+        ((surface.SURFACE[name] && surface.SURFACE[name].why) || 'no reason recorded')
+    );
     assert.ok(items.LOADER_BODIES[name].body, name + ' records no loader body');
   });
 });
@@ -156,15 +203,26 @@ test('the item access reaches the game through loaderCall and the generic callba
     'world.shopinfo.items': [{ sName: 'Iron Sword', ItemID: 1, iQty: 1, iStk: 10, iCost: 0 }]
   });
   const access = items.createAccess({
-    loaderCall: game.loaderCall, call: game.call, sleep: function () { return Promise.resolve(); }
+    loaderCall: game.loaderCall,
+    call: game.call,
+    sleep: function () {
+      return Promise.resolve();
+    }
   });
   assert.strictEqual(await access.ask('IsLoggedIn', []), true);
   await access.shopItems();
-  assert.deepStrictEqual(game.paths(), ['world.shopinfo.items'],
-    'a GAME_READS path goes through getGameObject with the path the row records');
-  const calls = game.calls.filter(function (c) { return c.door === 'call'; });
+  assert.deepStrictEqual(
+    game.paths(),
+    ['world.shopinfo.items'],
+    'a GAME_READS path goes through getGameObject with the path the row records'
+  );
+  const calls = game.calls.filter(function (c) {
+    return c.door === 'call';
+  });
   assert.deepStrictEqual(calls[0], {
-    door: 'call', name: 'getGameObject', args: ['world.shopinfo.items']
+    door: 'call',
+    name: 'getGameObject',
+    args: ['world.shopinfo.items']
   });
   // Zero-argument game functions use callGameFunction0, with arguments callGameFunction - the
   // split the reference loader itself makes (Flash.CallGameFunction2 vs CallGameFunction0).
@@ -206,10 +264,16 @@ test('the routes that are not loader names are recorded with why they are not', 
 
 test('a want that is in neither table is refused rather than answered', async () => {
   const access = items.createAccess({
-    loaderCall: function () { throw new Error('must not be called'); },
-    call: function () { throw new Error('must not be called'); }
+    loaderCall: function () {
+      throw new Error('must not be called');
+    },
+    call: function () {
+      throw new Error('must not be called');
+    }
   });
-  await assert.rejects(function () { return access.ask('TeleportToPony', []); }, /TeleportToPony/);
+  await assert.rejects(function () {
+    return access.ask('TeleportToPony', []);
+  }, /TeleportToPony/);
 });
 
 // ---------------------------------------------------------------------------- buying and loading
@@ -218,29 +282,38 @@ test('a want that is in neither table is refused rather than answered', async ()
 function shopGame(options) {
   const opts = options || {};
   const bag = opts.bag ? opts.bag.slice() : [];
-  return fakeGame({
-    IsLoggedIn: true,
-    IsActionAvailable: true,
-    IsShopLoaded: true,
-    State: 1,
-    LoadShop: function () { return null; },
-    BuyItemQty: function (args) {
-      bag.push({ sName: args[0], ItemID: 1, iQty: (Number(args[1]) || 0) });
-      return null;
+  return fakeGame(
+    {
+      IsLoggedIn: true,
+      IsActionAvailable: true,
+      IsShopLoaded: true,
+      State: 1,
+      LoadShop: function () {
+        return null;
+      },
+      BuyItemQty: function (args) {
+        bag.push({ sName: args[0], ItemID: 1, iQty: Number(args[1]) || 0 });
+        return null;
+      },
+      BuyItemQtyById: function () {
+        bag.push({ sName: 'Iron Sword', ItemID: 1, iQty: 1 });
+        return null;
+      },
+      'world.shopinfo.items': [{ sName: 'Iron Sword', ItemID: 1, iQty: 1, iStk: 10, iCost: 0 }],
+      GetInventoryItems: function () {
+        return bag.slice();
+      },
+      GetInventoryItemByName: function (args) {
+        const want = String(args[0]).toLowerCase();
+        return (
+          bag.slice().filter(function (i) {
+            return String(i.sName).toLowerCase() === want;
+          })[0] || null
+        );
+      }
     },
-    BuyItemQtyById: function () {
-      bag.push({ sName: 'Iron Sword', ItemID: 1, iQty: 1 });
-      return null;
-    },
-    'world.shopinfo.items': [{ sName: 'Iron Sword', ItemID: 1, iQty: 1, iStk: 10, iCost: 0 }],
-    GetInventoryItems: function () { return bag.slice(); },
-    GetInventoryItemByName: function (args) {
-      const want = String(args[0]).toLowerCase();
-      return bag.slice().filter(function (i) {
-        return String(i.sName).toLowerCase() === want;
-      })[0] || null;
-    }
-  }, opts);
+    opts
+  );
 }
 
 test('CmdBuy sends the name and quantity the reference sends, after the shop load it always makes', async () => {
@@ -248,12 +321,26 @@ test('CmdBuy sends the name and quantity the reference sends, after the shop loa
   // IsShopLoaded (interval 500), then Shop.BuyItemQty(name, qty).
   const game = shopGame();
   const r = await run('CmdBuy', { ShopId: 12, ItemName: 'Iron Sword', Qty: 3 }, null, { game: game });
-  assert.deepStrictEqual(game.asked(), [
-    'IsActionAvailable', 'IsActionAvailable', 'State', 'IsLoggedIn', 'LoadShop', 'IsShopLoaded',
-    'GetInventoryItemByName', 'BuyItemQty', 'GetInventoryItemByName'
-  ], 'the reference order, and nothing else');
-  assert.deepStrictEqual(game.argsFor('BuyItemQty'), ['Iron Sword', '3'],
-    'Shop.BuyItemQty hands over the name and the quantity as a string');
+  assert.deepStrictEqual(
+    game.asked(),
+    [
+      'IsActionAvailable',
+      'IsActionAvailable',
+      'State',
+      'IsLoggedIn',
+      'LoadShop',
+      'IsShopLoaded',
+      'GetInventoryItemByName',
+      'BuyItemQty',
+      'GetInventoryItemByName'
+    ],
+    'the reference order, and nothing else'
+  );
+  assert.deepStrictEqual(
+    game.argsFor('BuyItemQty'),
+    ['Iron Sword', '3'],
+    'Shop.BuyItemQty hands over the name and the quantity as a string'
+  );
   assert.deepStrictEqual(game.argsFor('LoadShop'), ['12']);
   assert.deepStrictEqual(r.logs, []);
 });
@@ -265,16 +352,26 @@ test('CmdBuy polls IsShopLoaded at the reference interval until the shop answers
   const game = fakeGame({
     IsLoggedIn: true,
     IsActionAvailable: true,
-    LoadShop: function () { return null; },
-    IsShopLoaded: function () { polls++; return polls > 1; },
-    GetInventoryItems: function () { return []; },
-    GetInventoryItemByName: function () { return null; },
-    BuyItemQty: function () { return null; },
+    LoadShop: function () {
+      return null;
+    },
+    IsShopLoaded: function () {
+      polls++;
+      return polls > 1;
+    },
+    GetInventoryItems: function () {
+      return [];
+    },
+    GetInventoryItemByName: function () {
+      return null;
+    },
+    BuyItemQty: function () {
+      return null;
+    },
     'world.shopinfo.items': [{ sName: 'Iron Sword', ItemID: 1, iQty: 1, iStk: 10, iCost: 0 }]
   });
   const r = await run('CmdBuy', { ShopId: 3, ItemName: 'Iron Sword', Qty: 1 }, null, { game: game });
-  assert.ok(r.slept.indexOf(500) !== -1, 'the poll interval is the reference 500: ' +
-    JSON.stringify(r.slept));
+  assert.ok(r.slept.indexOf(500) !== -1, 'the poll interval is the reference 500: ' + JSON.stringify(r.slept));
   assert.ok(polls >= 2, 'the wait ran until the shop answered');
 });
 
@@ -289,8 +386,11 @@ test('CmdBuy by id sends the id triple, and resolves its maximum from the shop r
   // the row: iStk 10 with nothing owned and iQty 1 is ten buys.
   const max = shopGame();
   await run('CmdBuy', { ShopId: 1, ByID: true, ItemId: 1, ShopItemId: 0, Qty: -1 }, null, { game: max });
-  assert.deepStrictEqual(max.argsFor('BuyItemQtyById'), ['10', '1', '0'],
-    'MaximumShopBuys was resolved before the buy went out');
+  assert.deepStrictEqual(
+    max.argsFor('BuyItemQtyById'),
+    ['10', '1', '0'],
+    'MaximumShopBuys was resolved before the buy went out'
+  );
 });
 
 test('a maximum buy the shop cannot satisfy is skipped in the reference own words', async () => {
@@ -299,9 +399,12 @@ test('a maximum buy the shop cannot satisfy is skipped in the reference own word
   const game = shopGame({ bag: [{ sName: 'Iron Sword', ItemID: 1, iQty: 10 }] });
   const r = await run('CmdBuy', { ShopId: 1, ItemName: 'Iron Sword', Qty: -1 }, null, { game: game });
   assert.strictEqual(game.argsFor('BuyItemQty'), null, 'nothing may be bought');
-  assert.ok(r.logs.some(function (line) {
-    return line === '[MaxBuy] Buy skipped due to max/requirement not meet';
-  }), JSON.stringify(r.logs));
+  assert.ok(
+    r.logs.some(function (line) {
+      return line === '[MaxBuy] Buy skipped due to max/requirement not meet';
+    }),
+    JSON.stringify(r.logs)
+  );
 });
 
 test('CmdBuyFast buys without loading a shop, which is the whole difference between the two', async () => {
@@ -319,14 +422,20 @@ test('CmdLoad waits both locks and exits combat; CmdLoadTravel waits one and doe
   // difference is the point of having both, so it is what is asserted.
   const load = shopGame();
   await run('CmdLoad', { ShopId: 5 }, null, { game: load });
-  assert.deepStrictEqual(load.asked().slice(0, 3), ['IsActionAvailable', 'IsActionAvailable', 'State'],
-    'CmdLoad takes both locks, then asks the game whether it is in combat');
+  assert.deepStrictEqual(
+    load.asked().slice(0, 3),
+    ['IsActionAvailable', 'IsActionAvailable', 'State'],
+    'CmdLoad takes both locks, then asks the game whether it is in combat'
+  );
   assert.strictEqual(load.argsFor('LoadShop')[0], '5');
 
   const travel = shopGame();
   await run('CmdLoadTravel', { ShopId: 5 }, null, { game: travel });
-  assert.deepStrictEqual(travel.asked().slice(0, 3), ['IsActionAvailable', 'IsLoggedIn', 'LoadShop'],
-    'CmdLoadTravel waits the loadShop lock only');
+  assert.deepStrictEqual(
+    travel.asked().slice(0, 3),
+    ['IsActionAvailable', 'IsLoggedIn', 'LoadShop'],
+    'CmdLoadTravel waits the loadShop lock only'
+  );
   assert.strictEqual(travel.asked().indexOf('Jump'), -1, 'and never moves the character');
   assert.strictEqual(travel.argsFor('LoadShop')[0], '5');
 });
@@ -382,18 +491,23 @@ test('CmdEquip resolves a forge name before the item that is literally named the
     { sName: 'Valiance', ItemID: 12, sType: 'Sword', iEnh: 999 }
   ];
   const game = fakeGame({
-    'GetInventoryItems': bag,
+    GetInventoryItems: bag,
     IsLoggedIn: true,
-    Equip: function () { return null; }
+    Equip: function () {
+      return null;
+    }
   });
   await run('CmdEquip', { ItemName: 'Valiance' }, null, { game: game });
-  assert.deepStrictEqual(game.argsFor('Equip'), ['11'],
-    'the forge enum name wins over the item named Valiance');
+  assert.deepStrictEqual(game.argsFor('Equip'), ['11'], 'the forge enum name wins over the item named Valiance');
 
   // Step 4 on its own: a name no forge or enhancement carries equips the item of that name.
   const plain = fakeGame({
-    'GetInventoryItems': bag.map(function (item) { return Object.assign({}, item, { iEnh: 0 }); }),
-    Equip: function () { return null; },
+    GetInventoryItems: bag.map(function (item) {
+      return Object.assign({}, item, { iEnh: 0 });
+    }),
+    Equip: function () {
+      return null;
+    },
     IsLoggedIn: true
   });
   await run('CmdEquip', { ItemName: 'valiance sword' }, null, { game: plain });
@@ -404,15 +518,25 @@ test('CmdEquip wears a potion through EquipPotion and anything else through Equi
   // CmdEquip.cs: `if (item.Category == "Item") Player.EquipPotion(...) else Player.Equip(item.Id)`.
   let worn = false;
   const game = fakeGame({
-    'GetInventoryItems': function () {
-      return [{ sName: 'Mana Potion', ItemID: 5, sType: 'Item', sDesc: 'Restores MP',
-        sFile: 'mana.swf', bEquip: worn ? 1 : 0 }];
+    GetInventoryItems: function () {
+      return [
+        {
+          sName: 'Mana Potion',
+          ItemID: 5,
+          sType: 'Item',
+          sDesc: 'Restores MP',
+          sFile: 'mana.swf',
+          bEquip: worn ? 1 : 0
+        }
+      ];
     },
-    EquipPotion: function () { worn = true; return null; }
+    EquipPotion: function () {
+      worn = true;
+      return null;
+    }
   });
   await run('CmdEquip', { ItemName: 'Mana Potion' }, null, { game: game });
-  assert.deepStrictEqual(game.argsFor('EquipPotion'),
-    ['5', 'Restores MP', 'mana.swf', 'Mana Potion']);
+  assert.deepStrictEqual(game.argsFor('EquipPotion'), ['5', 'Restores MP', 'mana.swf', 'Mana Potion']);
   assert.strictEqual(game.argsFor('Equip'), null, 'a category Item never goes through Equip');
 });
 
@@ -421,71 +545,101 @@ test('CmdEquip stops once the game reports the item worn, and reports when it ne
   // mid-command would spin the app, so this build stops at EQUIP_TRIES and says what it saw.
   let worn = false;
   const ok = fakeGame({
-    'GetInventoryItems': function () {
+    GetInventoryItems: function () {
       return [{ sName: 'Awe Blade', ItemID: 11, sType: 'Sword', bEquip: worn ? 1 : 0 }];
     },
-    Equip: function () { worn = true; return null; }
+    Equip: function () {
+      worn = true;
+      return null;
+    }
   });
   const done = await run('CmdEquip', { ItemName: 'Awe Blade' }, null, { game: ok });
-  assert.strictEqual(ok.calls.filter(function (c) { return c.name === 'Equip'; }).length, 1,
-    'one send is enough once the game agrees');
+  assert.strictEqual(
+    ok.calls.filter(function (c) {
+      return c.name === 'Equip';
+    }).length,
+    1,
+    'one send is enough once the game agrees'
+  );
   assert.deepStrictEqual(done.logs, []);
 
   const never = fakeGame({
-    'GetInventoryItems': [{ sName: 'Awe Blade', ItemID: 11, sType: 'Sword', bEquip: 0 }],
-    Equip: function () { return null; }
+    GetInventoryItems: [{ sName: 'Awe Blade', ItemID: 11, sType: 'Sword', bEquip: 0 }],
+    Equip: function () {
+      return null;
+    }
   });
   const failed = await run('CmdEquip', { ItemName: 'Awe Blade' }, null, { game: never });
-  assert.strictEqual(never.calls.filter(function (c) { return c.name === 'Equip'; }).length,
-    items.EQUIP_TRIES, 'the loop is bounded at the number this module declares');
-  assert.ok(failed.logs.join(' ').indexOf(String(items.EQUIP_TRIES)) !== -1,
-    JSON.stringify(failed.logs));
+  assert.strictEqual(
+    never.calls.filter(function (c) {
+      return c.name === 'Equip';
+    }).length,
+    items.EQUIP_TRIES,
+    'the loop is bounded at the number this module declares'
+  );
+  assert.ok(failed.logs.join(' ').indexOf(String(items.EQUIP_TRIES)) !== -1, JSON.stringify(failed.logs));
 });
 
 test('CmdEquip with Safe waits out combat and the equip lock; without Safe it does neither', async () => {
   // CmdEquip.cs's `if (Safe)` block: leave combat, then WaitUntil IsActionAvailable(EquipItem).
   const unsafe = fakeGame({
-    'GetInventoryItems': [{ sName: 'Awe Blade', ItemID: 11, sType: 'Sword', bEquip: 0 }],
-    Equip: function () { return null; }
+    GetInventoryItems: [{ sName: 'Awe Blade', ItemID: 11, sType: 'Sword', bEquip: 0 }],
+    Equip: function () {
+      return null;
+    }
   });
   await run('CmdEquip', { ItemName: 'Awe Blade' }, null, { game: unsafe });
-  assert.strictEqual(unsafe.asked().indexOf('IsActionAvailable'), -1,
-    'an unsafe equip never asks for the lock');
+  assert.strictEqual(unsafe.asked().indexOf('IsActionAvailable'), -1, 'an unsafe equip never asks for the lock');
 
   let fighting = true;
   let worn = false;
   const safe = fakeGame({
-    'GetInventoryItems': function () {
+    GetInventoryItems: function () {
       return [{ sName: 'Awe Blade', ItemID: 11, sType: 'Sword', bEquip: worn ? 1 : 0 }];
     },
     IsActionAvailable: true,
     IsLoggedIn: true,
     // In combat once, then out, so the reference's own one-second refresh loop is exercised and
     // still ends - the second pass finds the character out of combat and goes straight to the lock.
-    State: function () { const was = fighting; fighting = false; return was ? 2 : 1; },
-    Equip: function () { worn = true; return null; }
+    State: function () {
+      const was = fighting;
+      fighting = false;
+      return was ? 2 : 1;
+    },
+    Equip: function () {
+      worn = true;
+      return null;
+    }
   });
   const r = await run('CmdEquip', { ItemName: 'Awe Blade', Safe: true }, null, { game: safe });
   const order = safe.asked();
   const asked = order.indexOf('State');
-  assert.deepStrictEqual(order.slice(asked, asked + 4), ['State', 'Cell', 'Pad', 'Jump'],
-    'Safe asks the game whether it is in combat, then refreshes the cell if it is: ' +
-    JSON.stringify(order));
+  assert.deepStrictEqual(
+    order.slice(asked, asked + 4),
+    ['State', 'Cell', 'Pad', 'Jump'],
+    'Safe asks the game whether it is in combat, then refreshes the cell if it is: ' + JSON.stringify(order)
+  );
   assert.ok(r.slept.indexOf(1000) !== -1, 'at the reference interval of one second');
-  assert.ok(order.indexOf('Equip') > order.indexOf('IsActionAvailable'),
-    'and only then sends the equip: ' + JSON.stringify(order));
+  assert.ok(
+    order.indexOf('Equip') > order.indexOf('IsActionAvailable'),
+    'and only then sends the equip: ' + JSON.stringify(order)
+  );
 });
 
 test('an item that is not equippable is refused by name rather than sent', async () => {
   // InventoryItem.EquippableCategories is what all four resolution steps filter on, so a row whose
   // category is not on that list can never be the target - and the command says so.
   const game = fakeGame({
-    'GetInventoryItems': [{ sName: 'Dragon Runestone', ItemID: 9, sType: 'Resource' }]
+    GetInventoryItems: [{ sName: 'Dragon Runestone', ItemID: 9, sType: 'Resource' }]
   });
   const r = await run('CmdEquip', { ItemName: 'Dragon Runestone' }, null, { game: game });
   assert.strictEqual(game.argsFor('Equip'), null);
-  assert.ok(r.logs.some(function (line) { return line.indexOf('Dragon Runestone') !== -1; }),
-    JSON.stringify(r.logs));
+  assert.ok(
+    r.logs.some(function (line) {
+      return line.indexOf('Dragon Runestone') !== -1;
+    }),
+    JSON.stringify(r.logs)
+  );
 });
 
 test('CmdEquipSet says where this build reads a set from, rather than wearing something similar', async () => {
@@ -493,7 +647,7 @@ test('CmdEquipSet says where this build reads a set from, rather than wearing so
   // reference's own folder, so entries have to come from the Sets dialog's read; without them the
   // command must not guess, because a guess wears the wrong gear.
   const game = fakeGame({
-    'GetInventoryItems': [{ sName: 'Awe Blade', ItemID: 11, sType: 'Sword' }]
+    GetInventoryItems: [{ sName: 'Awe Blade', ItemID: 11, sType: 'Sword' }]
   });
   const r = await run('CmdEquipSet', { ItemName: 'Sets/red.gset' }, null, { game: game });
   assert.strictEqual(game.argsFor('Equip'), null, 'nothing may be worn without the set');
@@ -502,16 +656,19 @@ test('CmdEquipSet says where this build reads a set from, rather than wearing so
 
 test('CmdEquipSet wears the entries the Sets dialog read, and skips the ones the bag cannot match', async () => {
   const game = fakeGame({
-    'GetInventoryItems': [
+    GetInventoryItems: [
       { sName: 'Awe Blade', ItemID: 11, sType: 'Sword', bEquip: 0 },
       { sName: 'Dragon Runestone', ItemID: 9, sType: 'Resource' }
     ],
     IsActionAvailable: true,
     IsLoggedIn: true,
-    Equip: function () { return null; }
+    Equip: function () {
+      return null;
+    }
   });
   const r = await run('CmdEquipSet', { ItemName: 'red.gset' }, null, {
-    game: game, setEntries: [{ name: 'Awe Blade' }, { name: 'Missing Cape' }, { name: 'Dragon Runestone' }]
+    game: game,
+    setEntries: [{ name: 'Awe Blade' }, { name: 'Missing Cape' }, { name: 'Dragon Runestone' }]
   });
   assert.deepStrictEqual(game.argsFor('Equip'), ['11'], 'only the entry the bag can wear is sent');
   assert.ok(r.logs.join(' ').indexOf('Missing Cape') !== -1, JSON.stringify(r.logs));
@@ -527,26 +684,43 @@ function bankGame(options) {
   const bank = opts.bank ? opts.bank.slice() : [];
   function find(list, name) {
     const want = String(name).toLowerCase();
-    return list.filter(function (i) {
-      return String(i.sName).toLowerCase() === want;
-    })[0] || null;
+    return (
+      list.filter(function (i) {
+        return String(i.sName).toLowerCase() === want;
+      })[0] || null
+    );
   }
-  return fakeGame({
-    IsLoggedIn: true,
-    GetInventoryItemByName: function (args) { return find(bag, args[0]); },
-    GetBankItemByName: function (args) { return find(bank, args[0]); },
-    TransferToBank: function (args) {
-      const item = find(bag, args[0]);
-      if (item) { bag.splice(bag.indexOf(item), 1); bank.push(item); }
-      return null;
+  return fakeGame(
+    {
+      IsLoggedIn: true,
+      GetInventoryItemByName: function (args) {
+        return find(bag, args[0]);
+      },
+      GetBankItemByName: function (args) {
+        return find(bank, args[0]);
+      },
+      TransferToBank: function (args) {
+        const item = find(bag, args[0]);
+        if (item) {
+          bag.splice(bag.indexOf(item), 1);
+          bank.push(item);
+        }
+        return null;
+      },
+      TransferToInventory: function (args) {
+        const item = find(bank, args[0]);
+        if (item) {
+          bank.splice(bank.indexOf(item), 1);
+          bag.push(item);
+        }
+        return null;
+      },
+      BankSwap: function () {
+        return null;
+      }
     },
-    TransferToInventory: function (args) {
-      const item = find(bank, args[0]);
-      if (item) { bank.splice(bank.indexOf(item), 1); bag.push(item); }
-      return null;
-    },
-    BankSwap: function () { return null; }
-  }, opts);
+    opts
+  );
 }
 
 test('CmdBankTransfer into the bank exits combat first, then waits on the bag at 200 ms', async () => {
@@ -555,11 +729,16 @@ test('CmdBankTransfer into the bank exits combat first, then waits on the bag at
   const game = bankGame({ bag: [{ sName: 'Iron Sword', ItemID: 1, iQty: 1 }] });
   const r = await run('CmdBankTransfer', { ItemName: 'Iron Sword' }, null, { game: game });
   assert.strictEqual(game.asked()[0], 'State', 'combat is asked about before the transfer');
-  assert.strictEqual(game.asked().indexOf('TransferToBank'), 2,
-    'the item is looked up in the bag, then the transfer goes out');
-  assert.deepStrictEqual(r.slept, [],
-    'out of combat, ExitCombat(2000) moves nothing and waits nothing - its delay is the ' +
-    'in-combat path only');
+  assert.strictEqual(
+    game.asked().indexOf('TransferToBank'),
+    2,
+    'the item is looked up in the bag, then the transfer goes out'
+  );
+  assert.deepStrictEqual(
+    r.slept,
+    [],
+    'out of combat, ExitCombat(2000) moves nothing and waits nothing - its delay is the ' + 'in-combat path only'
+  );
 });
 
 test('CmdBankTransfer in combat moves out first and waits the reference 2000 ms', async () => {
@@ -568,8 +747,11 @@ test('CmdBankTransfer in combat moves out first and waits the reference 2000 ms'
   const game = bankGame({ bag: [{ sName: 'Iron Sword', ItemID: 1, iQty: 1 }] });
   game.answers.State = 2;
   const r = await run('CmdBankTransfer', { ItemName: 'Iron Sword' }, null, { game: game });
-  assert.deepStrictEqual(game.asked().slice(0, 4), ['State', 'Cell', 'Pad', 'Jump'],
-    'the refresh is the loader own Jump on the cell the character stands in');
+  assert.deepStrictEqual(
+    game.asked().slice(0, 4),
+    ['State', 'Cell', 'Pad', 'Jump'],
+    'the refresh is the loader own Jump on the cell the character stands in'
+  );
   assert.deepStrictEqual(r.slept, [100, 2000], 'then the reference own two waits, in order');
 });
 
@@ -587,15 +769,22 @@ test('a bank transfer whose item is on neither side logs the reference line and 
   // within your ' + (TransferFromBank ? 'Bank' : 'Inventory')).
   const toBank = await run('CmdBankTransfer', { ItemName: 'Ghost Blade' }, null, { game: bankGame() });
   assert.strictEqual(toBank.game.asked().indexOf('TransferToBank'), -1);
-  assert.ok(toBank.logs.some(function (line) {
-    return line === '[Bank] Ghost Blade not found within your Inventory';
-  }), JSON.stringify(toBank.logs));
+  assert.ok(
+    toBank.logs.some(function (line) {
+      return line === '[Bank] Ghost Blade not found within your Inventory';
+    }),
+    JSON.stringify(toBank.logs)
+  );
 
-  const fromBank = await run('CmdBankTransfer', { ItemName: 'Ghost Blade', TransferFromBank: true },
-    null, { game: bankGame() });
-  assert.ok(fromBank.logs.some(function (line) {
-    return line === '[Bank] Ghost Blade not found within your Bank';
-  }), JSON.stringify(fromBank.logs));
+  const fromBank = await run('CmdBankTransfer', { ItemName: 'Ghost Blade', TransferFromBank: true }, null, {
+    game: bankGame()
+  });
+  assert.ok(
+    fromBank.logs.some(function (line) {
+      return line === '[Bank] Ghost Blade not found within your Bank';
+    }),
+    JSON.stringify(fromBank.logs)
+  );
 });
 
 test('CmdBankSwap needs both names before it swaps, and one missing means no swap at all', async () => {
@@ -605,14 +794,17 @@ test('CmdBankSwap needs both names before it swaps, and one missing means no swa
     bag: [{ sName: 'Iron Sword', ItemID: 1, iQty: 1 }],
     bank: [{ sName: 'Steel Blade', ItemID: 2, iQty: 1 }]
   });
-  await run('CmdBankSwap', { InventoryItemName: 'Iron Sword', BankItemName: 'Steel Blade' },
-    null, { game: both });
-  assert.deepStrictEqual(both.argsFor('BankSwap'), ['Iron Sword', 'Steel Blade'],
-    'the loader name takes the inventory item first, the bank item second');
+  await run('CmdBankSwap', { InventoryItemName: 'Iron Sword', BankItemName: 'Steel Blade' }, null, { game: both });
+  assert.deepStrictEqual(
+    both.argsFor('BankSwap'),
+    ['Iron Sword', 'Steel Blade'],
+    'the loader name takes the inventory item first, the bank item second'
+  );
 
   const half = bankGame({ bag: [{ sName: 'Iron Sword', ItemID: 1, iQty: 1 }] });
-  const r = await run('CmdBankSwap', { InventoryItemName: 'Iron Sword', BankItemName: 'Steel Blade' },
-    null, { game: half });
+  const r = await run('CmdBankSwap', { InventoryItemName: 'Iron Sword', BankItemName: 'Steel Blade' }, null, {
+    game: half
+  });
   assert.strictEqual(half.argsFor('BankSwap'), null, 'nothing is swapped without both names');
   assert.ok(r.logs.length > 0, 'and the refusal is logged');
 });
@@ -627,7 +819,7 @@ test('CmdGetDrop sends the game own frame, with the room the loader answers', as
   const frame = '%xt%zm%getDrop%';
   const game = fakeGame({
     RoomId: '12345',
-    'world.invTree': { '7': { sName: 'Iron Sword', ItemID: 7 } }
+    'world.invTree': { 7: { sName: 'Iron Sword', ItemID: 7 } }
   });
   const r = await run('CmdGetDrop', { ItemName: 'Iron Sword' }, null, { game: game });
   assert.deepStrictEqual(game.frames, [{ direction: 'toServer', text: frame + '12345%7%' }]);
@@ -645,8 +837,7 @@ test('CmdGetDrop refuses a name no drop carries rather than sending a frame for 
 test('a drop frame with no live relay is a refusal rather than a silent success', async () => {
   // The platform's packet path answers false when the relay has no connection, and a bot waiting on
   // a frame that never went out looks exactly like a game that refused it.
-  const game = fakeGame({ RoomId: '1', 'world.invTree': { '7': { sName: 'Iron Sword', ItemID: 7 } } },
-    { relay: false });
+  const game = fakeGame({ RoomId: '1', 'world.invTree': { 7: { sName: 'Iron Sword', ItemID: 7 } } }, { relay: false });
   await assert.rejects(function () {
     return run('CmdGetDrop', { ItemName: 'Iron Sword' }, null, { game: game });
   }, /relay/);
@@ -656,7 +847,11 @@ test('CmdMapItem waits the map-item lock, takes the item, then waits 1500 ms', a
   // CmdMapItem.cs: WaitUntil(IsActionAvailable(GetMapItem)), Player.GetMapItem(ItemId), then
   // Task.Delay(1500).
   const game = fakeGame({
-    IsLoggedIn: true, IsActionAvailable: true, GetMapItem: function () { return null; }
+    IsLoggedIn: true,
+    IsActionAvailable: true,
+    GetMapItem: function () {
+      return null;
+    }
   });
   const r = await run('CmdMapItem', { ItemId: 42 }, null, { game: game });
   assert.deepStrictEqual(game.argsFor('GetMapItem'), ['42']);
@@ -681,24 +876,28 @@ test('CmdWhitelist On, Off and Toggle drive EnablePickup, Toggle reading the cur
 test('CmdWhitelist Add and Remove edit the drop list, and Add twice does not double it', async () => {
   // Configuration.Drops is the reference's own list. Add puts the name on it (without duplicating
   // a name already there) and Remove takes the name off it.
-  const added = await run('CmdWhitelist', { state: 3, ItemName: 'Iron Sword' }, null,
-    { config: { Drops: ['Steel Blade'] } });
+  const added = await run('CmdWhitelist', { state: 3, ItemName: 'Iron Sword' }, null, {
+    config: { Drops: ['Steel Blade'] }
+  });
   assert.deepStrictEqual(added.config.Drops, ['Steel Blade', 'Iron Sword']);
 
-  const again = await run('CmdWhitelist', { state: 3, ItemName: 'Iron Sword' }, null,
-    { config: { Drops: ['Iron Sword'] } });
+  const again = await run('CmdWhitelist', { state: 3, ItemName: 'Iron Sword' }, null, {
+    config: { Drops: ['Iron Sword'] }
+  });
   assert.deepStrictEqual(again.config.Drops, ['Iron Sword']);
 
-  const removed = await run('CmdWhitelist', { state: 4, ItemName: 'Iron Sword' }, null,
-    { config: { Drops: ['Iron Sword', 'Steel Blade'] } });
+  const removed = await run('CmdWhitelist', { state: 4, ItemName: 'Iron Sword' }, null, {
+    config: { Drops: ['Iron Sword', 'Steel Blade'] }
+  });
   assert.deepStrictEqual(removed.config.Drops, ['Steel Blade']);
 });
 
 test('CmdWhitelist keeps whatever shape the document held for Drops', async () => {
   // The reference's own files wrap their lists as { $values: [...] }, and a command that wrote a
   // bare array there would not round-trip through the reader.
-  const wrapped = await run('CmdWhitelist', { state: 3, ItemName: 'Iron Sword' }, null,
-    { config: { Drops: { $values: ['Steel Blade'] } } });
+  const wrapped = await run('CmdWhitelist', { state: 3, ItemName: 'Iron Sword' }, null, {
+    config: { Drops: { $values: ['Steel Blade'] } }
+  });
   assert.deepStrictEqual(wrapped.config.Drops, { $values: ['Steel Blade', 'Iron Sword'] });
 });
 
@@ -709,23 +908,52 @@ test('CmdWhitelist keeps whatever shape the document held for Drops', async () =
 function questGame(quest, options) {
   const opts = options || {};
   const state = opts.state || {};
-  const row = Object.assign({
-    QuestID: 31, sName: 'A Test Quest', turnin: [], reward: [], iSlot: 0, iValue: 0, bOnce: 0
-  }, quest || {});
+  const row = Object.assign(
+    {
+      QuestID: 31,
+      sName: 'A Test Quest',
+      turnin: [],
+      reward: [],
+      iSlot: 0,
+      iValue: 0,
+      bOnce: 0
+    },
+    quest || {}
+  );
   if (opts.unloaded) state.tree = [];
   const answers = {
     IsLoggedIn: true,
     // GetQuestTree is the loader's own name for world.questTree as a list, so it is asked for by
     // that name - the surface knows the path its body reads. A quest that has not been loaded is
     // simply absent from that list, which is exactly what HasQuest reads.
-    GetQuestTree: function () { return state.tree || [row]; },
-    IsInProgress: function () { return state.inProgress === true; },
-    CanComplete: function () { return state.canComplete === true; },
-    LoadQuest: function () { state.loaded = true; state.tree = [row]; return null; },
-    Accept: function () { state.accepted = true; return null; },
-    Complete: function (args) { state.completed = args; return null; },
-    GetInventoryItems: function () { return state.bag || []; },
-    GetTempItems: function () { return state.temp || []; },
+    GetQuestTree: function () {
+      return state.tree || [row];
+    },
+    IsInProgress: function () {
+      return state.inProgress === true;
+    },
+    CanComplete: function () {
+      return state.canComplete === true;
+    },
+    LoadQuest: function () {
+      state.loaded = true;
+      state.tree = [row];
+      return null;
+    },
+    Accept: function () {
+      state.accepted = true;
+      return null;
+    },
+    Complete: function (args) {
+      state.completed = args;
+      return null;
+    },
+    GetInventoryItems: function () {
+      return state.bag || [];
+    },
+    GetTempItems: function () {
+      return state.temp || [];
+    },
     'world.maximumQuestTurnIns': 3,
     'world.getQuestValue': state.progress === undefined ? 0 : state.progress
   };
@@ -741,8 +969,13 @@ test('CmdAcceptQuest loads the quest, waits for it, then accepts twice at most',
   await run('CmdAcceptQuest', { Quest: { QuestID: 31 } }, null, { game: game });
   assert.strictEqual(game.state.loaded, true, 'an unloaded quest is loaded');
   assert.strictEqual(game.argsFor('LoadQuest')[0], '31');
-  assert.strictEqual(game.calls.filter(function (c) { return c.name === 'Accept'; }).length,
-    items.ACCEPT_TRIES, 'the reference caps its own attempts at two, and neither took');
+  assert.strictEqual(
+    game.calls.filter(function (c) {
+      return c.name === 'Accept';
+    }).length,
+    items.ACCEPT_TRIES,
+    'the reference caps its own attempts at two, and neither took'
+  );
 });
 
 test('CmdAcceptQuest stops accepting as soon as the game reports the quest in progress', async () => {
@@ -751,13 +984,28 @@ test('CmdAcceptQuest stops accepting as soon as the game reports the quest in pr
   // the second pass sees the game's answer and sends nothing.
   let inProgress = false;
   const game = questGame({});
-  game.answers.IsInProgress = function () { return inProgress; };
-  game.answers.Accept = function () { inProgress = true; return null; };
+  game.answers.IsInProgress = function () {
+    return inProgress;
+  };
+  game.answers.Accept = function () {
+    inProgress = true;
+    return null;
+  };
   await run('CmdAcceptQuest', { Quest: { QuestID: 31 } }, null, { game: game });
-  assert.strictEqual(game.calls.filter(function (c) { return c.name === 'Accept'; }).length, 1,
-    'the second pass sees it in progress and stops');
-  assert.strictEqual(game.calls.filter(function (c) { return c.name === 'LoadQuest'; }).length, 0,
-    'a quest already in progress is not loaded at all');
+  assert.strictEqual(
+    game.calls.filter(function (c) {
+      return c.name === 'Accept';
+    }).length,
+    1,
+    'the second pass sees it in progress and stops'
+  );
+  assert.strictEqual(
+    game.calls.filter(function (c) {
+      return c.name === 'LoadQuest';
+    }).length,
+    0,
+    'a quest already in progress is not loaded at all'
+  );
 });
 
 test('CmdAcceptQuest skips a one-shot quest whose slot is already satisfied', async () => {
@@ -765,11 +1013,24 @@ test('CmdAcceptQuest skips a one-shot quest whose slot is already satisfied', as
   // the reference's own three-part guard, and the log line it writes when it holds.
   const game = questGame({ iSlot: 7, iValue: 10, bOnce: 1 }, { state: { progress: 10 } });
   const r = await run('CmdAcceptQuest', { Quest: { QuestID: 31 } }, null, { game: game });
-  assert.strictEqual(game.calls.filter(function (c) { return c.name === 'Accept'; }).length, 0);
-  assert.ok(r.logs.some(function (line) { return /Skipping quest/.test(line) && /31/.test(line); }),
-    JSON.stringify(r.logs));
-  assert.ok(r.logs.some(function (line) { return /10\/10/.test(line); }),
-    'the reference prints progress/value: ' + JSON.stringify(r.logs));
+  assert.strictEqual(
+    game.calls.filter(function (c) {
+      return c.name === 'Accept';
+    }).length,
+    0
+  );
+  assert.ok(
+    r.logs.some(function (line) {
+      return /Skipping quest/.test(line) && /31/.test(line);
+    }),
+    JSON.stringify(r.logs)
+  );
+  assert.ok(
+    r.logs.some(function (line) {
+      return /10\/10/.test(line);
+    }),
+    'the reference prints progress/value: ' + JSON.stringify(r.logs)
+  );
 });
 
 test('a one-shot quest whose slot is not yet satisfied is accepted, and a repeatable one always is', async () => {
@@ -777,35 +1038,65 @@ test('a one-shot quest whose slot is not yet satisfied is accepted, and a repeat
   // a zero slot, and a repeatable quest.
   const behind = questGame({ iSlot: 7, iValue: 10, bOnce: 1 }, { state: { progress: 3 } });
   await run('CmdAcceptQuest', { Quest: { QuestID: 31 } }, null, { game: behind });
-  assert.ok(behind.calls.some(function (c) { return c.name === 'Accept'; }), 'progress below value');
+  assert.ok(
+    behind.calls.some(function (c) {
+      return c.name === 'Accept';
+    }),
+    'progress below value'
+  );
 
   const noSlot = questGame({ iSlot: 0, iValue: 10, bOnce: 1 }, { state: { progress: 99 } });
   await run('CmdAcceptQuest', { Quest: { QuestID: 31 } }, null, { game: noSlot });
-  assert.ok(noSlot.calls.some(function (c) { return c.name === 'Accept'; }), 'a zero slot never skips');
+  assert.ok(
+    noSlot.calls.some(function (c) {
+      return c.name === 'Accept';
+    }),
+    'a zero slot never skips'
+  );
 
   const repeatable = questGame({ iSlot: 7, iValue: 10, bOnce: 0 }, { state: { progress: 99 } });
   await run('CmdAcceptQuest', { Quest: { QuestID: 31 } }, null, { game: repeatable });
-  assert.ok(repeatable.calls.some(function (c) { return c.name === 'Accept'; }),
-    'a repeatable quest is never skipped');
+  assert.ok(
+    repeatable.calls.some(function (c) {
+      return c.name === 'Accept';
+    }),
+    'a repeatable quest is never skipped'
+  );
 });
 
 test('CmdAcceptQuest says when the tree holds no such quest, rather than accepting nothing', async () => {
   const game = questGame({}, { unloaded: true });
-  game.answers.LoadQuest = function () { return null; };
+  game.answers.LoadQuest = function () {
+    return null;
+  };
   game.state.tree = [];
   const r = await run('CmdAcceptQuest', { Quest: { QuestID: 31 } }, null, { game: game });
-  assert.strictEqual(game.calls.filter(function (c) { return c.name === 'Accept'; }).length, 0);
-  assert.ok(r.logs.some(function (line) { return /not found/.test(line); }), JSON.stringify(r.logs));
+  assert.strictEqual(
+    game.calls.filter(function (c) {
+      return c.name === 'Accept';
+    }).length,
+    0
+  );
+  assert.ok(
+    r.logs.some(function (line) {
+      return /not found/.test(line);
+    }),
+    JSON.stringify(r.logs)
+  );
 });
 
 test('ghost accept sends the reference frame and waits, without touching the loader', async () => {
   // Quest.GhostAccept: %xt%zm%acceptQuest%1%{Id}% through the socket, then Task.Delay(600). The
   // loader's Accept is never called on that path.
   const game = questGame({});
-  const r = await run('CmdAcceptQuest', { Quest: { QuestID: 31 }, ghostAccept: true }, null,
-    { game: game });
+  const r = await run('CmdAcceptQuest', { Quest: { QuestID: 31 }, ghostAccept: true }, null, { game: game });
   assert.deepStrictEqual(game.frames, [{ direction: 'toServer', text: '%xt%zm%acceptQuest%1%31%' }]);
-  assert.strictEqual(game.calls.filter(function (c) { return c.name === 'Accept'; }).length, 0);
+  assert.strictEqual(
+    game.calls.filter(function (c) {
+      return c.name === 'Accept';
+    }).length,
+    0
+  );
   assert.ok(r.slept.indexOf(600) !== -1, 'the reference waits 600 ms after the frame');
 });
 
@@ -815,15 +1106,21 @@ test('CmdCompleteQuest turns in once by default, and -1 turns in the max the cou
   // is the quantity World.tryQuestComplete forwards.
   const once = questGame({});
   await run('CmdCompleteQuest', { Quest: { QuestID: 31 }, CompleteTry: 1 }, null, { game: once });
-  assert.deepStrictEqual(once.state.completed, ['31', '1', '-1', 'False'],
-    'the loader Complete(id, qty, itemId, autoSelect) argument order');
+  assert.deepStrictEqual(
+    once.state.completed,
+    ['31', '1', '-1', 'False'],
+    'the loader Complete(id, qty, itemId, autoSelect) argument order'
+  );
 
   // A quest with no required items: Quest.getMax starts at its own 10000, the loop never lowers
   // it, and Math.Max(alt, complete) keeps the 10000 - which is exactly what the reference sends.
   const bare = questGame({});
   await run('CmdCompleteQuest', { Quest: { QuestID: 31 }, CompleteTry: -1 }, null, { game: bare });
-  assert.deepStrictEqual(bare.state.completed, ['31', '10000', '-1', 'False'],
-    'the reference own starting 10000 stands when nothing lowers it');
+  assert.deepStrictEqual(
+    bare.state.completed,
+    ['31', '10000', '-1', 'False'],
+    'the reference own starting 10000 stands when nothing lowers it'
+  );
 });
 
 test('Quest.getMax counts the required items the bag and the temp bag hold, per turn-in', async () => {
@@ -840,8 +1137,11 @@ test('Quest.getMax counts the required items the bag and the temp bag hold, per 
     state: { bag: [{ sName: 'Bone', ItemID: 5, iQty: 9 }], temp: [{ sName: 'Fang', ItemID: 6, iQty: 11 }] }
   });
   await run('CmdCompleteQuest', { Quest: { QuestID: 31 }, CompleteTry: -1 }, null, { game: game });
-  assert.deepStrictEqual(game.state.completed, ['31', '4', '-1', 'False'],
-    'floor(9/2) = 4 beats floor(11/1) = 11, and 4 beats the game own 3');
+  assert.deepStrictEqual(
+    game.state.completed,
+    ['31', '4', '-1', 'False'],
+    'floor(9/2) = 4 beats floor(11/1) = 11, and 4 beats the game own 3'
+  );
 });
 
 test('a failed quest read falls back to the game maximum, not 10000', async () => {
@@ -857,7 +1157,9 @@ test('a failed inventory read does not end a max turn-in', async () => {
   // own maximum is still a count the completion can carry.
   const quest = { QuestID: 31, RequiredItems: [{ sName: 'Bone', ItemID: 5, iQty: 2 }] };
   const game = questGame(quest);
-  game.answers.GetInventoryItems = function () { return Promise.reject(new Error('no bag')); };
+  game.answers.GetInventoryItems = function () {
+    return Promise.reject(new Error('no bag'));
+  };
   await run('CmdCompleteQuest', { Quest: { QuestID: 31 }, CompleteTry: -1 }, null, { game: game });
   assert.deepStrictEqual(game.state.completed, ['31', '3', '-1', 'False']);
 });
@@ -865,7 +1167,9 @@ test('a failed inventory read does not end a max turn-in', async () => {
 test('a failed temp bag read falls back like the normal bag', async () => {
   const quest = { QuestID: 31, RequiredItems: [{ sName: 'Medal', ItemID: 7, bTemp: 1, iQty: 5 }] };
   const game = questGame(quest);
-  game.answers.GetTempItems = function () { return Promise.reject(new Error('no temp bag')); };
+  game.answers.GetTempItems = function () {
+    return Promise.reject(new Error('no temp bag'));
+  };
   await run('CmdCompleteQuest', { Quest: { QuestID: 31 }, CompleteTry: -1 }, null, { game: game });
   assert.deepStrictEqual(game.state.completed, ['31', '3', '-1', 'False']);
 });
@@ -873,19 +1177,21 @@ test('a failed temp bag read falls back like the normal bag', async () => {
 test('a failed temp bag read only matters to the requirements that use it', async () => {
   const quest = { QuestID: 31, RequiredItems: [{ sName: 'Bone', ItemID: 5, iQty: 2 }] };
   const game = questGame(quest, { state: { bag: [{ ItemID: 5, iQty: 9 }] } });
-  game.answers.GetTempItems = function () { return Promise.reject(new Error('no temp bag')); };
+  game.answers.GetTempItems = function () {
+    return Promise.reject(new Error('no temp bag'));
+  };
   await run('CmdCompleteQuest', { Quest: { QuestID: 31 }, CompleteTry: -1 }, null, { game: game });
-  assert.deepStrictEqual(game.state.completed, ['31', '4', '-1', 'False'],
-    'the normal bag still counts four turn-ins');
+  assert.deepStrictEqual(game.state.completed, ['31', '4', '-1', 'False'], 'the normal bag still counts four turn-ins');
 });
 
 test('a failed normal bag read only matters to the requirements that use it', async () => {
   const quest = { QuestID: 31, RequiredItems: [{ sName: 'Medal', ItemID: 7, iQty: 5, bTemp: 1 }] };
   const game = questGame(quest, { state: { temp: [{ ItemID: 7, iQty: 25 }] } });
-  game.answers.GetInventoryItems = function () { return Promise.reject(new Error('no bag')); };
+  game.answers.GetInventoryItems = function () {
+    return Promise.reject(new Error('no bag'));
+  };
   await run('CmdCompleteQuest', { Quest: { QuestID: 31 }, CompleteTry: -1 }, null, { game: game });
-  assert.deepStrictEqual(game.state.completed, ['31', '5', '-1', 'False'],
-    'the temp bag still counts five turn-ins');
+  assert.deepStrictEqual(game.state.completed, ['31', '5', '-1', 'False'], 'the temp bag still counts five turn-ins');
 });
 
 test('the requirement rules are one shared pair for max turn-in and quest hunt', () => {
@@ -893,28 +1199,24 @@ test('the requirement rules are one shared pair for max turn-in and quest hunt',
   // per-turn-in quantity are resolved here once, including the loader's string spellings.
   assert.strictEqual(items.requirementIsTemporary({ bTemp: 'true' }), true);
   assert.strictEqual(items.requirementIsTemporary({ bTemp: false }), false);
-  assert.strictEqual(items.requirementTurnIns({ ItemID: 7, iQty: 5 },
-    [{ ItemID: 7, iQty: 25 }]), 5);
+  assert.strictEqual(items.requirementTurnIns({ ItemID: 7, iQty: 5 }, [{ ItemID: 7, iQty: 25 }]), 5);
   assert.strictEqual(items.requirementTurnIns({ ItemID: 8, iQty: 5 }, []), 0);
 });
 
 test('CmdCompleteQuest carries the quest own ItemId when it has one, and -1 when it does not', async () => {
   // Quest.Complete: with an ItemId it is handed over; without one the loader default '-1' stands.
   const withId = questGame({});
-  await run('CmdCompleteQuest', { Quest: { QuestID: 31, ItemId: '9001' }, CompleteTry: 1 }, null,
-    { game: withId });
+  await run('CmdCompleteQuest', { Quest: { QuestID: 31, ItemId: '9001' }, CompleteTry: 1 }, null, { game: withId });
   assert.deepStrictEqual(withId.state.completed, ['31', '1', '9001', 'False']);
 });
 
 test('CmdCompleteQuest holds provoke off across the turn-in and puts it back', async () => {
   // `bool provokeMons = Configuration.ProvokeMonsters; if (provokeMons) ... = false;` around the
   // completion, and the value restored after it - including when the completion itself failed.
-  const on = await run('CmdCompleteQuest', { Quest: { QuestID: 31 } }, null,
-    { config: { ProvokeMonsters: true } });
+  const on = await run('CmdCompleteQuest', { Quest: { QuestID: 31 } }, null, { config: { ProvokeMonsters: true } });
   assert.strictEqual(on.config.ProvokeMonsters, true, 'the reference puts the value back');
 
-  const off = await run('CmdCompleteQuest', { Quest: { QuestID: 31 } }, null,
-    { config: { ProvokeMonsters: false } });
+  const off = await run('CmdCompleteQuest', { Quest: { QuestID: 31 } }, null, { config: { ProvokeMonsters: false } });
   assert.strictEqual(off.config.ProvokeMonsters, false);
 });
 
@@ -923,12 +1225,21 @@ test('CmdCompleteQuest refreshes the cell when ExitCombatBeforeQuest, then waits
   // () => Player.CurrentState != Player.State.InCombat); await Task.Delay(1000); }`.
   let fighting = true;
   const game = questGame({});
-  game.answers.State = function () { const was = fighting; fighting = false; return was ? 2 : 1; };
-  const r = await run('CmdCompleteQuest', { Quest: { QuestID: 31 } }, null,
-    { game: game, config: { ExitCombatBeforeQuest: true } });
+  game.answers.State = function () {
+    const was = fighting;
+    fighting = false;
+    return was ? 2 : 1;
+  };
+  const r = await run('CmdCompleteQuest', { Quest: { QuestID: 31 } }, null, {
+    game: game,
+    config: { ExitCombatBeforeQuest: true }
+  });
   const order = game.asked();
-  assert.deepStrictEqual(order.slice(order.indexOf('Cell'), order.indexOf('Cell') + 3),
-    ['Cell', 'Pad', 'Jump'], 'the cell is refreshed first');
+  assert.deepStrictEqual(
+    order.slice(order.indexOf('Cell'), order.indexOf('Cell') + 3),
+    ['Cell', 'Pad', 'Jump'],
+    'the cell is refreshed first'
+  );
   assert.ok(order.indexOf('Complete') > order.indexOf('Jump'), 'and the turn-in follows');
   assert.ok(r.slept.indexOf(1000) !== -1, 'then the reference own 1000 ms');
 });
@@ -937,24 +1248,29 @@ test('CmdCompleteQuest ReAccept waits for the quest to leave both states, then g
   // `await WaitUntil(() => !Quest.IsInProgress && !Quest.CanComplete, interval: 400, timeout: 5);
   // Quest.GhostAccept();` - and the BotDelay branch is skipped entirely on that path.
   const game = questGame({}, { state: { inProgress: false, canComplete: false } });
-  const r = await run('CmdCompleteQuest', { Quest: { QuestID: 31 }, ReAccept: true }, null,
-    { game: game, config: { BotDelay: 0 } });
+  const r = await run('CmdCompleteQuest', { Quest: { QuestID: 31 }, ReAccept: true }, null, {
+    game: game,
+    config: { BotDelay: 0 }
+  });
   assert.deepStrictEqual(game.frames, [{ direction: 'toServer', text: '%xt%zm%acceptQuest%1%31%' }]);
   assert.strictEqual(r.slept.indexOf(1100), -1, 'the ReAccept path never waits the BotDelay branch');
 });
 
 test('CmdCompleteQuest without ReAccept waits 1100 minus BotDelay, and nothing above 1000', async () => {
   // `int delay = instance.Configuration.BotDelay <= 1000 ? 1100-instance.Configuration.BotDelay : 0;`
-  const quick = await run('CmdCompleteQuest', { Quest: { QuestID: 31 } }, null,
-    { config: { BotDelay: 100 } });
+  const quick = await run('CmdCompleteQuest', { Quest: { QuestID: 31 } }, null, { config: { BotDelay: 100 } });
   assert.ok(quick.slept.indexOf(1000) !== -1, JSON.stringify(quick.slept));
 
   // Above 1000 the expression is 0, which is the reference's own Task.Delay(0): a wait that is
   // real but empty, and never a negative one.
-  const slow = await run('CmdCompleteQuest', { Quest: { QuestID: 31 } }, null,
-    { config: { BotDelay: 5000 } });
+  const slow = await run('CmdCompleteQuest', { Quest: { QuestID: 31 } }, null, { config: { BotDelay: 5000 } });
   assert.deepStrictEqual(slow.slept, [0], 'a BotDelay above 1000 waits nothing extra');
-  assert.ok(slow.slept.every(function (ms) { return ms >= 0; }), 'never a negative wait');
+  assert.ok(
+    slow.slept.every(function (ms) {
+      return ms >= 0;
+    }),
+    'never a negative wait'
+  );
 });
 
 // ---------------------------------------------------------------------------- the quest list commands
@@ -963,10 +1279,15 @@ test('CmdAddQuestList ghost accepts, then adds the row when the id is not alread
   // CmdAddQuestList.cs: a Quest row is built and ghost-accepted; then, only if no row with that
   // id is already in Configuration.Quests, it is added (and the quest list restarted).
   const game = questGame({});
-  const empty = await run('CmdAddQuestList', { Id: 31, ItemId: '9001', SafeRelogin: true }, null,
-    { game: game, config: { Quests: [] } });
-  assert.deepStrictEqual(game.frames, [{ direction: 'toServer', text: '%xt%zm%acceptQuest%1%31%' }],
-    'the ghost accept is the first thing the command does');
+  const empty = await run('CmdAddQuestList', { Id: 31, ItemId: '9001', SafeRelogin: true }, null, {
+    game: game,
+    config: { Quests: [] }
+  });
+  assert.deepStrictEqual(
+    game.frames,
+    [{ direction: 'toServer', text: '%xt%zm%acceptQuest%1%31%' }],
+    'the ghost accept is the first thing the command does'
+  );
   assert.deepStrictEqual(empty.config.Quests, [
     { $type: 'Grimoire.Game.Data.Quest, Grimoire', QuestID: 31, ItemId: '9001', SafeRelogin: true }
   ]);
@@ -987,16 +1308,22 @@ test('CmdRemoveQuestList matches all three fields, which is stricter than its Ad
     { $type: 'Grimoire.Game.Data.Quest, Grimoire', QuestID: 31, ItemId: '9002' },
     { $type: 'Grimoire.Game.Data.Quest, Grimoire', QuestID: 32, ItemId: '9001', SafeRelogin: true }
   ];
-  const exact = await run('CmdRemoveQuestList', { Id: 31, ItemId: '9001', SafeRelogin: true }, null,
-    { config: { Quests: listed.slice() } });
-  assert.deepStrictEqual(exact.config.Quests.map(function (q) { return q.QuestID + ':' + q.ItemId; }),
+  const exact = await run('CmdRemoveQuestList', { Id: 31, ItemId: '9001', SafeRelogin: true }, null, {
+    config: { Quests: listed.slice() }
+  });
+  assert.deepStrictEqual(
+    exact.config.Quests.map(function (q) {
+      return q.QuestID + ':' + q.ItemId;
+    }),
     ['31:9002', '32:9001'],
-    'only the row matching all three fields goes');
+    'only the row matching all three fields goes'
+  );
 });
 
 test('the quest list commands keep whatever shape the document held for Quests', async () => {
-  const wrapped = await run('CmdRemoveQuestList', { Id: 31, ItemId: '9001' }, null,
-    { config: { Quests: { $values: [{ $type: 'Grimoire.Game.Data.Quest, Grimoire', QuestID: 31, ItemId: '9001' }] } } });
+  const wrapped = await run('CmdRemoveQuestList', { Id: 31, ItemId: '9001' }, null, {
+    config: { Quests: { $values: [{ $type: 'Grimoire.Game.Data.Quest, Grimoire', QuestID: 31, ItemId: '9001' }] } }
+  });
   assert.deepStrictEqual(wrapped.config.Quests, { $values: [] });
 });
 
@@ -1011,37 +1338,65 @@ test('a saved bot carrying item and quest commands runs end to end on the engine
     loaderCall: game.loaderCall,
     call: game.call,
     sendFrame: game.sendFrame,
-    sleep: function () { return Promise.resolve(); }
+    sleep: function () {
+      return Promise.resolve();
+    }
   });
   const logs = [];
   const engine = engineModel.createEngine({
     session: {
-      signedIn: function () { return Promise.resolve(true); },
-      alive: function () { return Promise.resolve(true); },
-      ready: function () { return Promise.resolve(true); },
-      username: function () { return Promise.resolve('Tester'); },
-      health: function () { return Promise.resolve(100); },
-      healthMax: function () { return Promise.resolve(100); },
-      mana: function () { return Promise.resolve(100); },
-      manaMax: function () { return Promise.resolve(100); }
+      signedIn: function () {
+        return Promise.resolve(true);
+      },
+      alive: function () {
+        return Promise.resolve(true);
+      },
+      ready: function () {
+        return Promise.resolve(true);
+      },
+      username: function () {
+        return Promise.resolve('Tester');
+      },
+      health: function () {
+        return Promise.resolve(100);
+      },
+      healthMax: function () {
+        return Promise.resolve(100);
+      },
+      mana: function () {
+        return Promise.resolve(100);
+      },
+      manaMax: function () {
+        return Promise.resolve(100);
+      }
     },
     handlers: items.handlers(access),
-    sleep: function () { return Promise.resolve(); },
-    log: function (line) { logs.push(line); }
+    sleep: function () {
+      return Promise.resolve();
+    },
+    log: function (line) {
+      logs.push(line);
+    }
   });
   const bot = {
-    Commands: [
-      command('CmdBuy', { ShopId: 1, ItemName: 'Iron Sword', Qty: 1 }),
-      command('CmdStop', {})
-    ]
+    Commands: [command('CmdBuy', { ShopId: 1, ItemName: 'Iron Sword', Qty: 1 }), command('CmdStop', {})]
   };
   const started = await engine.start(bot);
   assert.strictEqual(started.ok, true, JSON.stringify(started));
   await engine.run();
   assert.ok(game.argsFor('BuyItemQty'), 'the buy reached the game through the engine');
-  assert.ok(engine.dispatched().some(function (row) { return row.className === 'CmdBuy'; }));
-  assert.strictEqual(logs.filter(function (line) { return /not implemented yet/.test(line); }).length,
-    0, 'no item command may be reported as unimplemented: ' + JSON.stringify(logs));
+  assert.ok(
+    engine.dispatched().some(function (row) {
+      return row.className === 'CmdBuy';
+    })
+  );
+  assert.strictEqual(
+    logs.filter(function (line) {
+      return /not implemented yet/.test(line);
+    }).length,
+    0,
+    'no item command may be reported as unimplemented: ' + JSON.stringify(logs)
+  );
 });
 
 // ---------------------------------------------------------------------------- provoking
@@ -1053,15 +1408,20 @@ test('provoke is off while a wrapped transaction is running, and a command that 
   const during = [];
   const game = shopGame({ bag: [{ sName: 'Iron Sword', ItemID: 1, iQty: 7 }] });
   const config = { ProvokeMonsters: true };
-  game.answers.SellItem = function () { during.push(config.ProvokeMonsters); return null; };
+  game.answers.SellItem = function () {
+    during.push(config.ProvokeMonsters);
+    return null;
+  };
   await run('CmdSell', { ItemName: 'Iron Sword', Qty: '1' }, null, { game: game, config: config });
   assert.deepStrictEqual(during, [false], 'CmdSell sells with provoke off');
   assert.strictEqual(config.ProvokeMonsters, true, 'and puts it back');
 
   const buyConfig = { ProvokeMonsters: true };
   const buyGame = shopGame({});
-  buyGame.answers.BuyItemQty = function () { during.push(buyConfig.ProvokeMonsters); return null; };
-  await run('CmdBuy', { ShopId: 1, ItemName: 'Iron Sword', Qty: 1 }, null,
-    { game: buyGame, config: buyConfig });
+  buyGame.answers.BuyItemQty = function () {
+    during.push(buyConfig.ProvokeMonsters);
+    return null;
+  };
+  await run('CmdBuy', { ShopId: 1, ItemName: 'Iron Sword', Qty: 1 }, null, { game: buyGame, config: buyConfig });
   assert.strictEqual(during[1], true, 'CmdBuy is not one of the wrapped commands');
 });

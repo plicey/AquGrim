@@ -10,21 +10,21 @@
 // reproduces.
 
 const CATEGORIES = [
-    'Weapons',
-    'Sword',
-    'Axe',
-    'Dagger',
-    'Gun',
-    'Bow',
-    'Mace',
-    'Polearm',
-    'Staff',
-    'Wand',
-    'Class',
-    'Armor',
-    'Helm',
-    'Cape',
-    'Item'
+  'Weapons',
+  'Sword',
+  'Axe',
+  'Dagger',
+  'Gun',
+  'Bow',
+  'Mace',
+  'Polearm',
+  'Staff',
+  'Wand',
+  'Class',
+  'Armor',
+  'Helm',
+  'Cape',
+  'Item'
 ];
 
 const WEAPON_CATEGORIES = ['Sword', 'Axe', 'Dagger', 'Gun', 'Bow', 'Mace', 'Polearm', 'Staff', 'Wand'];
@@ -39,26 +39,26 @@ const ALL_DELAY_MS = 100;
 const NEVER_BANKED_BY_CATEGORY = 'treasure potion';
 
 const MESSAGES = {
-    category: 'Please select Item type',
-    ac: 'Please select AC or Non-AC'
+  category: 'Please select Item type',
+  ac: 'Please select AC or Non-AC'
 };
 
 function isWeaponCategory(category) {
-    return WEAPON_CATEGORIES.indexOf(category) !== -1;
+  return WEAPON_CATEGORIES.indexOf(category) !== -1;
 }
 
 /** The category combo's own validation: category first, then the AC choice. */
 function validateCategory(selection) {
-    const chosen = selection || {};
-    if (!chosen.category) return MESSAGES.category;
-    if (typeof chosen.ac !== 'boolean') return MESSAGES.ac;
-    return null;
+  const chosen = selection || {};
+  if (!chosen.category) return MESSAGES.category;
+  if (typeof chosen.ac !== 'boolean') return MESSAGES.ac;
+  return null;
 }
 
 /** Bank All has no category, so it only ever asks for the AC choice. */
 function validateAcChoice(selection) {
-    const chosen = selection || {};
-    return typeof chosen.ac === 'boolean' ? null : MESSAGES.ac;
+  const chosen = selection || {};
+  return typeof chosen.ac === 'boolean' ? null : MESSAGES.ac;
 }
 
 /**
@@ -66,9 +66,7 @@ function validateAcChoice(selection) {
  * being worn, and not the treasure potion.
  */
 function matchesable(item, isAc) {
-    return item.isAcItem === isAc &&
-        !item.isEquipped &&
-        String(item.name).toLowerCase() !== NEVER_BANKED_BY_CATEGORY;
+  return item.isAcItem === isAc && !item.isEquipped && String(item.name).toLowerCase() !== NEVER_BANKED_BY_CATEGORY;
 }
 
 /**
@@ -77,23 +75,23 @@ function matchesable(item, isAc) {
  * keeps the AC, worn and treasure-potion rules exactly as they are.
  */
 function selectCategory(inventory, selection) {
-    const chosen = selection || {};
-    const items = Array.isArray(inventory) ? inventory : [];
-    const isAc = chosen.ac === true;
-    const allExcept = chosen.allExcept === true;
+  const chosen = selection || {};
+  const items = Array.isArray(inventory) ? inventory : [];
+  const isAc = chosen.ac === true;
+  const allExcept = chosen.allExcept === true;
 
-    return items.filter(function (item) {
-        if (!matchesable(item, isAc)) return false;
-        const isWeapons = chosen.category === 'Weapons';
-        const inCategory = isWeapons
-            ? isWeaponCategory(item.category)
-            : item.category === chosen.category;
-        if (!allExcept) return inCategory;
-        // BankForm.cs: the "Weapons" special case tests `!wep.Contains`, which a weapon fails -
-        // and then the fall-through `i.Category != "Weapons"` banks it anyway.
-        return isWeapons ? true : !inCategory;
-    }).map(function (item) {
-        return item.name;
+  return items
+    .filter(function (item) {
+      if (!matchesable(item, isAc)) return false;
+      const isWeapons = chosen.category === 'Weapons';
+      const inCategory = isWeapons ? isWeaponCategory(item.category) : item.category === chosen.category;
+      if (!allExcept) return inCategory;
+      // BankForm.cs: the "Weapons" special case tests `!wep.Contains`, which a weapon fails -
+      // and then the fall-through `i.Category != "Weapons"` banks it anyway.
+      return isWeapons ? true : !inCategory;
+    })
+    .map(function (item) {
+      return item.name;
     });
 }
 
@@ -104,21 +102,21 @@ function selectCategory(inventory, selection) {
  * being dropped (the reference's async void handlers swallow it).
  */
 async function transferAll(game, names, delayMs, sleep) {
-    let transferred = 0;
-    for (let i = 0; i < names.length; i++) {
-        try {
-            await game.transferToBank(names[i]);
-        } catch (error) {
-            return {
-                transferred: transferred,
-                total: names.length,
-                error: (error && error.message) || String(error)
-            };
-        }
-        transferred++;
-        await sleep(delayMs);
+  let transferred = 0;
+  for (let i = 0; i < names.length; i++) {
+    try {
+      await game.transferToBank(names[i]);
+    } catch (error) {
+      return {
+        transferred: transferred,
+        total: names.length,
+        error: (error && error.message) || String(error)
+      };
     }
-    return { transferred: transferred, total: names.length, error: null };
+    transferred++;
+    await sleep(delayMs);
+  }
+  return { transferred: transferred, total: names.length, error: null };
 }
 
 /**
@@ -126,12 +124,12 @@ async function transferAll(game, names, delayMs, sleep) {
  * the window can report completion.
  */
 async function bankCategory(game, selection) {
-    const chosen = selection || {};
-    const refusal = validateCategory(chosen);
-    if (refusal) return { transferred: 0, total: 0, error: refusal };
+  const chosen = selection || {};
+  const refusal = validateCategory(chosen);
+  if (refusal) return { transferred: 0, total: 0, error: refusal };
 
-    const inventory = await game.readInventory();
-    return transferAll(game, selectCategory(inventory, chosen), CATEGORY_DELAY_MS, game.sleep);
+  const inventory = await game.readInventory();
+  return transferAll(game, selectCategory(inventory, chosen), CATEGORY_DELAY_MS, game.sleep);
 }
 
 /**
@@ -139,38 +137,38 @@ async function bankCategory(game, selection) {
  * on free bank space, re-reading it before every item, and never gates the AC half.
  */
 async function bankAll(game, selection) {
-    const chosen = selection || {};
-    const refusal = validateAcChoice(chosen);
-    if (refusal) return { transferred: 0, total: 0, error: refusal };
+  const chosen = selection || {};
+  const refusal = validateAcChoice(chosen);
+  if (refusal) return { transferred: 0, total: 0, error: refusal };
 
-    const inventory = await game.readInventory();
-    const isAc = chosen.ac === true;
-    const names = [];
-    for (let i = 0; i < inventory.length; i++) {
-        const item = inventory[i];
-        if (item.isEquipped || item.isAcItem !== isAc) continue;
-        if (!isAc) {
-            const slots = await game.readBankSlots();
-            // A known-full bank skips the item; an unknown count (`used: null`, which is what a
-            // game that cannot report its usage gives) attempts it and lets the game decide,
-            // rather than reporting a full bank it never measured.
-            if (slots && slots.used !== null && slots.total - slots.used <= 0) continue;
-        }
-        names.push(item.name);
+  const inventory = await game.readInventory();
+  const isAc = chosen.ac === true;
+  const names = [];
+  for (let i = 0; i < inventory.length; i++) {
+    const item = inventory[i];
+    if (item.isEquipped || item.isAcItem !== isAc) continue;
+    if (!isAc) {
+      const slots = await game.readBankSlots();
+      // A known-full bank skips the item; an unknown count (`used: null`, which is what a
+      // game that cannot report its usage gives) attempts it and lets the game decide,
+      // rather than reporting a full bank it never measured.
+      if (slots && slots.used !== null && slots.total - slots.used <= 0) continue;
     }
-    return transferAll(game, names, ALL_DELAY_MS, game.sleep);
+    names.push(item.name);
+  }
+  return transferAll(game, names, ALL_DELAY_MS, game.sleep);
 }
 
 module.exports = {
-    CATEGORIES: CATEGORIES,
-    WEAPON_CATEGORIES: WEAPON_CATEGORIES,
-    AC_CHOICES: AC_CHOICES,
-    CATEGORY_DELAY_MS: CATEGORY_DELAY_MS,
-    ALL_DELAY_MS: ALL_DELAY_MS,
-    MESSAGES: MESSAGES,
-    validateCategory: validateCategory,
-    validateAcChoice: validateAcChoice,
-    selectCategory: selectCategory,
-    bankCategory: bankCategory,
-    bankAll: bankAll
+  CATEGORIES: CATEGORIES,
+  WEAPON_CATEGORIES: WEAPON_CATEGORIES,
+  AC_CHOICES: AC_CHOICES,
+  CATEGORY_DELAY_MS: CATEGORY_DELAY_MS,
+  ALL_DELAY_MS: ALL_DELAY_MS,
+  MESSAGES: MESSAGES,
+  validateCategory: validateCategory,
+  validateAcChoice: validateAcChoice,
+  selectCategory: selectCategory,
+  bankCategory: bankCategory,
+  bankAll: bankAll
 };

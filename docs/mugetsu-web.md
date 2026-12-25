@@ -1,10 +1,11 @@
 # Mugetsu inside AquGrim
 
-AquGrim embeds a custom self-hosted JS/WebAssembly build of
-[Mugetsu 1.6.0](https://github.com/mugetsu-aqw/mugetsu/tree/49eeabc9bd8743b90827ae988b0c9e0ad9f3ba06),
+AquGrim is an **Electron 45.2.1** application and embeds a custom self-hosted JS/WebAssembly build of
+[Mugetsu Web 1.6.0-aqugrim.2](https://github.com/mugetsu-aqw/mugetsu/tree/49eeabc9bd8743b90827ae988b0c9e0ad9f3ba06),
 based on [Ruffle fda41800](https://github.com/ruffle-rs/ruffle/tree/fda41800ba47059dabec662585a388cf4dca8413).
 The game stays in the existing Electron window with its toolbar, ExternalInterface bridge,
-socket relay, and bot features. No native Mugetsu window or executable is used.
+socket relay, and bot features. No native Mugetsu window or executable is used, and there is no
+PPAPI plugin.
 
 The web portability patch is `scripts/mugetsu/web-port.patch`. It replaces native clocks,
 threaded work, and GPU synchronization where browsers require different implementations.
@@ -12,9 +13,10 @@ Rendering remains at the selected quality; optional adaptive resolution is separ
 by default. Native parallel tessellation/command recording and native PGO are unavailable in
 this sequential WASM build. Desktop Mugetsu benchmark results do not describe this build.
 
-`res/ruffle/engine.json` identifies the source commits and SHA-256 of each shipped engine file.
-A pinned engine takes precedence over downloaded stock Ruffle. Stock auto-updates are disabled
-for this bundle; engine updates ship with AquGrim. Settings displays the engine version.
+`res/ruffle/engine.json` identifies the source commits, version (`1.6.0-aqugrim.2`) and SHA-256 of
+each shipped engine file. A pinned engine takes precedence over downloaded stock Ruffle. Stock
+auto-updates are disabled for this bundle; engine updates ship with AquGrim. Settings displays the
+engine version and bundled fallback.
 
 ## Rebuild
 
@@ -50,7 +52,8 @@ arena and per-shape vertex bindings where required.
 ## Validation limits
 
 Verified on 2026-11-03: optimized WGPU/WebGL login-screen rendering, all declared bridge
-callbacks, 1,488 client tests, plugin smoke checks, and engine checksums in the Linux package.
+callbacks, the regression suite, `npm run smoke:client`, and engine checksums in the Linux
+package.
 
 Automated client checks do not measure gameplay FPS, room transitions, login persistence,
 or every bot action. Verify those in a separate test session before claiming a performance

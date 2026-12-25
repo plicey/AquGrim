@@ -30,22 +30,43 @@ function referenceRoot(relative) {
 
 // ------------------------------------------------------------------ the config file
 
-test('the maid config carries the reference\'s own 23 keys, in its own order', () => {
+test("the maid config carries the reference's own 23 keys, in its own order", () => {
   // MaidConfig.cs declares exactly these, and the reference's own corpus writes all 23.
   assert.deepStrictEqual(config.FIELDS, [
-    'Target', 'SkillList', 'LockedZoneHandlerMaps', 'SafeSkillList', 'BuffStopAttackList',
-    'AttackPriorityMonster', 'SpecialMsg', 'WhitelistMapMaps', 'RelogDelay', 'SkillDelay',
-    'SafeSkillHP', 'SpecialAct', 'UltraBossExtra', 'AntiCounter', 'CopyWalk', 'AttackPriority',
-    'BuffStopAttack', 'WaitSkill', 'StopFailedGoto', 'LockedZoneHandler', 'WhitelistMap',
-    'GlobalHotkey', 'SafeSkill'
+    'Target',
+    'SkillList',
+    'LockedZoneHandlerMaps',
+    'SafeSkillList',
+    'BuffStopAttackList',
+    'AttackPriorityMonster',
+    'SpecialMsg',
+    'WhitelistMapMaps',
+    'RelogDelay',
+    'SkillDelay',
+    'SafeSkillHP',
+    'SpecialAct',
+    'UltraBossExtra',
+    'AntiCounter',
+    'CopyWalk',
+    'AttackPriority',
+    'BuffStopAttack',
+    'WaitSkill',
+    'StopFailedGoto',
+    'LockedZoneHandler',
+    'WhitelistMap',
+    'GlobalHotkey',
+    'SafeSkill'
   ]);
   assert.strictEqual(config.NUMBERS.length, 5);
   assert.strictEqual(config.BOOLEANS.length, 10);
-  assert.strictEqual(config.FIELDS.length, config.NUMBERS.length + config.BOOLEANS.length + 8,
-    'the 23 keys are the 5 numbers, the 10 booleans and the 8 strings');
+  assert.strictEqual(
+    config.FIELDS.length,
+    config.NUMBERS.length + config.BOOLEANS.length + 8,
+    'the 23 keys are the 5 numbers, the 10 booleans and the 8 strings'
+  );
 });
 
-test('the shipped default is the reference form\'s own designer state', () => {
+test("the shipped default is the reference form's own designer state", () => {
   const mine = config.defaults();
   // LockedMapForm.Designer.cs:61 and WhitelistMap.Designer.cs:128-131, verbatim.
   assert.strictEqual(mine.Target, 'username');
@@ -56,10 +77,11 @@ test('the shipped default is the reference form\'s own designer state', () => {
   assert.strictEqual(mine.SafeSkillHP, 60);
   assert.strictEqual(mine.BuffStopAttackList, '2,3');
   assert.strictEqual(mine.AttackPriorityMonster, 'Defense Drone,Attack Drone');
-  assert.strictEqual(mine.LockedZoneHandlerMaps,
-    'doomvault\r\ndoomvaultb\r\nicewing\r\nvoidflibbi\r\nvoidnightbane\r\nvoidxyfrag');
-  assert.strictEqual(mine.WhitelistMapMaps,
-    'newbie;all\r\nprison;all\r\nchaoscrypt;all\r\nbattleunderb;Enter;Spawn');
+  assert.strictEqual(
+    mine.LockedZoneHandlerMaps,
+    'doomvault\r\ndoomvaultb\r\nicewing\r\nvoidflibbi\r\nvoidnightbane\r\nvoidxyfrag'
+  );
+  assert.strictEqual(mine.WhitelistMapMaps, 'newbie;all\r\nprison;all\r\nchaoscrypt;all\r\nbattleunderb;Enter;Spawn');
   assert.strictEqual(mine.SpecialMsg, 'converge,truth,resist,bleee');
   assert.strictEqual(mine.SpecialAct, 5);
   assert.strictEqual(mine.UltraBossExtra, 0);
@@ -68,7 +90,7 @@ test('the shipped default is the reference form\'s own designer state', () => {
   assert.deepStrictEqual(Object.keys(mine).sort(), config.FIELDS.slice().sort());
 });
 
-test('the four numeric controls clamp to the reference designer\'s own bounds', () => {
+test("the four numeric controls clamp to the reference designer's own bounds", () => {
   assert.strictEqual(config.clamp('SkillDelay', 10), 50, 'numSkillDelay.Minimum = 50');
   assert.strictEqual(config.clamp('SkillDelay', 999999), 60000, 'numSkillDelay.Maximum = 60000');
   assert.strictEqual(config.clamp('RelogDelay', 70000), 60000, 'numRelogDelay.Maximum = 60000');
@@ -88,8 +110,7 @@ test('a config file round-trips: parse, serialise, parse again', () => {
   const written = config.serialise(config.stateFrom(first.config));
   const second = config.parse(written);
   assert.strictEqual(second.ok, true);
-  assert.deepStrictEqual(second.config, first.config,
-    'what was written back does not read back the same');
+  assert.deepStrictEqual(second.config, first.config, 'what was written back does not read back the same');
   // Every one of the 23 keys is written, the way JsonConvert writes the whole object.
   assert.deepStrictEqual(Object.keys(JSON.parse(written)), config.FIELDS);
   const values = JSON.parse(written);
@@ -123,8 +144,12 @@ test('the overlay leaves what a file omits and takes what it carries, false incl
 
 test('the locked-zone map list parses as LockedMapForm.getMaps does', () => {
   const maps = config.parseMapList('citadel-6666;m22;Left\r\ntercessuinotlim-6666', { locked: true });
-  assert.deepStrictEqual(maps.map(function (one) { return one.map; }),
-    ['citadel-6666', 'tercessuinotlim-6666']);
+  assert.deepStrictEqual(
+    maps.map(function (one) {
+      return one.map;
+    }),
+    ['citadel-6666', 'tercessuinotlim-6666']
+  );
   assert.strictEqual(maps[0].cell, 'm22');
   assert.strictEqual(maps[0].pad, 'Left');
   // An unspecified cell and pad fall back to the reference's own Enter / Spawn.
@@ -142,8 +167,12 @@ test('the locked-zone map list parses as LockedMapForm.getMaps does', () => {
 
 test('the whitelist map list drops the room and defaults to all/all', () => {
   const maps = config.parseMapList('Citadel-6666\r\ntercessuinotlim', {});
-  assert.deepStrictEqual(maps.map(function (one) { return one.map; }),
-    ['citadel', 'tercessuinotlim']);
+  assert.deepStrictEqual(
+    maps.map(function (one) {
+      return one.map;
+    }),
+    ['citadel', 'tercessuinotlim']
+  );
   assert.strictEqual(maps[0].cell, 'all');
   assert.strictEqual(maps[0].pad, 'all');
   // WhitelistMap.getMaps lowercases the map, and matching is by the roomless name.
@@ -156,15 +185,28 @@ test('skill lists split the way the reference splits them', () => {
   // RemoveEmptyEntries: an empty tail is not a skill.
   assert.deepStrictEqual(config.skillList('1,2,'), ['1', '2']);
   assert.deepStrictEqual(config.skillList(''), []);
-  assert.deepStrictEqual(config.priorityList('Defense Drone,Attack Drone'),
-    ['Defense Drone', 'Attack Drone']);
+  assert.deepStrictEqual(config.priorityList('Defense Drone,Attack Drone'), ['Defense Drone', 'Attack Drone']);
 });
 
 // ------------------------------------------------------------------ the class presets
 
-test('the fourteen class presets are the reference\'s own, in the combo\'s order', () => {
-  assert.deepStrictEqual(presets.names(), ['EC', 'LC', 'LOO', 'SC', 'DOT', 'AP', 'AI', 'AM',
-    'CCMD', 'SSOT', 'NCM', 'TK', 'CSH', 'CSH v2']);
+test("the fourteen class presets are the reference's own, in the combo's order", () => {
+  assert.deepStrictEqual(presets.names(), [
+    'EC',
+    'LC',
+    'LOO',
+    'SC',
+    'DOT',
+    'AP',
+    'AI',
+    'AM',
+    'CCMD',
+    'SSOT',
+    'NCM',
+    'TK',
+    'CSH',
+    'CSH v2'
+  ]);
   assert.strictEqual(presets.byName('CSH v2').skills, '3,2,3,2,3,4,1');
   assert.strictEqual(presets.byName('CSH').skills, '3,2,3,3,0,3,3,4,1');
   assert.strictEqual(presets.byName('LC').safeSkillList, '3');
@@ -176,7 +218,7 @@ test('the fourteen class presets are the reference\'s own, in the combo\'s order
   assert.strictEqual(presets.byName('nope'), null);
 });
 
-test('a preset carries ClassPreset\'s own static heal flag across applications', () => {
+test("a preset carries ClassPreset's own static heal flag across applications", () => {
   // ClassPreset.cs's heal is a static field: LC sets it true, AI sets it false, and the ten
   // presets that never assign it inherit whatever the last assigning one left. AI then LOO must
   // therefore end with SafeSkill false, because LOO does not assign heal at all.
