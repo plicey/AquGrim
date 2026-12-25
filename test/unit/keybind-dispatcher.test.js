@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { createDispatcher, PLATFORM_RESERVED } = require('../../res/platform/keybind-dispatcher.js');
+const { createDispatcher, PLATFORM_RESERVED_KEYBIND_IDS } = require('../../res/platform/keybind-dispatcher.js');
 
 test('keybind dispatcher runs platform reserved before plugin', () => {
   const calls = [];
@@ -12,7 +12,7 @@ test('keybind dispatcher runs platform reserved before plugin', () => {
         calls.push('platform-fullscreen');
       }
     },
-    pluginBindings: [
+    clientBindings: [
       {
         id: 'settings',
         action: function () {
@@ -31,15 +31,18 @@ test('keybind dispatcher runs platform reserved before plugin', () => {
   d.run('grimliteBank');
   d.run('fullscreen');
   assert.deepStrictEqual(calls, ['platform-settings', 'plugin-bank', 'platform-fullscreen']);
-  assert.ok(PLATFORM_RESERVED.settings);
-  assert.ok(d.listPluginIds().indexOf('grimliteBank') !== -1);
-  assert.ok(d.listPluginIds().indexOf('settings') === -1);
+  assert.ok(PLATFORM_RESERVED_KEYBIND_IDS.settings);
+  assert.ok(d.listClientIds().indexOf('grimliteBank') !== -1);
+  assert.ok(d.listClientIds().indexOf('settings') === -1);
 });
 
-test('keybindings.js prefers pluginRuntime bindings when present', () => {
+test('keybindings.js uses internal runtime bindings when present', () => {
   const fs = require('fs');
   const path = require('path');
   const src = fs.readFileSync(path.join(__dirname, '../../res/keybindings.js'), 'utf8');
-  assert.ok(src.indexOf('listKeybindBindings') !== -1);
+  assert.ok(src.indexOf('runtime.listKeybindBindings') !== -1);
   assert.ok(src.indexOf('activeDispatcher') !== -1);
+  assert.strictEqual(src.indexOf('pluginRuntime'), -1);
+  assert.strictEqual(PLATFORM_RESERVED_KEYBIND_IDS.settings, true);
+  assert.strictEqual(PLATFORM_RESERVED_KEYBIND_IDS.settings, true);
 });

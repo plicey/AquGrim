@@ -7,12 +7,12 @@
 //
 // What the platform owns is the geometry: how tall the strip is, what the window's content size
 // is with it up and without it, and how the page is told to draw it. The controls themselves are
-// the active plugin's data, handed over through the Host (registerGameChrome), because this
+// the client's data, handed over through the internal context (registerGameChrome), because this
 // platform names no game.
 
 /**
  * @param {object} deps
- * @param {() => object|null} deps.declaration the active plugin's chrome declaration, or null
+ * @param {() => object|null} deps.declaration the client's chrome declaration, or null
  * @param {() => {width: number, height: number}} deps.plain the game's own content size
  * @param {(win: object, size: {width: number, height: number}) => void} deps.resize
  * @param {(win: object, view: object) => void} deps.notify
@@ -30,7 +30,7 @@ function createGameChrome(deps) {
         try {
             return (typeof deps.declaration === 'function' ? deps.declaration() : null) || null;
         } catch (error) {
-            // A plugin that went away must not take a window down with it: no strip is the
+            // A declaration that is gone must not take a window down with it: no strip is the
             // honest answer, and the game surface fills the window as it did before this ticket.
             return null;
         }
@@ -41,7 +41,7 @@ function createGameChrome(deps) {
         return { width: Number(size.width) || 0, height: Number(size.height) || 0 };
     }
 
-    /** The strip's own height, 0 when no plugin asked for one. */
+    /** The strip's own height, 0 when no client asked for one. */
     function height() {
         const declaration = declared();
         const asked = declaration ? Number(declaration.height) : 0;
@@ -53,11 +53,11 @@ function createGameChrome(deps) {
     }
 
     /**
-     * Whether this window is showing the strip. Three things have to hold: the active plugin
-     * declared one, this window's page is the wrapper a strip can be drawn in (res/instances.js
-     * marks it), and the window has not been toggled off. The state is kept on the window itself,
-     * so two game windows cannot move each other's layout and a closed window takes its own state
-     * with it; a window nothing has toggled yet shows the strip, which is the plugin's default.
+     * Whether this window is showing the strip. Three things have to hold: the client declared
+     * one, this window's page is the wrapper a strip can be drawn in (res/instances.js marks it),
+     * and the window has not been toggled off. The state is kept on the window itself, so two
+     * game windows cannot move each other's layout and a closed window takes its own state with
+     * it; a window nothing has toggled yet shows the strip, which is the client's default.
      *
      * A caller that passes no window gets no: there is no layout to describe yet, and answering
      * "enabled" for one would have a caller size something for a strip it cannot show.
@@ -65,8 +65,8 @@ function createGameChrome(deps) {
     function isEnabled(win) {
         if (!available() || !win) return false;
         // Only a window res/instances.js marked as the wrapper's own host may carry a strip. A
-        // plugin's feature windows are built straight from BrowserWindow and never pass through
-        // there, so they carry no marker and read as "no strip".
+        // feature window is built straight from BrowserWindow and never passes through there,
+        // so it carries no marker and reads as "no strip".
         if (win.aquaStarChromeHost !== true) return false;
         return win.aquaStarChromeEnabled !== false;
     }
@@ -82,7 +82,7 @@ function createGameChrome(deps) {
         return { width: size.width, height: size.height + stripHeight(win) };
     }
 
-    /** The controls, as the plugin declares them now (its labels follow the merged locale). */
+    /** The controls, as the client declares them now (its labels follow the merged locale). */
     function controls() {
         const declaration = declared();
         if (!declaration || typeof declaration.controls !== 'function') return [];
@@ -112,7 +112,7 @@ function createGameChrome(deps) {
         return next;
     }
 
-    /** Everything the page needs to draw the strip, including the plugin's live values. */
+    /** Everything the page needs to draw the strip, including the client's live values. */
     function pageView(win) {
         const view = {
             enabled: isEnabled(win),
@@ -149,7 +149,7 @@ function createGameChrome(deps) {
      */
     function setEnabled(win, enabled) {
         // Nothing to show, or a page that cannot draw one: the answer describes this window's
-        // layout, which is a strip of no height rather than the height the plugin asked for.
+        // layout, which is a strip of no height rather than the height the client asked for.
         if (!available() || !win || win.aquaStarChromeHost !== true) {
             return { enabled: false, height: 0 };
         }
@@ -174,7 +174,7 @@ function createGameChrome(deps) {
     }
 
     /**
-     * Run one of the plugin's controls for the window that asked. Never throws: a control whose
+     * Run one of the client's controls for the window that asked. Never throws: a control whose
      * action refused reports the reason, and the page redraws from the view beside it.
      */
     function dispatch(win, id, args) {
@@ -202,7 +202,7 @@ function createGameChrome(deps) {
     }
 
     /**
-     * The plugin's light strip reason, not the full state. A strip polls this while Auto Attack
+     * The client's light strip reason, not the full state. A strip polls this while Auto Attack
      * runs, so it must not do the reads `state()` does; a missing declaration is no reason.
      */
     function status(win) {
@@ -233,8 +233,8 @@ function createGameChrome(deps) {
     };
 }
 
-// The one instance the platform itself uses. Built on first use, because the plugin runtime and
-// the window configs are only meaningful inside the app.
+// The one instance the platform itself uses. Built on first use, because the runtime and the
+// window configs are only meaningful inside the app.
 let instance = null;
 
 function gameChrome() {
@@ -242,7 +242,7 @@ function gameChrome() {
     instance = createGameChrome({
         declaration: function () {
             try {
-                return require('../platform').pluginRuntime.getGameChrome();
+                return require('../platform').runtime.getGameChrome();
             } catch (error) {
                 return null;
             }

@@ -4,7 +4,7 @@ const net = require('net');
 // Ruffle (running in a sandboxed renderer) can't open raw TCP sockets the way Flash's
 // Socket class does, so games with raw-socket netcode need a local relay. Ruffle's own
 // socketProxy config (built client-side in ruffle_wrapper.html) lists which (host, port)
-// pairs get redirected here. The relay itself only forwards to hosts a plugin declared
+// pairs get redirected here. The relay itself only forwards to hosts a game entry declared
 // (wrap.ruffle.socket.allowedHosts): it listens on localhost, so without this any local web
 // page could use it to reach arbitrary TCP endpoints.
 const PROXY_HOST = '127.0.0.1';

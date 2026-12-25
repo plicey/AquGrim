@@ -5,11 +5,11 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
-const platform = require('../../res/platform');
 const feed = require('../../src/client/features/packets/frames.js');
 
+const { bootClient } = require('../helpers/client-context.js');
+
 const repoRoot = path.join(__dirname, '../..');
-const pluginRoot = path.join(repoRoot, 'plugins/grimlite-parity');
 const clientRoot = path.join(repoRoot, 'src/client');
 const appVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
 const FRAME_CHANNEL = 'plugin:grimlite-parity:packetFrame';
@@ -124,19 +124,8 @@ test('a frame reaches the logger as direction and text, with nothing added or dr
 });
 
 async function activatedPlugin(deps) {
-  const discovered = platform.discoverPlugins({
-    bundledDir: path.join(repoRoot, 'plugins'),
-    appVersion: appVersion
-  });
-  const plugin = discovered.plugins.filter(function (p) {
-    return p.manifest.id === 'grimlite-parity';
-  })[0];
-  assert.ok(plugin, 'the parity plugin must be discovered: ' + discovered.errors.join('; '));
-  return platform.activatePlugin(plugin, {
+  return bootClient({
     appVersion: appVersion,
-    appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
-    clearRequireCache: true,
-    log: function () {},
     deps: Object.assign(
       {
         openFeatureWindow: function () {
@@ -193,7 +182,7 @@ test("the plugin contributes the packet logger window under the reference's own 
       return {};
     }
   });
-  const state = activated.host._getState();
+  const state = activated.state;
 
   const logger = state.featureWindows.filter(function (w) {
     return w.id === 'grimlite-parity-packet-logger';
@@ -245,7 +234,7 @@ test('Start and Stop on the logger window control the one subscription', async (
       return tap;
     }
   });
-  const state = activated.host._getState();
+  const state = activated.state;
   const start = handlerFor(state, 'packetsStart');
   const stop = handlerFor(state, 'packetsStop');
   const window_ = fakeWindow();
@@ -290,7 +279,7 @@ test('two logger windows share one subscription and each sees every frame once',
       return tap;
     }
   });
-  const state = activated.host._getState();
+  const state = activated.state;
   const start = handlerFor(state, 'packetsStart');
   const stop = handlerFor(state, 'packetsStop');
   const first = fakeWindow();
@@ -315,16 +304,9 @@ test('two logger windows share one subscription and each sees every frame once',
   assert.strictEqual(tap.releases, 1);
 });
 
-// The sniffer itself reads through packet-tap; its embedded Spammer is the one write path, and it
-// goes through packet-send exactly like the separate Spammer window.
-test('the logger reads through packet-tap and its embedded Spammer writes through packet-send', async () => {
-  const manifest = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'plugin.json'), 'utf8'));
-  assert.ok(manifest.permissions.indexOf('packet-tap') !== -1, 'the logger reads through packet-tap');
-  assert.ok(
-    manifest.permissions.indexOf('packet-send') !== -1,
-    'packet-send is declared for the spammer and tamperer, which are separate tickets'
-  );
-
+// The sniffer itself reads through the packet tap; its embedded Spammer is the one write path,
+// and it goes through packets.send exactly like the separate Spammer window.
+test('the logger reads through the tap and its embedded Spammer writes through packets.send', async () => {
   const logger = fs.readFileSync(path.join(clientRoot, 'features/packets/logger.html'), 'utf8');
   assert.ok(/Clear/.test(logger) && /Copy/.test(logger), 'the reference window has Copy and Clear');
   const source = ['frames.js', 'logger.js', 'preload_logger.js']

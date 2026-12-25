@@ -14,7 +14,7 @@ function createLoggerFeature(host) {
     let feed = null;
     // webContents.send is not namespaced by the Host the way ipc.handle is, so the plugin names
     // its own channel the way the preload does: plugin:<id>:packetFrame.
-    const frameChannel = 'plugin:' + host.pluginId + ':packetFrame';
+    const frameChannel = 'plugin:' + host.clientId + ':packetFrame';
 
     /**
      * One frame into the relay. The Host throws when this session is not steering traffic at all

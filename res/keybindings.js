@@ -34,9 +34,8 @@ const CACHE_STORAGES = [
     'cookies', 'filesystem', 'indexdb', 'websql', 'serviceworkers'
 ];
 
-function customKeybinds() {
+function loadKeybindSettings(clientDefaults, notifyErrors) {
     var list = constant.listValidKeybindLocations;
-    const pluginDefaults = platform.pluginRuntime.getKeybindDefaults();
     const platformDefaults = Object.assign(
         {},
         constant.originalKeybinds,
@@ -56,35 +55,45 @@ function customKeybinds() {
                     }
                 }
             } catch (e) {
-                const errorMsg = e.error + " " + e.message + "\n" +
-                "Check out " + jsonPath;
-                console.log(errorMsg);
-                const { dialog } = require('electron')
-                const dialog_options = {
-                    buttons: ['Oh no...'],
-                    title:   "Error",
-                    message: e.message,
-                    detail:  "Check out " + jsonPath + " for the mistake.\n"+
-                    "The program might continue as normal, but the custom keybings wont work.\n\n" +
-                    "Try checking out the KEYBINDING.MD file on github.\n" +
-                    "Also try a JSON validation website/program if you are lost!\n"
-                };
-                dialog.showMessageBox(null,dialog_options);
+                if (notifyErrors) {
+                    const errorMsg = e.error + " " + e.message + "\n" +
+                    "Check out " + jsonPath;
+                    console.log(errorMsg);
+                    const dialog = require('electron').dialog;
+                    const dialog_options = {
+                        buttons: ['Oh no...'],
+                        title:   "Error",
+                        message: e.message,
+                        detail:  "Check out " + jsonPath + " for the mistake.\n"+
+                        "The program might continue as normal, but the custom keybings wont work.\n\n" +
+                        "Also try a JSON validation website/program if you are lost!\n"
+                    };
+                    dialog.showMessageBox(null,dialog_options);
+                }
             }
         });
     }
 
-    const info = platform.pluginRuntime.getPluginInfo();
-    const activeId = (info && info.id) || '';
-
-    finalKeybinds = platform.settingsMerge.mergeLoadedSettings({
-        activePluginId: activeId,
+    const merged = platform.settingsMerge.mergeLoadedSettings({
+        legacyClientId: platform.runtime.getClientId(),
         platformDefaults: platformDefaults,
-        pluginDefaults: pluginDefaults,
+        clientDefaults: clientDefaults || {},
         topLevel: topLevel,
-        plugins: pluginsBlock
+        plugins: pluginsBlock,
+        ignoredKeys: platform.runtime.getIgnoredSettingKeys()
     });
-    _migrateRuffleDefaults(topLevel);
+    return { topLevel: topLevel, merged: merged };
+}
+
+/** The same merged view without applying migrations, registering shortcuts or error dialogs. */
+function resolveKeybindSettings(clientDefaults) {
+    return loadKeybindSettings(clientDefaults, false).merged;
+}
+
+function customKeybinds() {
+    const loaded = loadKeybindSettings(platform.runtime.getKeybindDefaults(), true);
+    finalKeybinds = loaded.merged;
+    _migrateRuffleDefaults(loaded.topLevel);
     return finalKeybinds;
 }
 
@@ -158,7 +167,7 @@ const processKeybings = function (){
     // REMEMBER, ADD KEYBIDING FUNC ALREADY EXECUTE ON THE FOCUSED WINDOW!!!
     
     if(constant.isDebugBuild){
-        // Debug-only shortcut. Alt+I is left free for plugins.
+        // Debug-only shortcut. Alt+I is left free for client shortcuts.
         addKeybind('Alt+Shift+I', (fw)=>{fw.webContents.openDevTools()},true);
     }
     
@@ -166,20 +175,20 @@ const processKeybings = function (){
     
     /// Shhh... secreat stuff
     if (k.swfLog == true) constant.enableSWFLogging();
-    // customUrl (and the local SWF override) are applied by the plugin runtime on top of the
-    // active plugin primary game: see plugin-runtime getPrimaryUrl().
+    // customUrl (and the local SWF override) are applied by the runtime on top of the
+    // client's primary game: see runtime getPrimaryUrl().
     if (k.useDirectWmode !== undefined) constant.setUseDirectWmode(k.useDirectWmode);
     if (k.enableDevTools == true) constant.enableDevTools();
 
-    const pluginBindings = platform.pluginRuntime.listKeybindBindings();
+    const clientBindings = platform.runtime.listKeybindBindings();
     activeDispatcher = platform.keybindDispatcher
         ? platform.keybindDispatcher.createDispatcher({
             platformActions: buildPlatformActions(),
-            pluginBindings: pluginBindings
+            clientBindings: clientBindings
         })
         : require('./platform/keybind-dispatcher.js').createDispatcher({
             platformActions: buildPlatformActions(),
-            pluginBindings: pluginBindings
+            clientBindings: clientBindings
         });
 
     // Platform chrome (always).
@@ -188,25 +197,25 @@ const processKeybings = function (){
     addKeybind(k.settings, function () { activeDispatcher.run('settings'); });
     addKeybind(k.fullscreen, function (focusedWin) { activeDispatcher.run('fullscreen', focusedWin); });
     addKeybind(k.reload, function (focusedWin) { activeDispatcher.run('reload', focusedWin); });
-    addGlobalKeybind(k.reloadCache, function (focusedWin) { activeDispatcher.run('reloadCache', focusedWin); }, false, true);
+    addGlobalKeybind(k.reloadCache, function (focusedWin) { activeDispatcher.run('reloadCache', focusedWin); }, false);
 
     if (process.platform == 'darwin') {
         addKeybind(k.backward, function (fw) { activeDispatcher.run('backward', fw); }, true);
         addKeybind(k.forward, function (fw) { activeDispatcher.run('forward', fw); }, true);
     }
 
-    if (pluginBindings.length) {
-        pluginBindings.forEach(function (binding) {
+    if (clientBindings.length) {
+        clientBindings.forEach(function (binding) {
             if (!binding || !binding.id || typeof binding.action !== 'function') return;
-            if (activeDispatcher.PLATFORM_RESERVED[binding.id]) return;
+            if (activeDispatcher.PLATFORM_RESERVED_KEYBIND_IDS[binding.id]) return;
             const accel = k[binding.id];
             if (!accel) return;
             const id = binding.id;
             const onlyHtml = !!binding.onlyHtml;
             if (binding.global) {
-                addGlobalKeybind(accel, function (fw) { activeDispatcher.run(id, fw); }, onlyHtml, !!binding.considerDF);
+                addGlobalKeybind(accel, function (fw) { activeDispatcher.run(id, fw); }, onlyHtml);
             } else {
-                addKeybind(accel, function (fw) { activeDispatcher.run(id, fw); }, onlyHtml, !!binding.considerDF);
+                addKeybind(accel, function (fw) { activeDispatcher.run(id, fw); }, onlyHtml);
             }
         });
     }
@@ -216,27 +225,27 @@ const processKeybings = function (){
 }
 
 // Now, accepting Arrays as well...
-const addKeybind = function(keybind, func, onlyHTML = false, considerDF = false){
+const addKeybind = function(keybind, func, onlyHTML = false){
     if(Array.isArray(keybind)){
         keybind.forEach((value) => {
-            addKeybind(value, func, onlyHTML, considerDF);
+            addKeybind(value, func, onlyHTML);
         })
     }
     else {    
         electronLocalshortcut.register(keybind, () => {
-            inst.executeOnFocused(func, onlyHTML, considerDF);
+            inst.executeOnFocused(func, onlyHTML);
         })
     }
 }
 
-const addGlobalKeybind = function(keybind, func, onlyHTML = false, considerDF = false){
-    const handler = () => inst.executeOnFocused(func, onlyHTML, considerDF);
+const addGlobalKeybind = function(keybind, func, onlyHTML = false){
+    const handler = () => inst.executeOnFocused(func, onlyHTML);
     if (Array.isArray(keybind)) {
-        keybind.forEach((value) => addGlobalKeybind(value, func, onlyHTML, considerDF));
+        keybind.forEach((value) => addGlobalKeybind(value, func, onlyHTML));
         return;
     }
     if (useLocalGlobalShortcuts) {
-        addKeybind(keybind, func, onlyHTML, considerDF);
+        addKeybind(keybind, func, onlyHTML);
         return;
     }
     if (!globalShortcut.register(keybind, handler)) {
@@ -246,6 +255,7 @@ const addGlobalKeybind = function(keybind, func, onlyHTML = false, considerDF = 
 
 exports.unregisterGlobalShortcuts = () => globalShortcut.unregisterAll();
 exports.addKeybinding = processKeybings;
+exports.resolveKeybindSettings = resolveKeybindSettings;
 exports.setVisibleKeybindIds = setVisibleKeybindIds;
 
 // Menu entries call this dispatcher instead of duplicating shortcut behavior.
@@ -269,7 +279,7 @@ exports.runGameMenuAction = function(action, focusedWin) {
 };
 
 /// -------------------------------
-/// Settings screen IPC - reading/writing custom keybindings from aquastar.json
+/// Settings screen IPC - reading/writing custom keybindings from aquagrim.json
 /// -------------------------------
 
 // Whichever file is actually taking effect gets the write - inPathJsonPath wins the
@@ -282,14 +292,14 @@ ipcMain.handle('getKeybindings', () => {
     const defaults = Object.assign(
         {},
         constant.originalKeybinds,
-        platform.pluginRuntime.getKeybindDefaults()
+        platform.runtime.getKeybindDefaults()
     );
     let visibleIds = null;
     if (visibleKeybindIds) {
         visibleIds = Object.keys(defaults).filter(function (id) {
             return !!visibleKeybindIds[id];
         });
-        // Include plugin-only ids that are visible but not in originalKeybinds.
+        // Include client-only ids that are visible but not in originalKeybinds.
         Object.keys(visibleKeybindIds).forEach(function (id) {
             if (visibleIds.indexOf(id) === -1 && defaults[id] != null) {
                 visibleIds.push(id);
@@ -321,9 +331,8 @@ ipcMain.handle('saveKeybindings', (event, updatedBinds) => {
         try { existing = JSON.parse(fs.readFileSync(target)); }
         catch (e) { existing = {}; }
     }
-    const info = platform.pluginRuntime.getPluginInfo();
-    const activeId = (info && info.id) || '';
-    const next = platform.settingsMerge.splitSavePatch(updatedBinds || {}, activeId, existing);
+    const next = platform.settingsMerge.splitSavePatch(updatedBinds || {}, existing,
+        platform.runtime.getIgnoredSettingKeys());
     fs.writeFileSync(target, JSON.stringify(next, null, 4));
     return { savedTo: target };
 });
@@ -358,7 +367,7 @@ ipcMain.on('restartApp', () => {
 /// -------------------------------
 /// Settings screen IPC - custom SWF file management (see res/customSwf.js).
 /// A custom SWF found at boot puts the app in "custom swf" mode, which takes priority over
-/// the customUrl option above and over the active plugin's own primary game.
+/// the customUrl option above and over the client's own primary game.
 /// -------------------------------
 
 ipcMain.handle('getCustomSwfStatus', () => {

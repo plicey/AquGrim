@@ -1,5 +1,5 @@
-// The packet tap: one fan-out the platform's relay hands every frame it carries, so plugins that
-// hold the packet-tap permission can read the game's traffic without owning a listener.
+// The packet tap: one fan-out the platform's relay hands every frame it carries, so the client
+// can read the game's traffic without owning a listener.
 //
 // The listener stays platform-owned on purpose. The relay notifies exactly one consumer - this
 // tap - and subscribers come and go underneath it, which is what keeps a window that opens twice,

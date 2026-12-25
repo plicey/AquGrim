@@ -208,7 +208,7 @@ function createFromHost(host, deps) {
         // directory, beside the store the plugin already keeps there.
         defaultDirectory: path.join(
             host.persistentAppDataDirectory || host.appDataDirectory, 'Spammer'),
-        indexChannel: 'plugin:' + host.pluginId + ':spammerIndex',
+        indexChannel: 'plugin:' + host.clientId + ':spammerIndex',
         messages: (typeof host.getLocaleStrings === 'function' &&
             host.getLocaleStrings('spammerMessages')) || {},
         showOpenDialog: function (owner, options) {

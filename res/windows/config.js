@@ -28,7 +28,7 @@ function _getWinConfig(type){
             preload: isGame ?
                 path.join(appRoot, 'res', 'features', 'capture', 'preload_capture.js') :
                 path.join(appRoot, 'res', 'platform', 'preload_browser.js'),
-            // Plugins (Flash) are enabled everywhere: pages a plugin links to may embed Flash.
+            // Flash is enabled everywhere: pages the client links to may embed Flash.
             plugins: true,
             contextIsolation: true,
             backgroundThrottling: !isGame

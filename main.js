@@ -28,8 +28,8 @@ const keyb          = require('./res/keybindings.js');
 // strip it must draw and reports the controls the user pressed. Bare, like this module: it
 // registers its handlers on require and nothing here calls it afterwards.
 require('./res/ipc/game-chrome.js');
-// The page agent's half of the same page: a plugin's game-page script posts what its local loop
-// saw, and the platform routes it to that plugin's host.gamePage.onMessage.
+// The page agent's half of the same page: the client's game-page script posts what its local loop
+// saw, and the platform routes it to the client's gamePage.onMessage.
 require('./res/ipc/game-page.js');
 const inst          = require('./res/instances.js');
 const socketProxy   = require('./res/socketProxy.js');
@@ -37,20 +37,18 @@ const ruffleUpdate  = require('./res/ruffleUpdate.js');
 const constant = require('./res/const.js');
 const locale  = require('./res/locale.js');
 const platform = require('./res/platform');
+const appRoot = require('./src/app');
 const packetLayer = require('./res/platform/packet-layer.js');
 
-const bootSettings = platform.readSettingsObject([constant.appdataJsonPath]);
-
-let activePluginRuntime = null;
 let packetLayerState = null;
-// One tap per app session: the relay hands it every frame it carries, and plugins holding
-// packet-tap subscribe to it (res/platform/packet-tap.js). The listener is the platform's.
+// One tap per app session: the relay hands it every frame it carries, and the client
+// subscribes to it (res/platform/packet-tap.js). The listener is the platform's.
 const packetTap = platform.createPacketTap({
     onError: function (line) { console.log('[AquGrim:packets] ' + line); }
 });
 
-function activatePlugins() {
-    platform.pluginRuntime.setDependencies({
+function activateApp() {
+    platform.runtime.setDependencies({
         instances: inst,
         constant: constant,
         BrowserWindow: BrowserWindow,
@@ -61,54 +59,34 @@ function activatePlugins() {
         // did not come up, which is what packets.send reports rather than swallowing the frame.
         packetSender: function () {
             return packetLayerState ? packetLayerState.send : null;
+        },
+        getCustomUrl: function () {
+            return keyb.keybinds && keyb.keybinds.customUrl;
         }
     });
 
-    return platform.activateSelected({
-        bundledDir: path.join(__dirname, 'plugins'),
+    return appRoot.boot({
         appVersion: constant.appVersion || app.getVersion(),
         appRootPath: constant.appRootPath,
         appDataDirectory: constant.appDataDirectory,
         persistentAppDataDirectory: constant.persistentAppDataDirectory,
-        platformSettings: bootSettings,
-        legacyIpc: true,
-        deps: platform.pluginRuntime.createHostWindowDeps()
-    }).then(function (runtime) {
-        activePluginRuntime = runtime;
-        if (runtime && runtime.host) {
-            const state = runtime.host._getState();
-            const hooks = state.navigationHooks;
-            if (hooks) inst.setNavigationHooks(hooks);
-
-            const pluginInfo = runtime.plugin && runtime.plugin.manifest
-                ? {
-                    id: runtime.plugin.manifest.id,
-                    name: runtime.plugin.manifest.name || runtime.plugin.manifest.id
-                }
-                : null;
-            platform.pluginRuntime.adopt(runtime.host, pluginInfo);
-            // Extra local SWF file names (manifest customSwfAliases); aqlite_old.swf is built in.
-            constant.setCustomSwfAliases(runtime.plugin.manifest.customSwfAliases);
-
-            platform.menuRegistry.adoptHostState(state, state.menuProviders || null);
-            if (state.locales) {
-                locale.mergePluginLocales(state.locales);
-            }
-            const reserved = Object.keys(platform.PLATFORM_RESERVED_KEYBIND_IDS);
-            const pluginBindIds = Object.keys(state.keybindDefaults || {});
-            (state.keybinds || []).forEach(function (binding) {
-                if (binding && binding.id && pluginBindIds.indexOf(binding.id) === -1) {
-                    pluginBindIds.push(binding.id);
-                }
-            });
-            keyb.setVisibleKeybindIds(reserved.concat(pluginBindIds));
+        log: function (msg) { console.log('[AquGrim] ' + msg); }
+    }).then(function (booted) {
+        const state = booted.context.getState();
+        if (state.locales) {
+            locale.mergeClientLocales(state.locales);
         }
-        return runtime;
-    }).catch(function (err) {
-        console.log('[AquGrim:plugins] Activation failed: ' + (err && err.message ? err.message : err));
-        platform.menuRegistry.clear();
-        platform.pluginRuntime.clear();
-        return null;
+        const reserved = Object.keys(platform.PLATFORM_RESERVED_KEYBIND_IDS);
+        const visibleIds = reserved.slice();
+        Object.keys(state.keybindDefaults || {}).forEach(function (id) {
+            if (visibleIds.indexOf(id) === -1) visibleIds.push(id);
+        });
+        (state.keybinds || []).forEach(function (binding) {
+            if (binding && binding.id && visibleIds.indexOf(binding.id) === -1) {
+                visibleIds.push(binding.id);
+            }
+        });
+        keyb.setVisibleKeybindIds(visibleIds);
     });
 }
 
@@ -140,7 +118,7 @@ async function createWindow () {
     const localeId = (!langPref || langPref === 'system') ? app.getLocale() : langPref;
     constant.setLocale(localeId, finalkeyb);
 
-    // Minimal global menu first (Windows). Full plugin menus are per-window via setMenu.
+    // Minimal global menu first (Windows). Full menus are per-window via setMenu.
     // Setting ApplicationMenu *after* the first setMenu left the initial window on the
     // stub menu only — order matters.
     if (process.platform === 'darwin') {
@@ -151,12 +129,12 @@ async function createWindow () {
         ]));
     }
 
-    // Primary URL comes from the active plugin (platform custom SWF / customUrl still win).
-    const bootGameUrl = platform.pluginRuntime.getPrimaryUrl();
+    // Primary URL comes from the client (platform custom SWF / customUrl still win).
+    const bootGameUrl = platform.runtime.getPrimaryUrl();
     if (!bootGameUrl) {
         dialog.showErrorBox('AquGrim',
-            'No game plugin could be loaded, so there is nothing to open.\n\n' +
-            'Check the console output for "[AquGrim:plugins]" lines, or reinstall AquGrim.');
+            'The game could not be started, so there is nothing to open.\n\n' +
+            'Check the console output or reinstall AquGrim.');
         app.quit();
         return;
     }
@@ -166,8 +144,10 @@ async function createWindow () {
     await applySessionRules();
     await socketProxy.start();
 
-    let win = inst.newBrowserWindow(bootGameUrl, true);
-    // Re-apply after setApplicationMenu so the first window keeps plugin menu entries.
+    let win = platform.runtime.openPrimaryGame({ isMainWin: true });
+    // openPrimaryGame is the one primary-window path; null means its dedupe suppressed the open.
+    if (!win) return;
+    // Re-apply after setApplicationMenu so the first window keeps client menu entries.
     inst.applyWindowMenu(win, bootGameUrl);
     
     win.once('ready-to-show', () => {win.show()});  //show launcher only when ready
@@ -180,9 +160,9 @@ async function createWindow () {
     })
 }
 
-// Platform rules (ad blocking) and the active plugin's rules share one applicator: Electron
+// Platform rules (ad blocking) and the client's session rules share one applicator: Electron
 // keeps a single listener per webRequest event, so separate registrations would replace
-// each other. The platform only supplies the browser's own UA; any UA policy is the plugin's.
+// each other. The platform only supplies the browser's own UA; any UA policy is the client's.
 async function applySessionRules() {
     let swfLogStream = null;
     if (constant.isSwfLogEnabled) {
@@ -196,23 +176,19 @@ async function applySessionRules() {
             { autoClose: true });
     }
 
-    const pluginRules = activePluginRuntime && activePluginRuntime.host
-        ? (activePluginRuntime.host._getState().sessionRules || [])
-        : [];
+    const appState = platform.runtime.getState() || {};
 
-    // Packet steering (res/platform/packet-layer.js): a plugin declares where its client takes its
+    // Packet steering (res/platform/packet-layer.js): the client declares where it takes its
     // server list, and the layer returns rules plus the loopback body service those rules route to.
     // Its rules join this single registration; a relay that cannot steer never comes up.
-    const packetDeclarations = activePluginRuntime && activePluginRuntime.host
-        ? (activePluginRuntime.host._getState().packetSteering || [])
-        : [];
+    const packetDeclarations = appState.packetSteering || [];
     let packetRules = [];
     let responseBody = null;
     if (packetDeclarations.length) {
         try {
             packetLayerState = await packetLayer.createPacketLayer({
                 declarations: packetDeclarations,
-                // The relay's frames reach plugins only through the tap below, which is what
+                // The relay's frames reach the client only through the tap below, which is what
                 // keeps one listener in the app and every subscriber read-only.
                 onFrame: function (frame) { packetTap.emit(frame); },
                 ctx: {
@@ -234,7 +210,7 @@ async function applySessionRules() {
 
     platform.applySessionRules(
         session.defaultSession,
-        platform.createPlatformSessionRules().concat(pluginRules).concat(packetRules),
+        platform.createPlatformSessionRules().concat(packetRules),
         {
             defaultUserAgent: session.defaultSession.getUserAgent(),
             settings: { swfLog: constant.isSwfLogEnabled },
@@ -264,8 +240,14 @@ let suspensionBlocker = null;
 app.on('ready', () => {
   // Allow the display to sleep, but keep game ticks and bots running while the app is away.
   suspensionBlocker = powerSaveBlocker.start('prevent-app-suspension');
-  activatePlugins().then(() => {
+  activateApp().then(() => {
     createWindow();
+  }).catch((error) => {
+    const message = (error && error.message) || String(error);
+    console.log('[AquGrim] Startup failed: ' + message);
+    dialog.showErrorBox('AquGrim',
+      'The game could not be started.\n\n' + message + '\n\nCheck the console output or reinstall AquGrim.');
+    app.quit();
   });
 })
 app.on('will-quit', () => {
@@ -273,11 +255,6 @@ app.on('will-quit', () => {
   keyb.unregisterGlobalShortcuts();
   // No-op if a Ruffle-mode window never started it.
   socketProxy.stop();
-  if (activePluginRuntime && activePluginRuntime.module &&
-      typeof activePluginRuntime.module.deactivate === 'function') {
-    try { activePluginRuntime.module.deactivate(activePluginRuntime.host); }
-    catch (e) { console.log('[AquGrim:plugins] deactivate error: ' + e.message); }
-  }
 })
 app.on('quit', instanceSession.cleanup)
 app.on('window-all-closed', () => {

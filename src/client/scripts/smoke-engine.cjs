@@ -8,7 +8,7 @@ app.setPath('userData', profile);
 require(root + '/res/flash').appendPerformanceSwitches(app);
 app.commandLine.appendSwitch('no-sandbox');
 const errors = [];
-const expected = require(root + '/plugins/grimlite-parity/plugin.json').bridgeCallbacks;
+const expected = require(root + '/src/client/bridge-callbacks.js');
 const deadline = setTimeout(() => { console.error('SMOKE timeout', errors); app.exit(1); }, 60000);
 app.whenReady().then(async () => {
   const game = require(root + '/src/client/game-origin');

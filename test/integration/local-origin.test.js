@@ -1,9 +1,8 @@
 const assert = require('assert');
-const fs = require('fs');
 const http = require('http');
 const path = require('path');
 
-const { createPluginHost } = require('../../res/platform/plugin-host.js');
+const platform = require('../../res/platform');
 const { createOriginProxy } = require('../../res/platform/origin-proxy.js');
 const gameOrigin = require('../../src/client/game-origin.js');
 
@@ -11,21 +10,23 @@ const REPO = path.join(__dirname, '../..');
 
 function get(url) {
   return new Promise(function (resolve, reject) {
-    http.get(url, function (res) {
-      const chunks = [];
-      res.on('data', function (c) {
-        chunks.push(c);
-      });
-      res.on('end', function () {
-        resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString('utf8') });
-      });
-    }).on('error', reject);
+    http
+      .get(url, function (res) {
+        const chunks = [];
+        res.on('data', function (c) {
+          chunks.push(c);
+        });
+        res.on('end', function () {
+          resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString('utf8') });
+        });
+      })
+      .on('error', reject);
   });
 }
 
-// The whole chain the platform promises the client plugin, offline: the client's own routes are
-// declared through a real PluginHost, the platform's origin serves them on loopback, and a
-// stand-in upstream sees the game's real paths. No Electron, no live network.
+// The whole chain the platform promises the client, offline: the client's own routes are declared
+// through the internal context, the platform's origin serves them on loopback, and a stand-in
+// upstream sees the game's real paths. No Electron, no live network.
 test('a declared game origin serves the client game paths from loopback', async function () {
   const upstreamSeen = [];
   const upstream = http.createServer(function (req, res) {
@@ -39,18 +40,15 @@ test('a declared game origin serves the client game paths from loopback', async 
   const upstreamOrigin = 'http://127.0.0.1:' + upstream.address().port;
 
   let startedProxy = null;
-  const clientRoot = path.join(REPO, 'src/client');
-  const manifest = JSON.parse(
-    fs.readFileSync(path.join(REPO, 'plugins/grimlite-parity/plugin.json'), 'utf8')
-  );
   const routes = gameOrigin.routes().map(function (route) {
     return { prefix: route.prefix, origin: upstreamOrigin };
   });
-  const host = createPluginHost({
-    manifest: manifest,
-    pluginRoot: clientRoot,
+  const context = platform.createAppContext({
+    clientId: 'grimlite-parity',
     appVersion: '1.2.3',
     appDataDirectory: path.join(REPO, 'test/tmp-plugin-data'),
+    bridgeCallbacks: [],
+    log: function () {},
     deps: {
       startGameOrigin: function (declared) {
         const proxy = createOriginProxy({
@@ -64,7 +62,7 @@ test('a declared game origin serves the client game paths from loopback', async 
   });
 
   try {
-    const baseUrl = await host.declareGameOrigin({ routes: routes });
+    const baseUrl = await context.declareGameOrigin({ routes: routes });
     assert.strictEqual(baseUrl.indexOf('http://127.0.0.1:'), 0);
 
     // The loader the client bridge points its window at, and the version payload beside it.
@@ -75,10 +73,7 @@ test('a declared game origin serves the client game paths from loopback', async 
     // The page that embeds the game comes from the same origin as the game, not file://.
     const wrapper = await get(baseUrl + '/wrapper.html?swf=%2Fgame%2Fgamefiles%2FLoader4.swf');
     assert.strictEqual(wrapper.status, 200);
-    assert.ok(
-      wrapper.body.indexOf('application/x-shockwave-flash') !== -1,
-      'the platform wrapper page is served here'
-    );
+    assert.ok(wrapper.body.indexOf('application/x-shockwave-flash') !== -1, 'the platform wrapper page is served here');
     assert.ok(upstreamSeen.indexOf('/wrapper.html?swf=%2Fgame%2Fgamefiles%2FLoader4.swf') === -1);
 
     // Path preserved, query intact, and only the game path was ever fetched upstream.

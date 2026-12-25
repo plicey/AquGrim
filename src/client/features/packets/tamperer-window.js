@@ -136,7 +136,7 @@ function createFromHost(host, deps) {
         // the one tool that needs both, which is the reference's own split too (its tamperer hooks
         // the sniffer's callbacks and sends from the same box).
         packets: host.packets,
-        channel: 'plugin:' + host.pluginId + ':tampererCapture',
+        channel: 'plugin:' + host.clientId + ':tampererCapture',
         messages: (typeof host.getLocaleStrings === 'function' &&
             host.getLocaleStrings('tampererMessages')) || {}
     });

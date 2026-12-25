@@ -721,7 +721,7 @@ function createFromHost(host, deps) {
         watchers.slice().forEach(function (watcher) {
             if (watcher.isDestroyed && watcher.isDestroyed()) return;
             try {
-                watcher.send('plugin:' + host.pluginId + ':maidState', payload);
+                watcher.send('plugin:' + host.clientId + ':maidState', payload);
             } catch (error) {
                 log('maid: could not write to a window (' + message(error) + ')');
             }

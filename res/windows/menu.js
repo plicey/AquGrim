@@ -1,10 +1,10 @@
-// App / game / context menus. Platform chrome is minimal; the active plugin
-// supplies Useful Pages, Game/Features entries via menuRegistry.
+// App / game / context menus. Platform chrome is minimal; the client registers its own menu
+// contributors through the internal context and the runtime holds them.
 const { BrowserWindow } = require('electron');
 const constant     = require('../const.js');
 const windowConfig = require('./config.js');
 const locale       = require('../locale.js');
-const menuRegistry = require('../platform/menu-registry.js');
+const runtime      = require('../platform').runtime;
 
 function runAction(action, focusedWin) {
     require('../keybindings.js').runGameMenuAction(action, focusedWin);
@@ -36,97 +36,17 @@ function command(label, action, accelerator) {
     };
 }
 
-function generateLink(label, link, keybind, openMode) {
-    openMode = openMode || 'in-place';
-    return {
-        label: label,
-        accelerator: keybind,
-        registerAccelerator: false,
-        openMode: openMode,
-        click(menuItem, focusedWin) {
-            if (openMode === 'external') {
-                require('../platform').pluginRuntime.openExternal(link);
-                return;
-            }
-            if (focusedWin && focusedWin.webContents) focusedWin.webContents.loadURL(link);
-        }
-    };
-}
-
-function usefulPagesFromDescriptor(items) {
-    return (items || []).map(function (item) {
-        if (!item) return null;
-        if (item.type === 'separator') return { type: 'separator' };
-        if (item.submenu) {
-            return {
-                label: item.label,
-                submenu: usefulPagesFromDescriptor(item.submenu)
-            };
-        }
-        if (!item.url) return null;
-        return generateLink(
-            item.label,
-            item.url,
-            item.accelerator || null,
-            item.openMode || 'in-place'
-        );
-    }).filter(Boolean);
-}
-
-function gamePagesFromDescriptor(items, keybinds) {
-    return (items || []).map(function (item) {
-        if (!item) return null;
-        if (item.type === 'separator') return { type: 'separator' };
-        if (item.submenu) {
-            return {
-                label: item.label,
-                submenu: gamePagesFromDescriptor(item.submenu, keybinds)
-            };
-        }
-        const action = item.action || item.keybindId || item.id;
-        if (action && !item.url) {
-            return command(item.label, action, item.accelerator || keybinds[item.keybindId]);
-        }
-        if (item.url) {
-            const openMode = item.openMode || 'new-window';
-            return {
-                label: item.label,
-                accelerator: item.accelerator,
-                registerAccelerator: false,
-                openMode: openMode,
-                click(_menuItem, focusedWin) {
-                    if (openMode === 'external') {
-                        require('../platform').pluginRuntime.openExternal(item.url);
-                        return;
-                    }
-                    if (openMode === 'in-place' && focusedWin && focusedWin.webContents) {
-                        focusedWin.webContents.loadURL(item.url);
-                        return;
-                    }
-                    require('../instances.js').newBrowserWindow(item.url);
-                }
-            };
-        }
-        return null;
-    }).filter(Boolean);
-}
-
-function pluginContributorMenus(keybinds) {
+function clientContributorMenus(keybinds) {
     const menuMessages = (locale.strings && locale.strings.menuMessages) || {};
-    return menuRegistry.buildMenuItems({
-        keybinds: keybinds,
-        labels: menuMessages,
-        actions: {
-            // Lazy: resolve through dispatcher when clicked
-        },
-        openLink: function (url, mode, focusedWin) {
-            if (mode === 'in-place' && focusedWin && focusedWin.webContents) {
-                focusedWin.webContents.loadURL(url);
-                return;
-            }
-            require('../instances.js').newBrowserWindow(url);
+    const items = [];
+    runtime.listMenus().forEach(function (contributor) {
+        if (typeof contributor !== 'function') return;
+        const part = contributor({ labels: menuMessages, keybinds: keybinds });
+        if (Array.isArray(part)) {
+            for (let i = 0; i < part.length; i++) items.push(part[i]);
         }
     });
+    return items;
 }
 
 function platformAquaStarMenu(menuMessages, keybinds) {
@@ -213,23 +133,8 @@ exports.getMenu = (keybinds, isContext) => {
         }
     );
 
-    // Plugin Useful Pages only — the platform has no built-in catalog.
-    if (menuRegistry.hasAppUsefulPages()) {
-        const described = menuRegistry.getAppUsefulPages({
-            labels: menuMessages,
-            keybinds: keybinds
-        });
-        const pages = usefulPagesFromDescriptor(described);
-        if (pages.length) {
-            template.push({
-                label: menuMessages.menuOtherPages || 'Pages',
-                submenu: pages
-            });
-        }
-    }
-
-    // Plugin-registered top-level menus (Game / Features / Example / …)
-    pluginContributorMenus(keybinds).forEach(function (item) {
+    // Top-level client menus (Bot, Packets, Options, Maid, About, Client, ...).
+    clientContributorMenus(keybinds).forEach(function (item) {
         template.push(item);
     });
 
@@ -244,23 +149,7 @@ exports.getGameMenu = (keybinds) => {
         platformAquaStarMenu(menuMessages, keybinds)
     ];
 
-    if (menuRegistry.hasGameMenuPages && menuRegistry.hasGameMenuPages()) {
-        const pages = gamePagesFromDescriptor(
-            menuRegistry.getGameMenuPages({
-                labels: menuMessages,
-                keybinds: keybinds
-            }),
-            keybinds
-        );
-        if (pages.length) {
-            template.push({
-                label: menuMessages.menuOtherPages || 'Pages',
-                submenu: pages
-            });
-        }
-    }
-
-    pluginContributorMenus(keybinds).forEach(function (item) {
+    clientContributorMenus(keybinds).forEach(function (item) {
         template.push(item);
     });
 

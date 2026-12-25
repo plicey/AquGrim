@@ -29,7 +29,7 @@
 #
 #   FLEX_HOME=<sdk> JDK_HOME=<jdk> sh src/client/bridge/build.sh
 #
-# The output is deliberately not committed: plugins/*/assets/*.swf is the repo's precedent
+# The built asset is tracked under src/client/assets/aqua-bridge.swf
 # for SWF assets, and the bridge is reproducible from this source plus the recipe above.
 set -eu
 

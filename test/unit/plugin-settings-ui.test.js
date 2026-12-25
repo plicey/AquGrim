@@ -4,6 +4,7 @@ const path = require('path');
 
 const platform = require('../../res/platform');
 const repoRoot = path.join(__dirname, '../..');
+const { REMOVED_FILES, REMOVED_PLATFORM_EXPORTS } = require('../helpers/removed-plugin-machinery.js');
 
 test('Settings UI exposes only General and Keybinds, with no plugin management surface', () => {
   const html = fs.readFileSync(path.join(repoRoot, 'res/features/settings/settings.html'), 'utf8');
@@ -64,31 +65,33 @@ test('platform locales omit plugin UI strings and copy that mentions plugins', (
   assert.strictEqual(client.settingsMessages.settingsSections, undefined);
 });
 
-test('local plugin trust, discovery flags and require gate are removed', () => {
-  const loader = require('../../res/platform/plugin-loader.js');
-  assert.strictEqual(platform.isLocalTrusted, undefined);
-  assert.strictEqual(platform.resolvePluginFlags, undefined);
-  assert.strictEqual(platform.readPluginFlagsFromDisk, undefined);
-  assert.strictEqual(loader.isLocalTrusted, undefined);
-  assert.strictEqual(loader.withLocalRequireGate, undefined);
-  assert.strictEqual(loader.resolvePluginFlags, undefined);
-  assert.strictEqual(loader.BLOCKED_LOCAL_REQUIRES, undefined);
+test('plugin loader, manifest, host and runtime modules are removed', () => {
+  REMOVED_FILES.forEach(function (file) {
+    assert.strictEqual(fs.existsSync(path.join(repoRoot, file)), false, file + ' must be removed');
+  });
+  REMOVED_PLATFORM_EXPORTS.forEach(function (name) {
+    assert.strictEqual(platform[name], undefined, 'platform.' + name + ' must be removed');
+  });
 });
 
-test('bundled example plugin, starter template and sample fixture are removed', () => {
+test('bundled example plugin, starter template, sample fixture and plugins directory are removed', () => {
+  assert.strictEqual(fs.existsSync(path.join(repoRoot, 'plugins')), false);
   assert.strictEqual(fs.existsSync(path.join(repoRoot, 'plugins/example-companion')), false);
   assert.strictEqual(fs.existsSync(path.join(repoRoot, 'plugins/_template')), false);
   assert.strictEqual(fs.existsSync(path.join(repoRoot, 'test/fixtures/sample-plugin')), false);
 });
 
-test('keybindings source has no plugin list/settings/layout IPC but keeps keybind visibility and save', () => {
+test('keybindings source has no plugin IPC/list/layout plumbing and keeps visibility and flat save', () => {
   const src = fs.readFileSync(path.join(repoRoot, 'res/keybindings.js'), 'utf8');
   assert.strictEqual(src.indexOf('getPluginList'), -1);
   assert.strictEqual(src.indexOf('getPluginSettings'), -1);
   assert.strictEqual(src.indexOf('getSettingsLayout'), -1);
   assert.strictEqual(src.indexOf('_readPluginSettingsFromDisk'), -1);
+  assert.strictEqual(src.indexOf('pluginRuntime'), -1);
+  assert.strictEqual(src.indexOf('getPluginInfo'), -1);
   assert.ok(src.indexOf("ipcMain.handle('getKeybindings'") !== -1);
   assert.ok(src.indexOf("ipcMain.handle('saveKeybindings'") !== -1);
   assert.ok(src.indexOf('setVisibleKeybindIds') !== -1);
   assert.ok(src.indexOf('visibleKeybindIds') !== -1);
+  assert.ok(src.indexOf('splitSavePatch') !== -1);
 });

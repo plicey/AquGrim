@@ -113,7 +113,7 @@ function createBotManager(deps) {
     }
 
     function optionsStateChanged(running) {
-        const channel = 'plugin:' + ((deps.host && deps.host.pluginId) || 'grimlite-parity') +
+        const channel = 'plugin:' + ((deps.host && deps.host.clientId) || 'grimlite-parity') +
             ':botManagerOptionsState';
         optionsWatchers = optionsWatchers.filter(function (sender) {
             if (sender.isDestroyed && sender.isDestroyed()) return false;

@@ -1,57 +1,22 @@
-// The Host surface for game access: a plugin without the bridge permission cannot attach or
-// call, with the platform's usual message naming the permission it is missing.
+// The internal app context's game bridge surface: attach/call/callMany, the client's callback
+// list, and the game-page agent transport. No manifest or permission gate remains.
 const assert = require('assert');
-const path = require('path');
-
 const platform = require('../../res/platform');
 
-const TIMEOUT_GEOMETRY = { width: 640, height: 480 };
-const TIMEOUT_CALLOUTS = 15000;
-const TIMEOUT_LOOKUPS = 20000;
+const CALLBACKS = ['getGameObject', 'callGameFunction', 'sendClientPacket'];
 
-function baseManifest(extra) {
-  return Object.assign(
-    {
-      id: 'bridge-probe',
-      name: 'Bridge probe',
-      version: '1.0.0',
-      apiVersion: 2,
-      main: 'main.js',
-      minAppVersion: '2.0.0'
-    },
-    extra || {}
-  );
-}
-
-function makeHost(manifest, deps) {
-  return platform.createPluginHost({
-    manifest: manifest,
-    pluginRoot: path.join(__dirname, '../..'),
+function makeContext(deps, bridgeCallbacks) {
+  return platform.createAppContext({
+    clientId: 'grimlite-parity',
     appVersion: '2.0.0',
+    appDataDirectory: require('path').join(__dirname, '../tmp-plugin-data'),
+    bridgeCallbacks: bridgeCallbacks || CALLBACKS,
     log: function () {},
     deps: deps || {}
   });
 }
 
-test('a plugin without the bridge permission cannot attach or call', async () => {
-  const host = makeHost(baseManifest({ permissions: [] }), {
-    getGameWindow: function () {
-      return null;
-    },
-    executeJavaScript: function () {
-      return Promise.resolve(null);
-    }
-  });
-
-  assert.throws(function () {
-    host.bridge.attach();
-  }, /Plugin "bridge-probe" called host\.bridge\.attach without permission "game-bridge"/);
-  assert.throws(function () {
-    host.bridge.call('getGameObject', ['world.strFrame']);
-  }, /without permission "game-bridge"/);
-});
-
-test('a plugin with the bridge permission reaches the window and gets the call through', async () => {
+test('the context bridge attaches, calls and reuses the page channel', async () => {
   const executed = [];
   const win = {
     isDestroyed: function () {
@@ -62,7 +27,7 @@ test('a plugin with the bridge permission reaches the window and gets the call t
     },
     webContents: { id: 1 }
   };
-  const host = makeHost(baseManifest({ permissions: ['game-bridge'] }), {
+  const context = makeContext({
     getGameWindow: function () {
       return win;
     },
@@ -73,10 +38,10 @@ test('a plugin with the bridge permission reaches the window and gets the call t
     }
   });
 
-  const attached = await host.bridge.attach();
+  const attached = await context.bridge.attach();
   assert.strictEqual(attached.ok, true, attached.error);
 
-  const result = await host.bridge.call('getGameObject', ['world.strFrame']);
+  const result = await context.bridge.call('getGameObject', ['world.strFrame']);
   assert.strictEqual(result.ok, true, result.error);
   assert.strictEqual(result.value, '{"strFrame":"frame"}');
   assert.ok(
@@ -85,75 +50,48 @@ test('a plugin with the bridge permission reaches the window and gets the call t
     }),
     'the argument reached the page'
   );
-
-  // The window geometry and the timing the channel uses are the platform's to choose, and the
-  // manifest does not get to override them.
-  assert.ok(TIMEOUT_GEOMETRY.width > 0 && TIMEOUT_CALLOUTS > 0 && TIMEOUT_LOOKUPS > 0);
+  assert.strictEqual(context.bridge.attachedWindow(), win);
 });
 
-test('the call surface a plugin declares is validated, so a manifest cannot ship shell text', () => {
-  const good = platform.manifestSchema.validateManifest(
-    baseManifest({ bridgeCallbacks: ['getGameObject', 'callGameFunction', 'sendClientPacket'] }),
-    { appVersion: '2.0.0' }
-  );
-  assert.strictEqual(good.ok, true, (good.errors || []).join('; '));
-
-  ['', 'a b', 'x();alert(1)', '-dash'].forEach(function (bad) {
-    const result = platform.manifestSchema.validateManifest(baseManifest({ bridgeCallbacks: [bad] }), {
-      appVersion: '2.0.0'
-    });
-    assert.strictEqual(result.ok, false, 'must refuse ' + JSON.stringify(bad));
-    assert.ok(
-      result.errors.some(function (e) {
-        return /bridgeCallbacks/.test(e);
-      }),
-      JSON.stringify(result.errors)
-    );
+test('a resolver fails cleanly when there is no game window', async () => {
+  const context = makeContext({
+    getGameWindow: function () {
+      return null;
+    },
+    executeJavaScript: function () {
+      return Promise.resolve(null);
+    }
   });
-
-  // Optional: a plugin that declares no call surface keeps loading.
-  const none = platform.manifestSchema.validateManifest(baseManifest({}), { appVersion: '2.0.0' });
-  assert.strictEqual(none.ok, true, (none.errors || []).join('; '));
+  assert.deepStrictEqual(await context.bridge.call('getGameObject', ['world']), {
+    ok: false,
+    error: 'no game window'
+  });
 });
 
-test('the game page agent is gated on the bridge permission and its script is validated', () => {
-  const denied = makeHost(baseManifest({ permissions: [] }), {});
-  assert.throws(function () {
-    denied.gamePage.register({ script: 'void 0;' });
-  }, /without permission "game-bridge"/);
-
-  const host = makeHost(baseManifest({ permissions: ['game-bridge'] }), {});
-  assert.throws(function () {
-    host.gamePage.register({});
-  }, /needs a script string/);
-  assert.throws(function () {
-    host.gamePage.register({ script: 'void 0;', onMessage: 7 });
-  }, /onMessage must be a function/);
-  host.gamePage.register({ script: 'void 0;', onMessage: function () {} });
-  assert.strictEqual(host._getState().gamePage.script, 'void 0;');
-});
-
-test('gamePage.send hands the message to the platform channel', () => {
+test('gamePage validates its agent and hands messages to the wired channel', () => {
   const sent = [];
-  const host = makeHost(baseManifest({ permissions: ['game-bridge'] }), {
+  const context = makeContext({
     sendGamePageMessage: function (message) {
       sent.push(message);
       return { ok: true };
     }
   });
-  assert.deepStrictEqual(host.gamePage.send({ type: 'start' }), { ok: true });
+  assert.throws(function () {
+    context.gamePage.register({});
+  }, /needs a script string/);
+  assert.throws(function () {
+    context.gamePage.register({ script: 'void 0;', onMessage: 7 });
+  }, /onMessage must be a function/);
+  context.gamePage.register({ script: 'void 0;', onMessage: function () {} });
+  assert.strictEqual(context.getState().gamePage.script, 'void 0;');
+  assert.deepStrictEqual(context.gamePage.send({ type: 'start' }), { ok: true });
   assert.deepStrictEqual(sent, [{ type: 'start' }]);
 
-  const unwired = makeHost(baseManifest({ permissions: ['game-bridge'] }), {});
+  const unwired = makeContext({});
   assert.strictEqual(unwired.gamePage.send({ type: 'start' }).ok, false);
 });
 
-test('host.bridge.callMany is one hop and is gated on the same permission', async () => {
-  const denied = makeHost(baseManifest({ permissions: [] }), {});
-  assert.throws(function () {
-    denied.bridge.callMany([{ name: 'getGameObject', args: ['a'] }]);
-  }, /without permission "game-bridge"/);
-
+test('bridge.callMany sends several callbacks in one renderer hop', async () => {
   const executed = [];
   const win = {
     isDestroyed: function () {
@@ -164,7 +102,7 @@ test('host.bridge.callMany is one hop and is gated on the same permission', asyn
     },
     webContents: { id: 21 }
   };
-  const host = makeHost(baseManifest({ permissions: ['game-bridge'] }), {
+  const context = makeContext({
     getGameWindow: function () {
       return win;
     },
@@ -177,8 +115,8 @@ test('host.bridge.callMany is one hop and is gated on the same permission', asyn
       return Promise.resolve({ ok: true, value: 'single' });
     }
   });
-  await host.bridge.attach();
-  const answer = await host.bridge.callMany([{ name: 'getGameObject', args: ['world.strFrame'] }]);
+  await context.bridge.attach();
+  const answer = await context.bridge.callMany([{ name: 'getGameObject', args: ['world.strFrame'] }]);
   assert.strictEqual(answer.ok, true, answer.error);
   assert.strictEqual(answer.value[0].value, 'one');
   assert.strictEqual(
@@ -189,7 +127,8 @@ test('host.bridge.callMany is one hop and is gated on the same permission', asyn
   );
 });
 
-test('the host exposes the window the bridge page side was injected into', async () => {
+test('bridge probe names come from the context option and reach the injected page', async () => {
+  const executed = [];
   const win = {
     isDestroyed: function () {
       return false;
@@ -197,17 +136,24 @@ test('the host exposes the window the bridge page side was injected into', async
     getURL: function () {
       return 'http://127.0.0.1:9/wrapper.html';
     },
-    webContents: { id: 5 }
+    webContents: { id: 2 }
   };
-  const host = makeHost(baseManifest({ permissions: ['game-bridge'] }), {
-    getGameWindow: function () {
-      return win;
+  const context = makeContext(
+    {
+      getGameWindow: function () {
+        return win;
+      },
+      executeJavaScript: function (webContents, source) {
+        executed.push(source);
+        return Promise.resolve(true);
+      }
     },
-    executeJavaScript: function (webContents, source) {
-      return Promise.resolve(source.indexOf('probeNames') !== -1 ? true : { ok: true, value: 'x' });
-    }
-  });
-  await host.bridge.attach();
-  assert.strictEqual(host.bridge.attachedWindow(), win);
-  assert.deepStrictEqual(host.bridge.callbacks(), []);
+    ['getGameObject', 'RejectDrop']
+  );
+  assert.strictEqual((await context.bridge.attach()).ok, true);
+  assert.ok(
+    executed.some(function (source) {
+      return source.indexOf('"RejectDrop"') !== -1;
+    })
+  );
 });

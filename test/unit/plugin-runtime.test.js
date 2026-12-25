@@ -1,69 +1,40 @@
 const assert = require('assert');
+const fs = require('fs');
 const path = require('path');
 
-const platform = require('../../res/platform');
-const runtime = platform.pluginRuntime;
+const runtime = require('../../res/platform/runtime.js');
 
-function fakeHost(state, pluginRoot) {
-  return {
-    pluginRoot: pluginRoot || path.join(__dirname, '../..'),
-    _getState: function () {
-      return state;
-    }
-  };
+function fakeState(state) {
+  return Object.assign(
+    {
+      primaryGame: null,
+      featureWindows: [],
+      keybindDefaults: {},
+      keybinds: [],
+      gameChrome: null,
+      gamePage: null,
+      menus: []
+    },
+    state || {}
+  );
 }
 
-test('Ruffle render mode preserves the same-origin game URL', async function () {
-  runtime.clear();
-  let renderMode = 'flash';
+function setConstant(extra) {
   runtime.setDependencies({
-    instances: {
-      newBrowserWindow: function () {
-        return {};
-      }
-    },
-    settings: function () {
-      return { renderMode: renderMode };
-    },
-    constant: { customSwfUrl: '', activeCustomSwfPath: '' },
-    createOriginProxy: function () {
-      return {
-        listen: function () {
-          return Promise.resolve('http://127.0.0.1:41000');
-        },
-        close: function () {
-          return Promise.resolve();
-        }
-      };
-    }
-  });
-  runtime.adopt(
-    fakeHost({
-      primaryGame: {
-        id: 'main',
-        getUrl: function () {
-          return 'https://game.example/game/gamefiles/Loader4.swf?ver=b';
-        },
-        isGameUrl: function () {
-          return true;
-        }
+    constant: Object.assign(
+      {
+        customSwfUrl: '',
+        activeCustomSwfPath: '',
+        swfWrapperPath: '/app/res/swf_wrapper.html',
+        ruffleFiles: { '/ruffle-wrapper.html': '/app/res/ruffle_wrapper.html' },
+        appDataDirectory: ''
       },
-      launches: [],
-      gameOrigin: { routes: [{ prefix: '/', origin: 'https://game.example' }] },
-      keybinds: [],
-      keybindDefaults: {},
-      featureWindows: []
-    }),
-    { id: 'sample' }
-  );
-  await runtime.startGameOrigin();
-  assert.strictEqual(runtime.getPrimaryUrl(), 'http://127.0.0.1:41000/game/gamefiles/Loader4.swf?ver=b');
-  renderMode = 'ruffle';
-  assert.strictEqual(runtime.getPrimaryUrl(), 'http://127.0.0.1:41000/game/gamefiles/Loader4.swf?ver=b');
-  await runtime.stopGameOrigin();
-});
+      extra || {}
+    )
+  });
+}
 
-test('plugin-runtime starts the declared game origin and routes the game URL through it', async () => {
+test('runtime starts the declared game origin and routes the game URL through it', async () => {
   runtime.clear();
   const started = [];
   const wrapperBases = [];
@@ -72,17 +43,6 @@ test('plugin-runtime starts the declared game origin and routes the game URL thr
       newBrowserWindow: function (url) {
         return { url: url };
       }
-    },
-    constant: {
-      customSwfUrl: '',
-      activeCustomSwfPath: '',
-      swfWrapperPath: '/app/res/swf_wrapper.html',
-      setSwfWrapperBase: function (base) {
-        wrapperBases.push(base);
-      }
-    },
-    settings: function () {
-      return {};
     },
     createOriginProxy: function (opts) {
       started.push(opts);
@@ -96,8 +56,14 @@ test('plugin-runtime starts the declared game origin and routes the game URL thr
       };
     }
   });
-  runtime.adopt(
-    fakeHost({
+  setConstant({
+    setSwfWrapperBase: function (base) {
+      wrapperBases.push(base);
+    },
+    setRuffleWrapperBase: function () {}
+  });
+  runtime.setState(
+    fakeState({
       primaryGame: {
         id: 'main',
         getUrl: function () {
@@ -107,33 +73,29 @@ test('plugin-runtime starts the declared game origin and routes the game URL thr
           return url.indexOf('https://game.example/game/') === 0;
         }
       },
-      launches: [],
       gameOrigin: {
         routes: [{ prefix: '/', origin: 'https://game.example' }]
-      },
-      keybinds: [],
-      keybindDefaults: {},
-      featureWindows: []
-    }),
-    { id: 'sample' }
+      }
+    })
   );
 
   assert.strictEqual(
     runtime.getPrimaryUrl(),
     'https://game.example/game/gamefiles/Loader4.swf?ver=b',
-    'before the origin is up, the plugin URL is untouched'
+    'before the origin is up, the client URL is untouched'
   );
   await runtime.startGameOrigin();
   assert.deepStrictEqual(started[0].routes, [{ prefix: '/', origin: 'https://game.example' }]);
-  // The page that embeds the game is served from the same origin as the game, not file://.
-  assert.deepStrictEqual(started[0].files, { '/wrapper.html': '/app/res/swf_wrapper.html' });
+  assert.deepStrictEqual(started[0].files, {
+    '/wrapper.html': '/app/res/swf_wrapper.html',
+    '/ruffle-wrapper.html': '/app/res/ruffle_wrapper.html'
+  });
   assert.deepStrictEqual(wrapperBases, ['http://127.0.0.1:40000/wrapper.html']);
   assert.strictEqual(
     runtime.getPrimaryUrl(),
     'http://127.0.0.1:40000/game/gamefiles/Loader4.swf?ver=b',
     'the game is served from loopback, path preserved'
   );
-  // A game whose hosts are not a plain mirror says how its URL maps; the platform asks.
   const delegated = [];
   runtime.getPrimaryGame().toServeFromOrigin = function (url, baseUrl) {
     delegated.push(url);
@@ -142,18 +104,21 @@ test('plugin-runtime starts the declared game origin and routes the game URL thr
   assert.strictEqual(runtime.getPrimaryUrl(), 'http://127.0.0.1:40000/proxied/game/gamefiles/Loader4.swf');
   assert.deepStrictEqual(delegated, ['https://game.example/game/gamefiles/Loader4.swf?ver=b']);
   delete runtime.getPrimaryGame().toServeFromOrigin;
-  // A local SWF override still wins: the origin is a route to the plugin's game, not a mode.
-  runtime.setDependencies({ constant: { customSwfUrl: 'file:///custom.swf', activeCustomSwfPath: '' } });
+
+  setConstant({
+    customSwfUrl: 'file:///custom.swf',
+    activeCustomSwfPath: '/custom.swf',
+    setSwfWrapperBase: function (base) {
+      wrapperBases.push(base);
+    },
+    setRuffleWrapperBase: function () {}
+  });
   assert.strictEqual(runtime.getPrimaryUrl(), 'file:///custom.swf');
-  runtime.setDependencies({
-    constant: {
-      customSwfUrl: '',
-      activeCustomSwfPath: '',
-      swfWrapperPath: '/app/res/swf_wrapper.html',
-      setSwfWrapperBase: function (base) {
-        wrapperBases.push(base);
-      }
-    }
+  setConstant({
+    setSwfWrapperBase: function (base) {
+      wrapperBases.push(base);
+    },
+    setRuffleWrapperBase: function () {}
   });
   await runtime.stopGameOrigin();
   assert.deepStrictEqual(
@@ -164,11 +129,11 @@ test('plugin-runtime starts the declared game origin and routes the game URL thr
   assert.strictEqual(
     runtime.getPrimaryUrl(),
     'https://game.example/game/gamefiles/Loader4.swf?ver=b',
-    'stopping the origin restores the plugin URL'
+    'stopping the origin restores the client URL'
   );
 });
 
-test('plugin-runtime getPrimaryUrl prefers customUrl then primary getUrl', () => {
+test('runtime getPrimaryUrl prefers custom SWF, then customUrl, then primary getUrl', () => {
   runtime.clear();
   const opened = [];
   runtime.setDependencies({
@@ -178,59 +143,96 @@ test('plugin-runtime getPrimaryUrl prefers customUrl then primary getUrl', () =>
         return { id: opened.length };
       }
     },
-    constant: {
-      customSwfUrl: '',
-      isOldAqlite: false
-    },
     BrowserWindow: {
       getFocusedWindow: function () {
         return null;
       }
     }
   });
-
-  runtime.adopt(
-    fakeHost({
+  setConstant();
+  runtime.setState(
+    fakeState({
       primaryGame: {
         id: 'p1',
         getUrl: function () {
-          return 'https://plugin.example/game.swf';
+          return 'https://client.example/game.swf';
         },
         isGameUrl: function (url) {
-          return url.indexOf('https://plugin.example/game.swf') === 0;
+          return url.indexOf('https://client.example/game.swf') === 0;
         }
       },
-      launches: [
-        {
-          id: 'alt',
-          getUrl: function () {
-            return 'https://plugin.example/alt.swf';
-          }
-        }
-      ],
-      keybinds: [],
-      keybindDefaults: { newGame: 'Alt+N' },
-      featureWindows: []
-    }),
-    { id: 'sample', name: 'Sample' }
+      keybindDefaults: { newGame: 'Alt+N' }
+    })
   );
 
-  assert.strictEqual(runtime.getPrimaryUrl(), 'https://plugin.example/game.swf');
-  assert.strictEqual(runtime.isGameUrl('https://plugin.example/game.swf'), true);
-  assert.strictEqual(runtime.isGameUrl('https://plugin.example/alt.swf'), true);
+  assert.strictEqual(runtime.getPrimaryUrl(), 'https://client.example/game.swf');
+  assert.strictEqual(runtime.isGameUrl('https://client.example/game.swf'), true);
   assert.strictEqual(runtime.isGameUrl('https://evil.example/x.swf'), false);
-
   runtime.openPrimaryGame({ isMainWin: true });
-  runtime.openLaunch('alt');
-  runtime.openUrl('https://plugin.example/page', 'new-window');
-  assert.strictEqual(opened.length, 3);
-  assert.strictEqual(opened[0].url, 'https://plugin.example/game.swf');
+  runtime.openUrl('https://client.example/page', 'new-window');
+  assert.strictEqual(opened.length, 2);
+  assert.strictEqual(opened[0].url, 'https://client.example/game.swf');
   assert.strictEqual(opened[0].isMain, true);
-  assert.strictEqual(opened[1].url, 'https://plugin.example/alt.swf');
-  assert.strictEqual(opened[2].url, 'https://plugin.example/page');
+  assert.strictEqual(opened[1].url, 'https://client.example/page');
+
+  setConstant({ customSwfUrl: 'file:///data/custom-game.swf', activeCustomSwfPath: '/data/custom-game.swf' });
+  assert.strictEqual(runtime.getPrimaryUrl(), 'file:///data/custom-game.swf');
+  assert.strictEqual(runtime.isGameUrl('file:///data/custom-game.swf'), true);
+  runtime.setDependencies({
+    constant: { customSwfUrl: '', activeCustomSwfPath: '' },
+    getCustomUrl: function () {
+      return 'https://custom.example/loader.swf';
+    }
+  });
+  assert.strictEqual(runtime.getPrimaryUrl(), 'https://custom.example/loader.swf');
+  runtime.setDependencies({
+    constant: {
+      customSwfUrl: 'file:///data/custom-game.swf',
+      activeCustomSwfPath: '/data/custom-game.swf'
+    }
+  });
+  assert.strictEqual(runtime.getPrimaryUrl(), 'file:///data/custom-game.swf', 'custom SWF beats customUrl');
+  runtime.setDependencies({ constant: { customSwfUrl: '', activeCustomSwfPath: '' } });
+  assert.strictEqual(runtime.getPrimaryUrl(), 'https://custom.example/loader.swf', 'customUrl beats the primary game');
+  runtime.setDependencies({
+    getCustomUrl: function () {
+      return '';
+    },
+    constant: { customSwfUrl: '', activeCustomSwfPath: '' }
+  });
+  assert.strictEqual(runtime.getPrimaryUrl(), 'https://client.example/game.swf');
 });
 
-test('plugin-runtime openUrl in-place uses focused window loadURL', () => {
+test('runtime clear resets the customUrl provider', () => {
+  runtime.clear();
+  runtime.setDependencies({
+    getCustomUrl: function () {
+      return 'https://stale.example/x.swf';
+    }
+  });
+  const primary = {
+    id: 'p',
+    getUrl: function () {
+      return 'https://client.example/game.swf';
+    },
+    isGameUrl: function () {
+      return true;
+    }
+  };
+  runtime.setState(fakeState({ primaryGame: primary }));
+  assert.strictEqual(runtime.getPrimaryUrl(), 'https://stale.example/x.swf');
+  runtime.clear();
+  runtime.setState(fakeState({ primaryGame: primary }));
+  assert.strictEqual(runtime.getPrimaryUrl(), 'https://client.example/game.swf');
+});
+
+test('main wires the live customUrl provider for runtime', () => {
+  const mainSrc = fs.readFileSync(path.join(__dirname, '../../main.js'), 'utf8');
+  assert.ok(/getCustomUrl:\s*function/.test(mainSrc));
+  assert.ok(/keyb\.keybinds && keyb\.keybinds\.customUrl/.test(mainSrc));
+});
+
+test('runtime openUrl in-place uses focused window loadURL', () => {
   runtime.clear();
   let loaded = null;
   runtime.setDependencies({
@@ -239,7 +241,6 @@ test('plugin-runtime openUrl in-place uses focused window loadURL', () => {
         throw new Error('should not open new window');
       }
     },
-    constant: { customSwfUrl: '', isOldAqlite: false },
     BrowserWindow: {
       getFocusedWindow: function () {
         return {
@@ -253,8 +254,9 @@ test('plugin-runtime openUrl in-place uses focused window loadURL', () => {
       }
     }
   });
-  runtime.adopt(
-    fakeHost({
+  setConstant();
+  runtime.setState(
+    fakeState({
       primaryGame: {
         getUrl: function () {
           return 'https://x';
@@ -262,44 +264,296 @@ test('plugin-runtime openUrl in-place uses focused window loadURL', () => {
         isGameUrl: function () {
           return false;
         }
-      },
-      launches: [],
-      keybinds: [],
-      keybindDefaults: {},
-      featureWindows: []
-    }),
-    { id: 'x' }
+      }
+    })
   );
-
   runtime.openUrl('https://in-place.example/', 'in-place');
   assert.strictEqual(loaded, 'https://in-place.example/');
 });
 
-test('createHostWindowDeps exposes wired window helpers', () => {
+test('runtime openPrimaryGame/openUrl/openExternal dedupe rapid duplicates', () => {
   runtime.clear();
-  const deps = runtime.createHostWindowDeps();
-  assert.strictEqual(typeof deps.openPrimaryGame, 'function');
-  assert.strictEqual(typeof deps.openLaunch, 'function');
-  assert.strictEqual(typeof deps.openUrl, 'function');
-  assert.strictEqual(typeof deps.openFeatureWindow, 'function');
+  const opened = [];
+  runtime.setDependencies({
+    instances: {
+      newBrowserWindow: function (url) {
+        opened.push(url);
+        return { url: url };
+      }
+    },
+    BrowserWindow: {
+      getFocusedWindow: function () {
+        return null;
+      }
+    }
+  });
+  setConstant();
+  runtime.setState(
+    fakeState({
+      primaryGame: {
+        getUrl: function () {
+          return 'https://dedupe-active.example/game.swf';
+        },
+        isGameUrl: function (url) {
+          return url === 'https://dedupe-active.example/game.swf';
+        }
+      }
+    })
+  );
+  assert.ok(runtime.openPrimaryGame({ isMainWin: true }));
+  assert.strictEqual(
+    runtime.openPrimaryGame({ isMainWin: true }),
+    null,
+    'second primary open within the window is suppressed'
+  );
+  assert.strictEqual(opened.length, 1);
+  const url = 'https://dedupe-open.example/page';
+  assert.ok(runtime.openUrl(url));
+  assert.strictEqual(runtime.openUrl(url), null, 'second open within the window is suppressed');
+  assert.strictEqual(opened.length, 2);
+  // Different URL is not suppressed.
+  assert.ok(runtime.openUrl(url + '?v=2'));
+  assert.strictEqual(opened.length, 3);
 });
 
-test('main.js boots primary URL from pluginRuntime', () => {
+test('runtime openPrimaryGame owns primary window dedupe and does not open a second path', () => {
+  runtime.clear();
+  const opened = [];
+  runtime.setDependencies({
+    instances: {
+      newBrowserWindow: function (url, isMain) {
+        opened.push({ url: url, isMain: !!isMain });
+        return { url: url };
+      }
+    }
+  });
+  setConstant();
+  runtime.setState(
+    fakeState({
+      primaryGame: {
+        getUrl: function () {
+          return 'https://primary-dedupe.example/game.swf';
+        },
+        isGameUrl: function (url) {
+          return url === 'https://primary-dedupe.example/game.swf';
+        }
+      }
+    })
+  );
+  const first = runtime.openPrimaryGame({ isMainWin: true });
+  assert.ok(first);
+  assert.strictEqual(first.url, 'https://primary-dedupe.example/game.swf');
+  assert.strictEqual(runtime.openPrimaryGame({ isMainWin: true }), null);
+  assert.strictEqual(opened.length, 1, 'a suppressed primary open must not reach newBrowserWindow');
+  assert.strictEqual(opened[0].isMain, true);
+});
+
+test('runtime openExternal requires http(s)', async () => {
+  runtime.clear();
+  assert.throws(function () {
+    runtime.openExternal('file:///tmp/x');
+  }, /http\(s\)/);
+});
+
+test('runtime keys, menus, chrome, page and feature windows come from state', () => {
+  runtime.clear();
+  const primary = {
+    id: 'main',
+    getUrl: function () {
+      return 'https://client.example/game.swf';
+    },
+    isGameUrl: function (url) {
+      return url.indexOf('https://client.example/game.swf') === 0;
+    },
+    wrap: { preferDirectWmode: true }
+  };
+  const feature = { id: 'sample-tool', title: 'Sample tool', url: 'file:///sample.html', config: { width: 1 } };
+  const chrome = {
+    height: 27,
+    controls: function () {
+      return [];
+    },
+    state: function () {},
+    action: function () {}
+  };
+  const page = { script: 'void 0;', onMessage: function () {} };
+  const contributor = function () {
+    return [];
+  };
+  const state = fakeState({
+    primaryGame: primary,
+    featureWindows: [feature],
+    keybindDefaults: { a: 'Alt+A' },
+    keybinds: [
+      {
+        id: 'act',
+        action: function () {
+          return 7;
+        }
+      }
+    ],
+    gameChrome: chrome,
+    gamePage: page,
+    menus: [contributor]
+  });
+  runtime.setState(state);
+  setConstant();
+  assert.strictEqual(runtime.getKeybindDefaults().a, 'Alt+A');
+  assert.strictEqual(runtime.listKeybindBindings().length, 1);
+  assert.strictEqual(runtime.getState().keybinds[0].action(), 7);
+  assert.strictEqual(runtime.getFeatureWindow('sample-tool'), feature);
+  assert.strictEqual(runtime.getFeatureWindow('settings'), null);
+  assert.strictEqual(runtime.getState().featureWindows[0], feature);
+  assert.strictEqual(runtime.getGameChrome(), chrome);
+  assert.strictEqual(runtime.getGamePage(), page);
+  assert.deepStrictEqual(runtime.listMenus(), [contributor]);
+  assert.strictEqual(runtime.findGameEntry('https://client.example/game.swf'), primary);
+  assert.strictEqual(runtime.findGameEntry('https://other.example/x.swf'), null);
+  assert.strictEqual(runtime.getWrapForUrl, undefined);
+  assert.strictEqual(runtime.isStandaloneUrl, undefined);
+  assert.strictEqual(runtime.getKeybindAction, undefined);
+  assert.strictEqual(runtime.listFeatureWindows, undefined);
+  assert.strictEqual(runtime.toLocalOrigin, undefined);
+});
+
+test('runtime getGameWindow picks the latest window whose URL is the game', () => {
+  runtime.clear();
+  const windows = [
+    {
+      id: 1,
+      aquaStarSwfUrl: 'https://client.example/game.swf',
+      isDestroyed: function () {
+        return false;
+      }
+    },
+    {
+      id: 2,
+      aquaStarSwfUrl: 'file:///feature.html',
+      isDestroyed: function () {
+        return false;
+      }
+    },
+    {
+      id: 3,
+      aquaStarSwfUrl: 'https://client.example/game.swf?ver=2',
+      isDestroyed: function () {
+        return true;
+      }
+    }
+  ];
+  runtime.setDependencies({
+    BrowserWindow: {
+      getAllWindows: function () {
+        return windows;
+      }
+    }
+  });
+  setConstant();
+  runtime.setState(
+    fakeState({
+      primaryGame: {
+        getUrl: function () {
+          return 'https://client.example/game.swf';
+        },
+        isGameUrl: function (url) {
+          return url.indexOf('https://client.example/game.swf') === 0;
+        }
+      }
+    })
+  );
+  assert.strictEqual(runtime.getGameWindow().id, 1);
+  windows.push({
+    id: 4,
+    aquaStarSwfUrl: 'https://client.example/game.swf?ver=3',
+    isDestroyed: function () {
+      return false;
+    }
+  });
+  assert.strictEqual(runtime.getGameWindow().id, 4);
+});
+
+test('runtime exposes no legacy plugin runtime API', () => {
+  [
+    'adopt',
+    'getPluginInfo',
+    'getHost',
+    'openLaunch',
+    'getLaunch',
+    'listLaunches',
+    'fetchText',
+    'getBrowserPreload',
+    'applyFlashTrust',
+    'getTrustedFlashUrls',
+    'createHostWindowDeps'
+  ].forEach(function (name) {
+    assert.strictEqual(runtime[name], undefined, name + ' must be removed');
+  });
+  assert.strictEqual(typeof runtime.createWindowDeps, 'function');
+  assert.strictEqual(typeof runtime.setState, 'function');
+});
+
+test('game origin keeps its port across restarts so Ruffle saves keep the same origin', async () => {
   const fs = require('fs');
+  const os = require('os');
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'origin-save-test-'));
+  const ports = [];
+  runtime.clear();
+  runtime.setDependencies({
+    constant: { appDataDirectory: directory },
+    createOriginProxy: function () {
+      return {
+        listen: async function (port) {
+          ports.push(port);
+          return 'http://127.0.0.1:' + (port || 42001);
+        },
+        close: async function () {}
+      };
+    }
+  });
+  const declaration = { routes: [{ prefix: '/', origin: 'https://game.example' }] };
+  try {
+    await runtime.startGameOrigin(declaration);
+    await runtime.stopGameOrigin();
+    await runtime.startGameOrigin(declaration);
+    assert.deepStrictEqual(ports, [0, 42001]);
+    await runtime.stopGameOrigin();
+    fs.writeFileSync(path.join(directory, 'game-origin-port'), '0');
+    await assert.rejects(async function () {
+      return runtime.startGameOrigin(declaration);
+    }, /Invalid saved game origin port/);
+    assert.deepStrictEqual(ports, [0, 42001]);
+  } finally {
+    await runtime.stopGameOrigin();
+    runtime.clear();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('main.js boots through the composition root and runtime, not plugin activation', () => {
   const mainSrc = fs.readFileSync(path.join(__dirname, '../../main.js'), 'utf8');
-  assert.ok(mainSrc.indexOf('pluginRuntime.getPrimaryUrl') !== -1);
-  assert.ok(mainSrc.indexOf('createHostWindowDeps') !== -1);
-  assert.ok(mainSrc.indexOf('pluginRuntime.adopt') !== -1);
+  assert.ok(mainSrc.indexOf("require('./src/app')") !== -1);
+  assert.ok(mainSrc.indexOf('appRoot.boot(') !== -1);
+  assert.ok(mainSrc.indexOf('platform.runtime.getPrimaryUrl()') !== -1);
+  assert.ok(mainSrc.indexOf('applyWindowMenu(win, bootGameUrl)') !== -1);
+  assert.ok(mainSrc.indexOf('platform.runtime.openPrimaryGame(') !== -1);
+  assert.strictEqual(/if\s*\(!win\)\s*win\s*=\s*inst\.newBrowserWindow/.test(mainSrc), false);
+  assert.ok(mainSrc.indexOf('applySessionRules') !== -1);
+  assert.strictEqual(mainSrc.indexOf('pluginRuntime'), -1);
+  assert.strictEqual(mainSrc.indexOf('activateSelected'), -1);
+  assert.strictEqual(mainSrc.indexOf('[AquGrim:plugins]'), -1);
+  assert.strictEqual(mainSrc.indexOf('plugins/'), -1);
 });
 
-test('instances.js and const.js ask the active plugin about games and know no game themselves', () => {
-  const fs = require('fs');
+test('instances.js and const.js ask the internal runtime about games and name no game', () => {
   const instancesSrc = fs.readFileSync(path.join(__dirname, '../../res/instances.js'), 'utf8');
   const constSrc = fs.readFileSync(path.join(__dirname, '../../res/const.js'), 'utf8');
-
-  assert.ok(instancesSrc.indexOf("require('./platform').pluginRuntime") !== -1);
-  assert.ok(instancesSrc.indexOf('runtime.findGameEntry(url)') !== -1);
-  assert.ok(constSrc.indexOf("require('./platform').pluginRuntime.findGameEntry(swfUrl)") !== -1);
+  assert.ok(instancesSrc.indexOf("require('./platform').runtime") !== -1);
+  assert.ok(instancesSrc.indexOf('runtime.getFeatureWindow') !== -1);
+  assert.ok(instancesSrc.indexOf('runtime.findGameEntry') !== -1);
+  assert.strictEqual(instancesSrc.indexOf('pluginRuntime'), -1);
+  assert.strictEqual(instancesSrc.indexOf('navigationHooks'), -1);
+  assert.ok(constSrc.indexOf("require('./platform').runtime.findGameEntry(swfUrl)") !== -1);
+  assert.strictEqual(constSrc.indexOf('pluginRuntime'), -1);
   assert.strictEqual(constSrc.indexOf('plugins/'), -1);
 });
 
@@ -313,201 +567,4 @@ test('renderer permission requests are denied by default', () => {
     });
   });
   assert.deepStrictEqual(answers, [false, false, false, false]);
-});
-
-test('plugin-runtime isGameUrl drives eligibility for adopted primary and launches', () => {
-  runtime.clear();
-  let gameUrlCalls = 0;
-  runtime.setDependencies({
-    instances: {
-      newBrowserWindow: function () {
-        return {};
-      }
-    },
-    constant: {
-      customSwfUrl: '',
-      isOldAqlite: false
-    }
-  });
-  runtime.adopt(
-    fakeHost({
-      primaryGame: {
-        getUrl: function () {
-          return 'https://plugin.example/game.swf';
-        },
-        isGameUrl: function (url) {
-          gameUrlCalls++;
-          return url.indexOf('https://plugin.example/game.swf') === 0;
-        }
-      },
-      launches: [
-        {
-          id: 'side',
-          getUrl: function () {
-            return 'https://plugin.example/side.swf';
-          }
-        }
-      ],
-      keybinds: [],
-      keybindDefaults: {},
-      featureWindows: []
-    }),
-    { id: 'sample' }
-  );
-
-  assert.strictEqual(runtime.getPrimaryGame() != null, true);
-  assert.strictEqual(runtime.isGameUrl('https://plugin.example/game.swf?ver=1'), true);
-  assert.ok(gameUrlCalls >= 1, 'primary isGameUrl consulted');
-  assert.strictEqual(runtime.isGameUrl('https://plugin.example/side.swf'), true);
-  assert.strictEqual(runtime.isGameUrl('https://other.example/nope.swf'), false);
-
-  runtime.clear();
-  assert.strictEqual(runtime.getPrimaryGame(), null);
-  // Without an adopted plugin nothing is a game: the platform has no built-in game.
-  assert.strictEqual(runtime.isGameUrl('https://fallback.example/game.swf'), false);
-  assert.strictEqual(runtime.isGameUrl('https://plugin.example/game.swf'), false);
-  assert.strictEqual(runtime.getPrimaryUrl(), '');
-});
-
-test('openFeatureWindow path consults pluginRuntime.getFeatureWindow', () => {
-  const fs = require('fs');
-  const instancesSrc = fs.readFileSync(path.join(__dirname, '../../res/instances.js'), 'utf8');
-  assert.ok(instancesSrc.indexOf('getFeatureWindow') !== -1);
-  assert.ok(instancesSrc.indexOf('featureWindows.open(featureId, pluginDef, pluginRoot)') !== -1);
-  assert.ok(instancesSrc.indexOf("require('./platform').pluginRuntime") !== -1);
-
-  runtime.clear();
-  runtime.adopt(
-    fakeHost({
-      primaryGame: null,
-      launches: [],
-      keybinds: [],
-      keybindDefaults: {},
-      featureWindows: [
-        {
-          id: 'sample-tool',
-          title: 'Sample tool',
-          url: 'file:///sample.html',
-          config: { width: 1 }
-        }
-      ]
-    }),
-    { id: 'sample' }
-  );
-  const def = runtime.getFeatureWindow('sample-tool');
-  assert.ok(def);
-  assert.strictEqual(def.title, 'Sample tool');
-  assert.strictEqual(runtime.getFeatureWindow('settings'), null);
-});
-
-test('findGameEntry resolves primary vs launch and exposes wrap/standalone', () => {
-  runtime.clear();
-  runtime.setDependencies({ constant: { customSwfUrl: '', isOldAqlite: false } });
-  const primary = {
-    id: 'main',
-    getUrl: function () {
-      return 'https://plugin.example/Loader9.swf?ver=z';
-    },
-    isGameUrl: function (url) {
-      return url.indexOf('https://plugin.example/Loader') === 0;
-    },
-    wrap: { preferDirectWmode: true }
-  };
-  const side = {
-    id: 'side',
-    standalone: true,
-    getUrl: function () {
-      return 'https://plugin.example/side.swf?ver=1';
-    },
-    wrap: { wmode: 'opaque', scale: 'showall' }
-  };
-  runtime.adopt(
-    fakeHost({
-      primaryGame: primary,
-      launches: [side],
-      keybinds: [],
-      keybindDefaults: {},
-      featureWindows: []
-    }),
-    { id: 'sample' }
-  );
-
-  assert.strictEqual(runtime.findGameEntry('https://plugin.example/Loader9.swf?ver=z'), primary);
-  // A cache-busted variant of a launch URL still resolves to that launch.
-  assert.strictEqual(runtime.findGameEntry('https://plugin.example/side.swf?ver=777'), side);
-  assert.strictEqual(runtime.findGameEntry('https://other.example/x.swf'), null);
-  assert.strictEqual(runtime.isStandaloneUrl('https://plugin.example/side.swf?ver=1'), true);
-  assert.strictEqual(runtime.isStandaloneUrl('https://plugin.example/Loader9.swf?ver=z'), false);
-  assert.deepStrictEqual(runtime.getWrapForUrl('https://plugin.example/side.swf?ver=1'), {
-    wmode: 'opaque',
-    scale: 'showall'
-  });
-  assert.strictEqual(runtime.getWrapForUrl('https://other.example/x.swf'), null);
-});
-
-test('local SWF override beats the plugin primary and is still recognised as the game', () => {
-  runtime.clear();
-  runtime.setDependencies({
-    constant: {
-      customSwfUrl: 'file:///C:/data/aqlite_old.swf',
-      activeCustomSwfPath: 'C:\\data\\aqlite_old.swf',
-      isOldAqlite: true
-    }
-  });
-  const primary = {
-    id: 'main',
-    getUrl: function () {
-      return 'https://plugin.example/Loader9.swf';
-    },
-    isGameUrl: function () {
-      return false;
-    }
-  };
-  runtime.adopt(
-    fakeHost({
-      primaryGame: primary,
-      launches: [],
-      keybinds: [],
-      keybindDefaults: {},
-      featureWindows: []
-    }),
-    { id: 'sample' }
-  );
-
-  assert.strictEqual(runtime.getPrimaryUrl(), 'file:///C:/data/aqlite_old.swf');
-  assert.strictEqual(runtime.findGameEntry('file:///C:/data/aqlite_old.swf'), primary);
-  assert.strictEqual(runtime.isGameUrl('file:///C:/data/aqlite_old.swf'), true);
-});
-
-test('game origin keeps its port across restarts so Ruffle saves keep the same origin', async () => {
-  const fs = require('fs');
-  const os = require('os');
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'origin-save-test-'));
-  const ports = [];
-  runtime.clear();
-  runtime.setDependencies({
-    constant: { appDataDirectory: directory },
-    createOriginProxy: () => ({
-      listen: async (port) => {
-        ports.push(port);
-        return 'http://127.0.0.1:' + (port || 42001);
-      },
-      close: async () => {}
-    })
-  });
-  const declaration = { routes: [{ prefix: '/', origin: 'https://game.example' }] };
-  try {
-    await runtime.startGameOrigin(declaration);
-    await runtime.stopGameOrigin();
-    await runtime.startGameOrigin(declaration);
-    assert.deepStrictEqual(ports, [0, 42001]);
-    await runtime.stopGameOrigin();
-    fs.writeFileSync(path.join(directory, 'game-origin-port'), '0');
-    await assert.rejects(async () => runtime.startGameOrigin(declaration), /Invalid saved game origin port/);
-    assert.deepStrictEqual(ports, [0, 42001]);
-  } finally {
-    await runtime.stopGameOrigin();
-    runtime.clear();
-    fs.rmSync(directory, { recursive: true, force: true });
-  }
 });

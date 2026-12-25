@@ -7,8 +7,8 @@ if (/\/ruffle[-_]wrapper\.html$/.test(window.location.pathname)) {
 }
 
 // The chrome strip the game window may carry above the Flash surface (ticket #45). The page is
-// the platform's own wrapper (res/swf_wrapper.html) and draws whatever the active plugin
-// declared: this exposes the two calls, and pushes a new view whenever the layout changes.
+// the platform's own wrapper (res/swf_wrapper.html) and draws whatever the client declared:
+// this exposes the two calls, and pushes a new view whenever the layout changes.
 contextBridge.exposeInMainWorld("aquastarChrome", {
   getView: function () { return ipcRenderer.invoke("getGameChromeView"); },
   status: function () { return ipcRenderer.invoke("getGameChromeStatus"); },
@@ -21,8 +21,8 @@ contextBridge.exposeInMainWorld("aquastarChrome", {
   }
 });
 
-// The plugin's page agent (host.gamePage) talks to its main-process half through this channel;
-// the platform routes it to the active plugin's gamePage.onMessage and nowhere else.
+// The client's page agent (context.gamePage) talks to its main-process half through this channel;
+// the platform routes it to the client's gamePage.onMessage and nowhere else.
 contextBridge.exposeInMainWorld("aquastarGamePage", {
   post: function (message) { ipcRenderer.send("gamePageMessage", message); },
   on: function (listener) {

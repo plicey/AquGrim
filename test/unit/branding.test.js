@@ -13,20 +13,19 @@ test('visible app branding and stored data paths are AquGrim', () => {
   assert.ok(/const appName\s+= "AquGrim"/.test(constant), 'stored data paths use the app name');
   assert.strictEqual(pkg.name, 'aquagrim');
   assert.strictEqual(pkg.productName, 'AquGrim');
-  assert.ok(menu.indexOf('constant.appDisplayName || \'AquGrim\'') !== -1);
+  assert.ok(menu.indexOf("constant.appDisplayName || 'AquGrim'") !== -1);
   assert.ok(config.indexOf("title: 'AquGrim - Settings'") !== -1);
 });
 
-test('the Grimlite-derived plugin displays as AquGrim without changing its id or paths', () => {
-  const manifest = JSON.parse(fs.readFileSync(
-    path.join(ROOT, 'plugins/grimlite-parity/plugin.json'), 'utf8'));
+test('the Grimlite-derived client displays as AquGrim without changing its legacy id or paths', () => {
+  const client = require(path.join(ROOT, 'src/client/main.js'));
   const words = require(path.join(ROOT, 'src/client/locales/en-US.js'));
-  assert.strictEqual(manifest.id, 'grimlite-parity');
-  assert.strictEqual(manifest.name, 'AquGrim');
-  assert.strictEqual(manifest.author, 'AquGrim');
+  assert.strictEqual(client.CLIENT_ID, 'grimlite-parity');
+  assert.ok(require(path.join(ROOT, 'src/client/bridge-callbacks.js')).length > 0);
   assert.strictEqual(words.windowTitles.primary, 'AquGrim');
   assert.strictEqual(words.menuMessages.grimliteMenu, 'Client');
   assert.ok(words.dialogMessages.helpDetailExtra({}).indexOf('AquGrim') === 0);
+  assert.strictEqual(fs.existsSync(path.join(ROOT, 'plugins')), false);
 });
 
 function settingsPaths(root) {
@@ -34,8 +33,13 @@ function settingsPaths(root) {
   const start = source.indexOf('var keybingJsonFileName');
   const end = source.indexOf('const bundledRufflePlayerPath', start);
   const context = {
-    fs, path, exports: {}, console, appName: 'AquGrim',
-    app: { getPath: () => root }, appDataDirectory: path.join(root, 'AquGrim'),
+    fs,
+    path,
+    exports: {},
+    console,
+    appName: 'AquGrim',
+    app: { getPath: () => root },
+    appDataDirectory: path.join(root, 'AquGrim'),
     appCurrentDirectory: path.join(root, 'portable')
   };
   require('vm').runInNewContext(source.slice(start, end), context);
@@ -52,7 +56,9 @@ test('runtime settings read the filename produced by the AquaStar migration', ()
     assert.strictEqual(paths.appdataJsonPath, path.join(root, 'AquGrim', 'aquagrim.json'));
     assert.ok(paths.listValidKeybindLocations.includes(paths.appdataJsonPath));
     assert.strictEqual(JSON.parse(fs.readFileSync(paths.appdataJsonPath)).packetSteering, true);
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('settings saved under the misspelled filename remain readable after the fix', () => {
@@ -66,5 +72,7 @@ test('settings saved under the misspelled filename remain readable after the fix
     assert.strictEqual(paths.appdataJsonPath, path.join(root, 'AquGrim', 'aquagrim.json'));
     assert.strictEqual(fs.readFileSync(paths.appdataJsonPath, 'utf8'), contents);
     assert.strictEqual(fs.readFileSync(old, 'utf8'), contents);
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

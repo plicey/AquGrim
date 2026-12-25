@@ -15,7 +15,7 @@
     var swfUrl = params.get('swf');
     if (!swfUrl) return;
 
-    // Optional overrides, set from a plugin's wrap config (e.g. wmode=opaque&scale=showall).
+    // Optional overrides, set from a game entry's wrap config (e.g. wmode=opaque&scale=showall).
     var wmode = params.get('wmode') || 'direct';
     var scale = params.get('scale') || 'showall';
     var quality = params.get('quality') || 'medium';
@@ -35,7 +35,7 @@
     obj.data = swfUrl;
     obj.width = '100%';
     obj.height = '100%';
-    // Let the plugin take keyboard focus back after a toolbar control is used.
+    // Let the client take keyboard focus back after a toolbar control is used.
     obj.tabIndex = 0;
 
     var cfg = [

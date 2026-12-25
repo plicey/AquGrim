@@ -10,8 +10,6 @@ const {BrowserWindow, Menu}  = require('electron');
 let usedAltPagesNumbers = [];
 
 const fs       = require('fs');
-// Plugin navigation hooks (PR 5). When set, did-finish-load delegates to the plugin.
-let navigationHooks = null;
 
 let lastFocusedWindow = null;
 
@@ -49,7 +47,7 @@ function _normalizeWindowOpenKey(url) {
 function newBrowserWindow(new_path, isMainWin=false){
     var config;
     var originalPath = new_path;
-    // The Ruffle wrapper can carry the plugin's toolbar.
+    // The Ruffle wrapper can carry the game toolbar.
     var wrappedForChrome = false;
     var gateKey = _normalizeWindowOpenKey(originalPath);
     var now = Date.now();
@@ -80,7 +78,7 @@ function newBrowserWindow(new_path, isMainWin=false){
         new_path = constant.wrapRuffleUrl(new_path, ruffleOpts,
             keybinds.keybinds && keybinds.keybinds.gameQuality,
             !!keybinds.keybinds && keybinds.keybinds.adaptiveResolution === true);
-        wrappedForChrome = !gameEntry.standalone;
+        wrappedForChrome = true;
     }
 
     // The shared toolbar sits above the Ruffle surface; keep the game area at its own size.
@@ -99,18 +97,17 @@ function newBrowserWindow(new_path, isMainWin=false){
     newWin.on('focus', () => { lastFocusedWindow = newWin; });
     newWin.loadURL(new_path);
 
-    // Debug mode opens DevTools on every window created through here (main, wiki,
-    // design notes, account, game instances...). Windows a plugin builds directly with
-    // `new BrowserWindow` never go through this function, so they are never affected.
+    // Debug mode opens DevTools on every window created through here (game instances and
+    // other app pages). Windows a feature builds directly with `new BrowserWindow` never go
+    // through this function, so they are never affected.
     if (constant.isDebugBuild || constant.isDevToolsEnabled) {
         newWin.webContents.openDevTools();
     }
 
-    // Non-standalone games (the primary and its sibling launches) are numbered and titled
-    // by the plugin; standalone launches keep their own title.
-    if (gameEntry && !gameEntry.standalone) {
+    // Games are numbered and titled by the client.
+    if (gameEntry) {
 
-        // Alt / primary game windows — number them and set a plugin-aware title.
+        // Alt / primary game windows — number them and set a client-aware title.
         var windowNumber = 1;
         
         for (;usedAltPagesNumbers.includes(windowNumber);windowNumber++){
@@ -132,12 +129,8 @@ function newBrowserWindow(new_path, isMainWin=false){
         });
     }
     else {
-        // Standalone launches use their own title; other pages get the normal menu bar.
-        if (gameEntry && typeof gameEntry.title === 'function') {
-            newWin.setTitle(_titleForGameEntry(gameEntry, keybinds.keybinds));
-        } else {
-            newWin.setMenuBarVisibility(true);
-        }
+        // Other pages get the normal menu bar.
+        newWin.setMenuBarVisibility(true);
     }
 
     applyWindowMenu(newWin, originalPath);
@@ -150,7 +143,7 @@ function newBrowserWindow(new_path, isMainWin=false){
 /**
  * Assign the correct per-window menu (game vs browser). Must run after any
  * Menu.setApplicationMenu call — on Windows that can otherwise leave the first
- * window stuck on the minimal app menu without plugin entries.
+ * window stuck on the minimal app menu without client entries.
  */
 function applyWindowMenu(win, originalPath) {
     if (!win || win.isDestroyed() || process.platform === 'darwin') return;
@@ -158,7 +151,7 @@ function applyWindowMenu(win, originalPath) {
     var entry = _findGameEntry(originalPath);
     var primary = _getPrimaryGame();
     var showGameMenu = (!keybinds.keybinds || keybinds.keybinds.showGameMenu !== false) &&
-        !!entry && !entry.standalone && (entry === primary || _looksLikeSwfUrl(originalPath));
+        !!entry && (entry === primary || _looksLikeSwfUrl(originalPath));
     var menuTemplate = showGameMenu
         ? windowsMenu.getGameMenu(keybinds.keybinds || {})
         : windowsMenu.getMenu(keybinds.keybinds || {}, false);
@@ -193,40 +186,21 @@ function _windowAddContext(newWin){
         event.newGuest = openChildWindow(url);
     });
     
-    // Page-load injections (cleanup, previews, account sync…) belong to the active plugin:
-    // the platform only forwards did-finish-load to its registered navigation hooks.
-    newWin.webContents.on("did-finish-load", () => {
-        var url = newWin.getURL();
-        if (navigationHooks && typeof navigationHooks.onDidFinishLoad === 'function') {
-            Promise.resolve(navigationHooks.onDidFinishLoad({
-                win: newWin,
-                url: url,
-                isGameWindow: _isGameWindow(newWin),
-                executeJavaScriptSafely: function (source, label) {
-                    return _executeJavaScriptSafely(newWin.webContents, source, label);
-                }
-            })).catch(function (error) {
-                console.log('[AquGrim] Navigation hook failed: ' +
-                    (error && error.message ? error.message : error));
-            });
-            return;
-        }
-    });
 }
 
-function _resolveTargetWindow(onlyHtml = false, considerDF = false) {
+function _resolveTargetWindow(onlyHtml = false) {
     // PPAPI Flash steals renderer keyboard focus; fall back to last focused window.
     var target = BrowserWindow.getFocusedWindow() || lastFocusedWindow;
     if (target === null) return null;
 
-    var isGame = _isGameWindow(target, considerDF);
+    var isGame = _isGameWindow(target);
     if (onlyHtml == !isGame) return target;
     return null;
 }
 
 /// GAME WINDOW ONLY
-function executeOnFocused(funcForWindow, onlyHtml = false, considerDF = false){
-    var target = _resolveTargetWindow(onlyHtml, considerDF);
+function executeOnFocused(funcForWindow, onlyHtml = false){
+    var target = _resolveTargetWindow(onlyHtml);
     if (target !== null) funcForWindow(target);
 }
 
@@ -235,7 +209,7 @@ function _looksLikeSwfUrl(url) {
 }
 
 function _runtime() {
-    try { return require('./platform').pluginRuntime; } catch (e) { return null; }
+    try { return require('./platform').runtime; } catch (e) { return null; }
 }
 
 function _getPrimaryGame() {
@@ -243,15 +217,15 @@ function _getPrimaryGame() {
     return runtime ? runtime.getPrimaryGame() : null;
 }
 
-/** The active plugin's primary/launch entry that owns this URL, or null. */
+/** The client's game entry that owns this URL, or null. */
 function _findGameEntry(url) {
     var runtime = _runtime();
     return runtime ? runtime.findGameEntry(url) : null;
 }
 
-// Window title for a game entry; the plugin owns the wording.
+// Window title for a game entry; the client owns the wording.
 function _titleForGameEntry(entry, settings) {
-    // Plugins build their own title from the app name and the saved settings.
+    // The client builds its own title from the app name and the saved settings.
     var displayName = constant.appDisplayName || constant.appName;
     if (entry && typeof entry.title === 'function') {
         try {
@@ -267,9 +241,7 @@ function _titleForGameEntry(entry, settings) {
     return displayName || 'AquGrim';
 }
 
-// considerDF: also count standalone launches (separate games with their own wrapper and
-// menu rules) as game windows. Direct-wmode and game-menu callers pass false.
-function _isGameWindow(target, considerDF = true){
+function _isGameWindow(target){
     var url;
     // If passed a BrowserWindow, use the stored original SWF URL
     if (target && typeof target === 'object' && target.webContents) {
@@ -278,22 +250,15 @@ function _isGameWindow(target, considerDF = true){
         url = target;
     }
     if (typeof url !== 'string' || !url) return false;
-    var entry = _findGameEntry(url);
-    if (!entry) return false;
-    if (!considerDF && entry.standalone) return false;
-    return true;
+    return !!_findGameEntry(url);
 }
 
 const featureWindows = createFeatureWindowController(windowConfig.featureWindows, BrowserWindow);
 function openFeatureWindow(featureId) {
     try {
-        const runtime = require('./platform').pluginRuntime;
-        const pluginDef = runtime.getFeatureWindow(featureId);
-        if (pluginDef) {
-            const host = typeof runtime.getHost === 'function' ? runtime.getHost() : null;
-            const pluginRoot = (host && host.pluginRoot) || '';
-            return featureWindows.open(featureId, pluginDef, pluginRoot);
-        }
+        const runtime = require('./platform').runtime;
+        const clientDef = runtime.getFeatureWindow(featureId);
+        if (clientDef) return featureWindows.open(featureId, clientDef);
     } catch (e) { /* fall back to platform config map */ }
     return featureWindows.open(featureId);
 }
@@ -317,5 +282,3 @@ exports.applyWindowMenu     = applyWindowMenu;
 exports.executeOnFocused    = executeOnFocused;
 exports.executeJavaScriptSafely = _executeJavaScriptSafely;
 exports.mkdir               = _mkdir;
-exports.setNavigationHooks  = function (hooks) { navigationHooks = hooks || null; };
-exports.getNavigationHooks  = function () { return navigationHooks; };

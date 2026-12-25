@@ -1,32 +1,23 @@
-// The packet tap (spec #19 / ticket #26): reading relayed game frames is a Host permission of
-// its own, separate from writing, because a read-only tool must not need write access. The
-// listener stays platform-owned - the relay hands its frames to one tap and plugins subscribe
-// to that fan-out, so no plugin can add or replace a listener.
+// The packet tap (spec #19 / ticket #26): reading relayed game frames is a surface of its own,
+// separate from writing, because a read-only tool must not need write access. The listener stays
+// platform-owned - the relay hands its frames to one tap and the context subscribes to that
+// fan-out, so no consumer can add or replace a listener.
 const assert = require('assert');
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
 
 const platform = require('../../res/platform');
-const { createPluginHost } = require('../../res/platform/plugin-host.js');
 const socketRelay = require('../../res/socketRelay.js');
 
 const NUL = String.fromCharCode(0);
 
-function makeHost(permissions, deps) {
-  return createPluginHost({
-    manifest: {
-      id: 'tap-probe',
-      name: 'Tap probe',
-      version: '1.0.0',
-      apiVersion: 2,
-      main: 'main.js',
-      minAppVersion: '2.0.0',
-      permissions: permissions || []
-    },
-    pluginRoot: path.join(__dirname, '../..'),
+function makeContext(deps) {
+  return platform.createAppContext({
+    clientId: 'grimlite-parity',
     appVersion: '2.0.0',
     appDataDirectory: path.join(__dirname, '../tmp-plugin-data'),
+    bridgeCallbacks: [],
     log: function () {},
     deps: deps || {}
   });
@@ -89,7 +80,7 @@ test('the tap refuses a listener that is not a function', () => {
   assert.strictEqual(tap.subscriberCount(), 0);
 });
 
-test('packets.on is refused without packet-tap, and the refusal leaves other subscriptions alone', () => {
+test('packets.on uses the injected tap and an unwired context refuses without disturbing others', () => {
   const tap = platform.createPacketTap();
   const deps = {
     getPacketTap: function () {
@@ -97,17 +88,17 @@ test('packets.on is refused without packet-tap, and the refusal leaves other sub
     }
   };
 
-  const allowed = makeHost(['packet-tap'], deps);
+  const allowed = makeContext(deps);
   const delivered = [];
   const off = allowed.packets.on('frame', function (f) {
     delivered.push(f.data.toString());
   });
   assert.strictEqual(typeof off, 'function', 'subscribing hands back the release');
 
-  const denied = makeHost([], deps);
+  const denied = makeContext({});
   assert.throws(function () {
     denied.packets.on('frame', function () {});
-  }, /called packets\.on without permission "packet-tap"/);
+  }, /packet tap is not available/);
   assert.strictEqual(tap.subscriberCount(), 1, 'the refusal must not disturb the other subscription');
 
   tap.emit(frame('toClient', 'still here'));
@@ -118,7 +109,7 @@ test('packets.on is refused without packet-tap, and the refusal leaves other sub
 
 test('packets.on names the events it knows and refuses a tap that was never wired', () => {
   const tap = platform.createPacketTap();
-  const host = makeHost(['packet-tap'], {
+  const host = makeContext({
     getPacketTap: function () {
       return tap;
     }
@@ -128,16 +119,16 @@ test('packets.on names the events it knows and refuses a tap that was never wire
   }, /frame/);
   assert.strictEqual(tap.subscriberCount(), 0, 'an unknown event subscribes nobody');
 
-  const unwired = makeHost(['packet-tap'], {});
+  const unwired = makeContext({});
   assert.throws(function () {
     unwired.packets.on('frame', function () {});
   }, /tap/i);
 });
 
 // The composition the app boots with, over a real socket: the relay hands the tap what it
-// carries, the tap fans it out, and a plugin's subscription sees the game's own handshake in both
-// directions. Only the upstream is a stand-in; nothing in the data path is faked.
-test('a tapped relay shows a plugin the handshake in both directions, in order', async () => {
+// carries, the tap fans it out, and the context subscription sees the game's own handshake in
+// both directions. Only the upstream is a stand-in; nothing in the data path is faked.
+test('a tapped relay shows the client the handshake in both directions, in order', async () => {
   const upstream = net.createServer(function (socket) {
     socket.on('data', function (chunk) {
       if (chunk.toString('latin1').indexOf('verChk') !== -1) {
@@ -157,7 +148,7 @@ test('a tapped relay shows a plugin the handshake in both directions, in order',
       tap.emit(frame);
     }
   });
-  const host = makeHost(['packet-tap'], {
+  const host = makeContext({
     getPacketTap: function () {
       return tap;
     }
@@ -206,8 +197,8 @@ test('a tapped relay shows a plugin the handshake in both directions, in order',
 
 // A human cannot check the boot wiring without a display, so the merge points are asserted here,
 // the way the steering wiring is: one tap exists, the relay hands it both directions, and the
-// plugin host is given that same tap.
-test('the boot path feeds the relay into one platform tap and hands it to the plugin host', () => {
+// context is given that same tap.
+test('the boot path feeds the relay into one platform tap and hands it to the context', () => {
   const main = fs.readFileSync(path.join(__dirname, '../../main.js'), 'utf8');
   assert.strictEqual((main.match(/createPacketTap\(/g) || []).length, 1, 'the app owns exactly one tap');
   assert.strictEqual((main.match(/onFrame:/g) || []).length, 1, 'relay frames have exactly one consumer');
@@ -222,6 +213,6 @@ test('the boot path feeds the relay into one platform tap and hands it to the pl
   );
   assert.ok(/packetTap:\s*packetTap/.test(main), 'the boot path injects the tap');
 
-  const runtime = fs.readFileSync(path.join(__dirname, '../../res/platform/plugin-runtime.js'), 'utf8');
-  assert.ok(/getPacketTap:\s*function/.test(runtime), 'the host deps expose the tap to plugins');
+  const runtime = fs.readFileSync(path.join(__dirname, '../../res/platform/runtime.js'), 'utf8');
+  assert.ok(/getPacketTap:\s*function/.test(runtime), 'the context deps expose the tap to the client');
 });
