@@ -20,16 +20,7 @@ test('mergeLoadedSettings: top-level wins and legacy nested slice is fallback on
     topLevel: {
       settings: 'Alt+0',
       grimliteMaidUnfollow: 'Alt+Shift+U',
-      grimliteMaidStopAttack: 'LegacyStop',
-      plugins: {
-        'grimlite-parity': {
-          grimliteMaidUnfollow: 'Alt+Shift+N',
-          grimliteMaidStopAttack: 'PluginStop',
-          settings: 'SHOULD_IGNORE',
-          customUrl: 'https://nested.example/swf',
-          appLanguage: 'pt-BR'
-        }
-      }
+      grimliteMaidStopAttack: 'LegacyStop'
     },
     plugins: {
       'grimlite-parity': {
@@ -56,7 +47,8 @@ test('mergeLoadedSettings falls back to nested client keys when absent at top le
     legacyClientId: 'grimlite-parity',
     platformDefaults: { fullscreen: 'F11', appLanguage: 'system' },
     clientDefaults: { grimliteMaidStopAttack: 'Alt+Shift+X' },
-    topLevel: { plugins: { 'grimlite-parity': { grimliteMaidStopAttack: 'Alt+Shift+Y' } } }
+    topLevel: { settings: 'Alt+0' },
+    plugins: { 'grimlite-parity': { grimliteMaidStopAttack: 'Alt+Shift+Y' } }
   });
   assert.strictEqual(merged.grimliteMaidStopAttack, 'Alt+Shift+Y');
   assert.strictEqual(merged.fullscreen, 'F11');

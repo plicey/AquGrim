@@ -229,13 +229,3 @@ test('production code requires no removed plugin module', () => {
   });
   assert.deepStrictEqual(offenders, []);
 });
-
-module.exports = {
-  GAME_SPECIFIC: GAME_SPECIFIC,
-  shellFiles: shellFiles,
-  scanGameNames: scanGameNames,
-  scanClientIdentities: scanClientIdentities,
-  productionJsFiles: productionJsFiles,
-  findDirectClientImports: findDirectClientImports,
-  scanDirectClientImports: scanDirectClientImports
-};

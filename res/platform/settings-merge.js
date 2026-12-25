@@ -72,9 +72,7 @@ function mergeLoadedSettings(opts) {
     const platformDefaults = isPlainObject(opts.platformDefaults) ? opts.platformDefaults : {};
     const clientDefaults = isPlainObject(opts.clientDefaults) ? opts.clientDefaults : {};
     const topLevel = isPlainObject(opts.topLevel) ? opts.topLevel : {};
-    const plugins = isPlainObject(opts.plugins)
-        ? opts.plugins
-        : (isPlainObject(topLevel.plugins) ? topLevel.plugins : {});
+    const plugins = isPlainObject(opts.plugins) ? opts.plugins : {};
     const legacyId = typeof opts.legacyClientId === 'string' ? opts.legacyClientId : null;
     const legacySlice = legacyId && isPlainObject(plugins[legacyId]) ? plugins[legacyId] : {};
     const ignored = ignoredMap(opts.ignoredKeys);
