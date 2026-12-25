@@ -108,41 +108,39 @@ test('source and scripts no longer reference the removed plugin, PPAPI or Electr
 });
 
 test('docs describe the integrated Electron 45 + Ruffle/Mugetsu app without plugin/companion guidance', () => {
-  const readme = read('README.md');
-  const agents = read('AGENTS.md');
-  const checklist = read('docs/FLASH_CHECKLIST.md');
-  const mugetsu = read('docs/mugetsu-web.md');
-  const clientReadme = read('src/client/README.md');
-
-  [readme, agents, checklist, mugetsu, clientReadme].forEach((text, index) => {
-    assert.ok(/45\.2\.1/.test(text), 'doc ' + index + ' must name Electron 45.2.1');
+  const docs = {};
+  ['README.md', 'AGENTS.md', 'docs/FLASH_CHECKLIST.md', 'docs/mugetsu-web.md', 'src/client/README.md'].forEach(
+    (name) => {
+      docs[name] = read(name);
+    }
+  );
+  const electronVersion = pkg.devDependencies.electron;
+  const electronPattern = new RegExp(electronVersion.replace(/\./g, '\\.'));
+  Object.entries(docs).forEach(([name, text]) => {
+    assert.ok(electronPattern.test(text), name + ' must name Electron ' + electronVersion);
   });
-  [readme, agents, checklist, mugetsu].forEach((text, index) => {
-    assert.ok(/Ruffle/.test(text) && /Mugetsu/.test(text), 'doc ' + index + ' must describe Ruffle/Mugetsu');
+  ['README.md', 'AGENTS.md', 'docs/FLASH_CHECKLIST.md', 'docs/mugetsu-web.md'].forEach((name) => {
+    assert.ok(/Ruffle/.test(docs[name]) && /Mugetsu/.test(docs[name]), name + ' must describe Ruffle/Mugetsu');
   });
-  assert.ok(/no PPAPI/i.test(readme + '\n' + agents), 'docs state there is no PPAPI');
-  assert.ok(readme.indexOf('aquagrim.json') !== -1, 'README names the settings file');
-  assert.ok(readme.indexOf('aqlite_old.swf') !== -1, 'README names the legacy SWF override');
-  assert.ok(readme.indexOf('smoke:client') !== -1, 'README names the smoke command');
-  assert.ok(agents.indexOf('src/app/index.js') !== -1, 'AGENTS describes the composition root');
-  assert.ok(agents.indexOf('src/client') !== -1, 'AGENTS describes the client location');
-  assert.ok(agents.indexOf('plugin:grimlite-parity') !== -1, 'AGENTS records the IPC channel prefix');
-  assert.ok(agents.indexOf('aquagrim.grimlite-parity') !== -1, 'AGENTS records the legacy store prefix');
-  assert.ok(agents.indexOf('aqlite_old.swf') !== -1, 'AGENTS records the legacy override');
-  assert.ok(agents.indexOf('smoke:client') !== -1, 'AGENTS names the smoke command');
-  assert.ok(clientReadme.indexOf('docs/PLUGINS.md') === -1, 'client README no longer points at plugin docs');
-  assert.ok(clientReadme.indexOf('one active plugin') === -1);
+  assert.ok(/no PPAPI/i.test(docs['README.md'] + '\n' + docs['AGENTS.md']), 'docs state there is no PPAPI');
+  assert.ok(docs['README.md'].indexOf('aquagrim.json') !== -1, 'README names the settings file');
+  assert.ok(docs['README.md'].indexOf('aqlite_old.swf') !== -1, 'README names the legacy SWF override');
+  assert.ok(docs['README.md'].indexOf('smoke:client') !== -1, 'README names the smoke command');
+  assert.ok(docs['AGENTS.md'].indexOf('src/app/index.js') !== -1, 'AGENTS describes the composition root');
+  assert.ok(docs['AGENTS.md'].indexOf('src/client') !== -1, 'AGENTS describes the client location');
+  assert.ok(docs['AGENTS.md'].indexOf('plugin:grimlite-parity') !== -1, 'AGENTS records the IPC channel prefix');
+  assert.ok(docs['AGENTS.md'].indexOf('aquagrim.grimlite-parity') !== -1, 'AGENTS records the legacy store prefix');
+  assert.ok(docs['AGENTS.md'].indexOf('aqlite_old.swf') !== -1, 'AGENTS records the legacy override');
+  assert.ok(docs['AGENTS.md'].indexOf('smoke:client') !== -1, 'AGENTS names the smoke command');
+  assert.ok(
+    docs['src/client/README.md'].indexOf('docs/PLUGINS.md') === -1,
+    'client README no longer points at plugin docs'
+  );
+  assert.ok(docs['src/client/README.md'].indexOf('one active plugin') === -1);
 
-  const staleDocs = [
-    ['README.md', readme],
-    ['AGENTS.md', agents],
-    ['docs/FLASH_CHECKLIST.md', checklist],
-    ['docs/mugetsu-web.md', mugetsu],
-    ['src/client/README.md', clientReadme]
-  ];
   const forbidden =
     /PLUGINS\.md|plugin-architecture|smoke:plugins|smoke-plugins|Example Companion|active plugin|local plugin|permission gate|Char Page Studio|charpage|PPAPI Flash/i;
-  staleDocs.forEach(([name, text]) => {
+  Object.entries(docs).forEach(([name, text]) => {
     assert.ok(!forbidden.test(text), name + ' still carries stale plugin/companion guidance');
     assert.ok(!/Electron 11(?:\.5\.0)?\b/.test(text), name + ' still names Electron 11');
   });

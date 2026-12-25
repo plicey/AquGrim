@@ -114,10 +114,10 @@ client imports, and checks removed plugin machinery stays absent.
   (`res/platform/session-rules.js`), shared by platform ad-block and client/packet rules.
 - **Stores/files:** client namespaced stores are `aquagrim.grimlite-parity.<ns>.json` in the app data
   dir (`options`, `hotkeys`, `botManager`, `bots`, `sets`, `spammer`, `auto-attack`). Other client
-  paths: `Bots/`, `Sets/`, `Spammer/`, `Config/autoload.json`, `hotkeys.json`, `ClientConfig.cfg`,
-  `game-origin-port`. Extra instances (`--aquastar-instance`) run from a temp profile seeded from the
-  persistent one; legacy `AquaStar` folder/files are migrated once (`AquaStar/` -> `AquGrim/`,
-  `aquastar*` files -> `aquagrim*`).
+  paths: `Bots/`, `Sets/`, `Spammer/`, `Config/autoload.json`, `hotkeys.json` (legacy Hotkeys
+  import), `ClientConfig.cfg`, `game-origin-port`. Extra instances (`--aquastar-instance`) run from
+  a temp profile seeded from the persistent one; legacy `AquaStar` folder/files are migrated once
+  (`AquaStar/` -> `AquGrim/`, `aquastar*` files -> `aquagrim*`).
 - **Locales:** platform catalogs in `res/po` (`en-US`, `pt-BR`); client catalog in
   `src/client/locales/en-US.js` merges into platform strings at runtime (`src/client/main.js` after
   boot) with `en-US` fallback for missing `pt-BR` client strings. Platform-only `platformMessages`

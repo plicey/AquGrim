@@ -83,8 +83,8 @@ with `node scripts/make-locale-templates.js` and count entries with `npm run loc
 Mutable data lives in the app data directory (`app.getPath('appData')/AquGrim`):
 
 - Windows: `%AppData%\AquGrim`
-- Linux: `~/.config/AquaGrim`
-- macOS: `~/Library/Application Support/AquaGrim`
+- Linux: `~/.config/AquGrim`
+- macOS: `~/Library/Application Support/AquGrim`
 
 An existing `AquaStar` data folder is moved to `AquGrim` on first start, and the old folder name
 is kept as a compatibility identifier. Orphaned data files from removed older features are left
@@ -101,8 +101,9 @@ Key files in the data directory:
   so existing settings survive upgrades.
 - `Bots/`, `Sets/`, `Spammer/`, `Config/` — user files for `.gbot` bots, `.gset` sets, spammer XML
   files and Maid `Config/autoload.json`.
-- `hotkeys.json`, `ClientConfig.cfg` — Hotkeys window state and read-only legacy Auto Attack skill
-  presets.
+- `hotkeys.json` — reference Hotkeys file imported only when the hotkeys store is empty; the live
+  Hotkeys window state is `aquagrim.grimlite-parity.hotkeys.json`.
+- `ClientConfig.cfg` — read-only legacy Auto Attack skill presets.
 - `custom-game.swf` (or the legacy `aqlite_old.swf` alias) — local SWF override.
 - `game-origin-port` — persisted loopback origin port, so browser saves keep the same origin across
   restarts.

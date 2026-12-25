@@ -39,7 +39,7 @@ with `[x]` when verified; leave `[ ]` if not run yet.
 ## Settings save and restart
 
 - [ ] **Alt+9** opens **AquGrim - Settings** with only **General** and **Keybinds** tabs
-- [ ] The save-location line shows the path ending in `AppData/AquaGrim/aquagrim.json` (platform
+- [ ] The save-location line shows the path ending in `AppData/AquGrim/aquagrim.json` (platform
       equivalent on Linux/macOS)
 - [ ] Changing a general option enables **Save Changes**; saving reports success and writes flat
       top-level keys to `aquagrim.json`
@@ -60,8 +60,8 @@ with `[x]` when verified; leave `[ ]` if not run yet.
       default bridge game
 - [ ] **Remove** removes the override and says restart is required; after restart the default game
       loads again
-- [ ] A file manually placed at `<appData>/AquaGrim/custom-game.swf` is picked up on restart
-- [ ] A legacy file manually placed at `<appData>/AquaGrim/aqlite_old.swf` is accepted on restart,
+- [ ] A file manually placed at `<appData>/AquGrim/custom-game.swf` is picked up on restart
+- [ ] A legacy file manually placed at `<appData>/AquGrim/aqlite_old.swf` is accepted on restart,
       and `custom-game.swf` takes priority when both exist
 - [ ] Files with the same names next to the portable app are still found when appData has none
 

@@ -124,13 +124,13 @@ subscribes to the tap.
 
 ## Data and compatibility
 
-Client data lives under the app data directory (`appData/AquaGrim`). Namespaced stores keep the
+Client data lives under the app data directory (`appData/AquGrim`). Namespaced stores keep the
 exact legacy filenames `aquagrim.grimlite-parity.<namespace>.json` (`options`, `hotkeys`,
 `botManager`, `bots`, `sets`, `spammer`, `auto-attack`). User folders/files include `Bots/`,
-`Sets/`, `Spammer/`, `Config/autoload.json`, `hotkeys.json`, `ClientConfig.cfg` and
-`game-origin-port`. Settings remain in `<appData>/aquagrim.json`, including the legacy
-`plugins["grimlite-parity"]` fallback slice, and custom SWFs use `custom-game.swf` or the legacy
-`aqlite_old.swf` alias.
+`Sets/`, `Spammer/`, `Config/autoload.json`, `ClientConfig.cfg` and `game-origin-port`; the
+reference `hotkeys.json` is imported only when the hotkeys store is empty. Settings remain in
+`<appData>/aquagrim.json`, including the legacy `plugins["grimlite-parity"]` fallback slice, and
+custom SWFs use `custom-game.swf` or the legacy `aqlite_old.swf` alias.
 
 IPC channels keep the `plugin:grimlite-parity:<channel>` prefix; feature window IDs keep the
 `grimlite-parity-*` prefix; preloads expose `window.aquastar*` APIs. These names are compatibility
