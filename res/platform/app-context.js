@@ -363,7 +363,7 @@ function createAppContext(options) {
                     return keyb.resolveKeybindSettings(state.keybindDefaults || {});
                 }
             } catch (e) { /* ignore */ }
-            return options.platformSettings || {};
+            return {};
         },
 
         getLocaleStrings: function (namespace) {

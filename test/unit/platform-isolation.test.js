@@ -35,87 +35,83 @@ const GAME_SPECIFIC = new RegExp(
 const LEGACY_COMPATIBILITY = /aqlite_old\.swf/g;
 const CLIENT_IDENTITY = /grimlite-parity/i;
 
-function shellFiles(rootDir) {
+// The shell isolation scan and the production-import scan use one walker, with their roots
+// and vendored/generated exclusions declared side by side here.
+const SHELL_SCAN = {
+  entries: [
+    'main.js',
+    'scripts/make-locale-templates.js',
+    'scripts/verify-staging.js',
+    'scripts/smoke-plugins.js',
+    'res'
+  ],
+  excludeDirs: ['res/ruffle'],
+  extensions: /\.(js|html|css|json)$/
+};
+
+const PRODUCTION_SCAN = {
+  entries: ['main.js', 'res', 'scripts', 'src'],
+  excludeDirs: ['res/ruffle', 'scripts/mugetsu', 'src/client/scripts'],
+  extensions: /\.(js|cjs)$/
+};
+
+function collectFiles(rootDir, scan) {
   const base = rootDir || root;
-  const files = [
-    path.join(base, 'main.js'),
-    path.join(base, 'scripts', 'make-locale-templates.js'),
-    path.join(base, 'scripts', 'verify-staging.js'),
-    path.join(base, 'scripts', 'smoke-plugins.js')
-  ];
-  (function walk(dir) {
-    if (!fs.existsSync(dir)) return;
-    fs.readdirSync(dir, { withFileTypes: true }).forEach(function (entry) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (full === path.join(base, 'res', 'ruffle')) return;
-        walk(full);
-      } else if (/\.(js|html|css|json)$/.test(entry.name)) {
-        files.push(full);
-      }
-    });
-  })(path.join(base, 'res'));
-  return files.filter(function (file) {
-    return fs.existsSync(file);
+  const excluded = new Set(scan.excludeDirs || []);
+  const files = [];
+
+  function visit(relative) {
+    const full = path.join(base, relative);
+    if (!fs.existsSync(full)) return;
+    if (fs.statSync(full).isDirectory()) {
+      fs.readdirSync(full, { withFileTypes: true }).forEach(function (entry) {
+        const child = relative + '/' + entry.name;
+        if (entry.isDirectory()) {
+          if (!excluded.has(child)) visit(child);
+        } else if (scan.extensions.test(entry.name)) {
+          files.push(path.join(base, child));
+        }
+      });
+    } else if (scan.extensions.test(path.basename(full))) {
+      files.push(full);
+    }
+  }
+
+  (scan.entries || []).forEach(visit);
+  return files;
+}
+
+function shellFiles(rootDir) {
+  return collectFiles(rootDir, SHELL_SCAN);
+}
+
+function scanLines(entries, pattern, prepareLine) {
+  const offenders = [];
+  entries.forEach(function (entry) {
+    String(entry.source || '')
+      .split(/\r?\n/)
+      .forEach(function (line, i) {
+        const candidate = prepareLine ? prepareLine(line) : line;
+        if (pattern.test(candidate)) {
+          offenders.push((entry.file || 'synthetic') + ':' + (i + 1) + ': ' + line.trim().slice(0, 100));
+        }
+      });
   });
+  return offenders;
 }
 
 function scanGameNames(entries) {
-  const offenders = [];
-  entries.forEach(function (entry) {
-    String(entry.source || '')
-      .split(/\r?\n/)
-      .forEach(function (line, i) {
-        if (GAME_SPECIFIC.test(line.replace(LEGACY_COMPATIBILITY, ''))) {
-          offenders.push((entry.file || 'synthetic') + ':' + (i + 1) + ': ' + line.trim().slice(0, 100));
-        }
-      });
+  return scanLines(entries, GAME_SPECIFIC, function (line) {
+    return line.replace(LEGACY_COMPATIBILITY, '');
   });
-  return offenders;
 }
 
 function scanClientIdentities(entries) {
-  const offenders = [];
-  entries.forEach(function (entry) {
-    String(entry.source || '')
-      .split(/\r?\n/)
-      .forEach(function (line, i) {
-        if (CLIENT_IDENTITY.test(line)) {
-          offenders.push((entry.file || 'synthetic') + ':' + (i + 1) + ': ' + line.trim().slice(0, 100));
-        }
-      });
-  });
-  return offenders;
+  return scanLines(entries, CLIENT_IDENTITY);
 }
 
 function productionJsFiles(rootDir) {
-  const base = rootDir || root;
-  const files = [path.join(base, 'main.js')];
-  ['res', 'scripts', 'src'].forEach(function (top) {
-    const dir = path.join(base, top);
-    if (!fs.existsSync(dir)) return;
-    (function walk(current) {
-      fs.readdirSync(current, { withFileTypes: true }).forEach(function (entry) {
-        const full = path.join(current, entry.name);
-        if (entry.isDirectory()) {
-          if (entry.name === 'ruffle' || entry.name === 'mugetsu' || (entry.name === 'scripts' && top === 'src')) {
-            // src/client/scripts holds client helper scripts, not production shell imports.
-            if (top === 'src' && entry.name === 'scripts') {
-              const rel = path.relative(base, full).replace(/\\/g, '/');
-              if (rel === 'src/client/scripts') return;
-            }
-            if (entry.name === 'ruffle' || entry.name === 'mugetsu') return;
-          }
-          walk(full);
-        } else if (/\.(js|cjs)$/.test(entry.name)) {
-          files.push(full);
-        }
-      });
-    })(dir);
-  });
-  return files.filter(function (file) {
-    return fs.existsSync(file);
-  });
+  return collectFiles(rootDir, PRODUCTION_SCAN);
 }
 
 function findDirectClientImports(relativePath, source, rootDir) {
@@ -156,6 +152,46 @@ test('the generic shell names no game, host or companion feature', () => {
   });
   const offenders = scanGameNames(entries);
   assert.deepStrictEqual(offenders, [], 'game-specific code leaked into the shell:\n' + offenders.join('\n'));
+});
+
+test('isolation scans keep their configured roots and excluded directories', () => {
+  const relativePaths = function (files) {
+    return files.map(function (file) {
+      return path.relative(root, file).replace(/\\/g, '/');
+    });
+  };
+
+  const shell = relativePaths(shellFiles(root));
+  [
+    'main.js',
+    'scripts/make-locale-templates.js',
+    'scripts/verify-staging.js',
+    'scripts/smoke-plugins.js',
+    'res/locale.js'
+  ].forEach(function (file) {
+    assert.ok(shell.indexOf(file) !== -1, file + ' must stay in the shell scan');
+  });
+  assert.strictEqual(
+    shell.some(function (file) {
+      return file.indexOf('res/ruffle/') === 0;
+    }),
+    false,
+    'vendored Ruffle sources are excluded from shell scanning'
+  );
+
+  const production = relativePaths(productionJsFiles(root));
+  ['main.js', 'res/locale.js', 'src/app/index.js'].forEach(function (file) {
+    assert.ok(production.indexOf(file) !== -1, file + ' must stay in the production scan');
+  });
+  ['res/ruffle/', 'scripts/mugetsu/', 'src/client/scripts/'].forEach(function (prefix) {
+    assert.strictEqual(
+      production.some(function (file) {
+        return file.indexOf(prefix) === 0;
+      }),
+      false,
+      prefix + ' must stay excluded from production scanning'
+    );
+  });
 });
 
 test('the generic shell scanner still catches injected game names, with the legacy SWF exception', () => {

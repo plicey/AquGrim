@@ -18,6 +18,7 @@ module.exports = [
     'SetTargetPvP',
     'RejectDrop',
     'GetItemTree',
+    'SetInfiniteRangeEnabled',
     'SetWalkSpeedEnabled',
     'SetSkipCutscenesEnabled',
     'GetSkipCutscenesStatus'

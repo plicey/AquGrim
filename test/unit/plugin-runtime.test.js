@@ -360,11 +360,11 @@ test('runtime keys, menus, chrome, page and feature windows come from state', ()
   runtime.setState(state);
   setConstant();
   assert.strictEqual(runtime.getKeybindDefaults().a, 'Alt+A');
-  assert.strictEqual(runtime.getKeybindAction('act')(), 7);
   assert.strictEqual(runtime.listKeybindBindings().length, 1);
+  assert.strictEqual(runtime.getState().keybinds[0].action(), 7);
   assert.strictEqual(runtime.getFeatureWindow('sample-tool'), feature);
   assert.strictEqual(runtime.getFeatureWindow('settings'), null);
-  assert.strictEqual(runtime.listFeatureWindows()[0], feature);
+  assert.strictEqual(runtime.getState().featureWindows[0], feature);
   assert.strictEqual(runtime.getGameChrome(), chrome);
   assert.strictEqual(runtime.getGamePage(), page);
   assert.deepStrictEqual(runtime.listMenus(), [contributor]);
@@ -372,6 +372,9 @@ test('runtime keys, menus, chrome, page and feature windows come from state', ()
   assert.strictEqual(runtime.findGameEntry('https://other.example/x.swf'), null);
   assert.strictEqual(runtime.getWrapForUrl, undefined);
   assert.strictEqual(runtime.isStandaloneUrl, undefined);
+  assert.strictEqual(runtime.getKeybindAction, undefined);
+  assert.strictEqual(runtime.listFeatureWindows, undefined);
+  assert.strictEqual(runtime.toLocalOrigin, undefined);
 });
 
 test('runtime getGameWindow picks the latest window whose URL is the game', () => {

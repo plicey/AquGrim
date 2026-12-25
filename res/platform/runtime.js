@@ -232,17 +232,6 @@ function getKeybindDefaults() {
         : {};
 }
 
-function getKeybindAction(id) {
-    if (!appState || !Array.isArray(appState.keybinds)) return null;
-    for (let i = 0; i < appState.keybinds.length; i++) {
-        const binding = appState.keybinds[i];
-        if (binding && binding.id === id && typeof binding.action === 'function') {
-            return binding.action;
-        }
-    }
-    return null;
-}
-
 function listKeybindBindings() {
     return (appState && appState.keybinds) ? appState.keybinds.slice() : [];
 }
@@ -265,12 +254,6 @@ function getGameChrome() {
 /** The client's game-page agent ({script, onMessage}), or null. */
 function getGamePage() {
     return (appState && appState.gamePage) || null;
-}
-
-function listFeatureWindows() {
-    return (appState && appState.featureWindows)
-        ? appState.featureWindows.slice()
-        : [];
 }
 
 function listMenus() {
@@ -403,16 +386,13 @@ module.exports = {
     getPrimaryUrl: getPrimaryUrl,
     startGameOrigin: startGameOrigin,
     stopGameOrigin: stopGameOrigin,
-    toLocalOrigin: toLocalOrigin,
     isGameUrl: isGameUrl,
     findGameEntry: findGameEntry,
     getKeybindDefaults: getKeybindDefaults,
-    getKeybindAction: getKeybindAction,
     listKeybindBindings: listKeybindBindings,
     getFeatureWindow: getFeatureWindow,
     getGameChrome: getGameChrome,
     getGamePage: getGamePage,
-    listFeatureWindows: listFeatureWindows,
     listMenus: listMenus,
     openPrimaryGame: openPrimaryGame,
     openUrl: openUrl,

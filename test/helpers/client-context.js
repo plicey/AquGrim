@@ -14,7 +14,6 @@ function options(input) {
     appRootPath: input.appRootPath || repoRoot,
     appDataDirectory: appData,
     persistentAppDataDirectory: input.persistentAppDataDirectory || appData,
-    platformSettings: input.platformSettings,
     log: input.log || function () {},
     deps: Object.assign(
       {

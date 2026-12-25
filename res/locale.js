@@ -133,30 +133,26 @@ function detectLang(systemLang, keyb){
         console.log('[AquGrim:i18n] Locale "' + systemLang + '" → using "' + resolved.code + '"');
     }
     langFile = loadPo(pathToFile);
-
-    const platformDialog = langFile.dialogMessages;
-    const platformHelpDetail = platformDialog ? platformDialog.helpDetail : undefined;
-    const platformHelpExtra = platformDialog ? platformDialog.helpDetailExtra : undefined;
-
     exports.strings = langFile;
 
-    // Apply the client catalog before materializing helpDetail.
+    // Apply the client catalog before materializing helpDetail; a client override replaces the
+    // platform copy, otherwise the merged platform helpDetail remains.
     if (pendingClientCatalog) {
         applyClientCatalog(langFile, pendingClientCatalog);
     }
 
-    // Platform helpDetail + client helpDetailExtra (appended after merge).
     if (langFile.dialogMessages) {
         const keys = _displayKeybinds(keyb);
-        let detail = helpDetailFrom(platformHelpDetail, keys);
-        const extra = langFile.dialogMessages.helpDetailExtra || platformHelpExtra;
+        const dialog = langFile.dialogMessages;
+        let detail = helpDetailFrom(dialog.helpDetail, keys);
+        const extra = dialog.helpDetailExtra;
         if (typeof extra === 'function') {
             const extraText = extra(keys);
             if (extraText) detail = detail + (detail ? '\n\n' : '') + extraText;
         } else if (typeof extra === 'string' && extra) {
             detail = detail + (detail ? '\n\n' : '') + extra;
         }
-        langFile.dialogMessages.helpDetail = detail;
+        dialog.helpDetail = detail;
     }
 
     return lang;

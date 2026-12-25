@@ -310,8 +310,15 @@ test('the built bridge asset carries the client bridge callbacks', function () {
   );
   const text = body.toString('latin1');
 
-  assert.ok(bridgeCallbacks.length > 0, 'the client must declare its bridge callbacks');
-  bridgeCallbacks.forEach(function (name) {
+  const source = fs.readFileSync(path.join(CLIENT, 'bridge/AquaBridge.as'), 'utf8');
+  const sourceCallbacks = Array.from(source.matchAll(/addCallback\('([^']+)'/g), (match) => match[1]);
+  assert.ok(sourceCallbacks.length > 0, 'AquaBridge.as must register its callbacks');
+  assert.deepStrictEqual(
+    bridgeCallbacks.slice().sort(),
+    sourceCallbacks.slice().sort(),
+    'src/client/bridge-callbacks.js must exactly match the callbacks registered in AquaBridge.as'
+  );
+  sourceCallbacks.forEach(function (name) {
     assert.ok(text.indexOf(name) !== -1, 'built bridge does not register ' + name);
   });
   assert.ok(

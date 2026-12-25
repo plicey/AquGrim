@@ -42,14 +42,9 @@ function createDispatcher(sources) {
         return Object.keys(clientMap);
     }
 
-    function getClientBinding(id) {
-        return clientMap[id] || null;
-    }
-
     return {
         run: run,
         listClientIds: listClientIds,
-        getClientBinding: getClientBinding,
         PLATFORM_RESERVED_KEYBIND_IDS: PLATFORM_RESERVED_KEYBIND_IDS
     };
 }

@@ -55,6 +55,22 @@ test('mergeClientLocales applies the client catalog without clobbering platformM
   assert.strictEqual(locale.strings.extraMessages.title, 'Merged');
 });
 
+test('client helpDetail overrides platform help text and receives display keybinds', () => {
+  locale.mergeClientLocales({
+    'en-US': {
+      dialogMessages: {
+        helpDetail: function (keys) {
+          return 'CLIENT HELP: ' + keys.help + ' / ' + keys.settings;
+        }
+      }
+    }
+  });
+  locale.detectLang('en-US', { help: 'F1', settings: 'Alt+9' });
+  const detail = String(locale.strings.dialogMessages.helpDetail);
+  assert.strictEqual(detail, 'CLIENT HELP: F1 / Alt+9');
+  assert.strictEqual(detail.indexOf('AquGrim (app)'), -1, 'platform copy must not replace a client override');
+});
+
 test('pt-BR platform strings combine with client en-US fallback and client pt-BR overrides', () => {
   locale.mergeClientLocales({
     'en-US': {

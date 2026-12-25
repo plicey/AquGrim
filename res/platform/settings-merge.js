@@ -2,7 +2,6 @@
 // plugins[<legacyClientId>] block is read only as a fallback for client keys absent at top
 // level. Platform keys always come from top level/defaults, and saves write flat top-level
 // keys only while preserving the existing plugins block untouched.
-const fs = require('fs');
 const { PLATFORM_RESERVED_KEYBIND_IDS } = require('./keybind-dispatcher.js');
 
 const LEGACY_PLUGIN_FLAG_KEYS = {
@@ -105,24 +104,8 @@ function splitSavePatch(changed, existingFile, ignoredKeys) {
     return next;
 }
 
-function readSettingsObject(candidates) {
-    const list = Array.isArray(candidates) ? candidates : [candidates];
-    for (let i = 0; i < list.length; i++) {
-        const filePath = list[i];
-        if (!filePath || !fs.existsSync(filePath)) continue;
-        try {
-            const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-            if (parsed && typeof parsed === 'object') return parsed;
-        } catch (e) {
-            console.log('[AquGrim] Could not parse ' + filePath + ': ' + e.message);
-        }
-    }
-    return {};
-}
-
 module.exports = {
     PLATFORM_OPTION_KEYS: PLATFORM_OPTION_KEYS,
     mergeLoadedSettings: mergeLoadedSettings,
-    splitSavePatch: splitSavePatch,
-    readSettingsObject: readSettingsObject
+    splitSavePatch: splitSavePatch
 };

@@ -17,7 +17,6 @@ function createContext(options) {
         appRootPath: options.appRootPath,
         appDataDirectory: options.appDataDirectory,
         persistentAppDataDirectory: options.persistentAppDataDirectory,
-        platformSettings: options.platformSettings,
         bridgeCallbacks: client.BRIDGE_CALLBACKS,
         log: options.log,
         deps: deps

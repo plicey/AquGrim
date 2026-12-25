@@ -97,10 +97,7 @@ test('getPlatformSettings resolves merged settings during client registration', 
   };
   const directory = tmp('aquagrim-settings-');
   try {
-    const booted = await bootClient({
-      appDataDirectory: directory,
-      platformSettings: { rawOnly: true, charpage: 'Alt+C' }
-    });
+    const booted = await bootClient({ appDataDirectory: directory });
     assert.ok(defaultsSeen.length > 0, 'registration must read merged settings');
     assert.ok(
       defaultsSeen.some(function (defaults) {

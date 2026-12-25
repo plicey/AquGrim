@@ -40,8 +40,6 @@ const platform = require('./res/platform');
 const appRoot = require('./src/app');
 const packetLayer = require('./res/platform/packet-layer.js');
 
-const bootSettings = platform.settingsMerge.readSettingsObject([constant.appdataJsonPath]);
-
 let packetLayerState = null;
 // One tap per app session: the relay hands it every frame it carries, and the client
 // subscribes to it (res/platform/packet-tap.js). The listener is the platform's.
@@ -72,7 +70,6 @@ function activateApp() {
         appRootPath: constant.appRootPath,
         appDataDirectory: constant.appDataDirectory,
         persistentAppDataDirectory: constant.persistentAppDataDirectory,
-        platformSettings: bootSettings,
         log: function (msg) { console.log('[AquGrim] ' + msg); }
     }).then(function (booted) {
         const state = booted.context.getState();
