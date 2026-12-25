@@ -52,11 +52,9 @@ function isRemovedSettingKey(key) {
 
 function ignoredMap(ignoredKeys) {
     const map = {};
-    if (Array.isArray(ignoredKeys)) {
-        ignoredKeys.forEach(function (key) { if (typeof key === 'string') map[key] = true; });
-    } else if (isPlainObject(ignoredKeys)) {
-        Object.keys(ignoredKeys).forEach(function (key) { if (ignoredKeys[key]) map[key] = true; });
-    }
+    (Array.isArray(ignoredKeys) ? ignoredKeys : []).forEach(function (key) {
+        if (typeof key === 'string') map[key] = true;
+    });
     return map;
 }
 
@@ -132,8 +130,6 @@ function readSettingsObject(candidates) {
 
 module.exports = {
     PLATFORM_OPTION_KEYS: PLATFORM_OPTION_KEYS,
-    isPlatformKey: isPlatformKey,
-    isRemovedSettingKey: isRemovedSettingKey,
     mergeLoadedSettings: mergeLoadedSettings,
     splitSavePatch: splitSavePatch,
     readSettingsObject: readSettingsObject

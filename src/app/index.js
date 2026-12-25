@@ -18,7 +18,7 @@ function createContext(options) {
         appDataDirectory: options.appDataDirectory,
         persistentAppDataDirectory: options.persistentAppDataDirectory,
         platformSettings: options.platformSettings,
-        bridgeCallbacks: options.bridgeCallbacks || client.BRIDGE_CALLBACKS,
+        bridgeCallbacks: client.BRIDGE_CALLBACKS,
         log: options.log,
         deps: deps
     });

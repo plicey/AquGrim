@@ -6,24 +6,21 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const repoRoot = path.join(__dirname, '../..');
+const { bootClient } = require('../helpers/client-context.js');
 
 function tmp(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
 test('composition root boots the client into the internal context and runtime', async () => {
-  const app = require('../../src/app');
   const runtime = require('../../res/platform/runtime.js');
   const directory = tmp('aquagrim-boot-');
   const started = [];
   const opened = [];
   try {
-    const booted = await app.boot({
+    const booted = await bootClient({
       appVersion: '9.9.9',
-      appRootPath: repoRoot,
       appDataDirectory: directory,
-      persistentAppDataDirectory: directory,
       log: function () {},
       deps: {
         startGameOrigin: function (declaration) {
